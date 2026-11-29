@@ -72,11 +72,11 @@ spec:
                 name: logix-secrets
           resources:
             requests:
-              cpu: "80m"
-              memory: "150Mi"
+              cpu: "200m"
+              memory: "192Mi"
             limits:
-              cpu: "500m"
-              memory: "384Mi"
+              cpu: "1000m"
+              memory: "512Mi"
           startupProbe:
             tcpSocket:
               port: 3002

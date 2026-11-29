@@ -1,0 +1,47 @@
+﻿=== BEFORE KILL (2026-11-29T15:38:02.4421789+07:00) ===
+NAME                            READY   STATUS    RESTARTS      AGE     IP            NODE                    NOMINATED NODE   READINESS GATES
+order-service-c8d68dbd5-pslvt   1/1     Running   4 (44m ago)   46m     10.244.0.20   desktop-control-plane   <none>           <none>
+order-service-c8d68dbd5-vwszl   1/1     Running   0             7m34s   10.244.0.37   desktop-control-plane   <none>           <none>
+
+=== FORCE KILLING POD: order-service-c8d68dbd5-pslvt at 2026-11-29T08:38:02.6078478Z ===
+kubectl : Warning: Immediate deletion does not wait for confirmation that the running resource has been terminated. 
+The resource may continue to run on the cluster indefinitely.
+At line:16 char:1
++ kubectl -n logix delete pod $victim --grace-period=0 --force 2>&1 | O ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Warning: Immedi...r indefinitely.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+pod "order-service-c8d68dbd5-pslvt" force deleted from logix namespace
+
+=== RECOVERED: 2/2 order-service pods Ready in -1s ===
+NAME                            READY   STATUS    RESTARTS      AGE     IP            NODE                    NOMINATED NODE   READINESS GATES
+order-service-c8d68dbd5-pdg86   0/1     Running   1 (14s ago)   105s    10.244.0.43   desktop-control-plane   <none>           <none>
+order-service-c8d68dbd5-vwszl   1/1     Running   0             9m19s   10.244.0.37   desktop-control-plane   <none>           <none>
+
+=== K8s Events (order-service) ===
+
+3m2s        Normal    Killing                 pod/order-service-c8d68dbd5-shv64                 Stopping container 
+order-service
+3m2s        Normal    ScalingReplicaSet       deployment/order-service                          Scaled down replica 
+set order-service-c8d68dbd5 from 4 to 2
+3m2s        Normal    SuccessfulDelete        replicaset/order-service-c8d68dbd5                Deleted pod: 
+order-service-c8d68dbd5-jqfmb
+3m2s        Normal    Killing                 pod/order-service-c8d68dbd5-jqfmb                 Stopping container 
+order-service
+105s        Normal    Scheduled               pod/order-service-c8d68dbd5-pdg86                 Successfully assigned 
+logix/order-service-c8d68dbd5-pdg86 to desktop-control-plane
+105s        Normal    SuccessfulCreate        replicaset/order-service-c8d68dbd5                Created pod: 
+order-service-c8d68dbd5-pdg86
+105s        Normal    Killing                 pod/order-service-c8d68dbd5-pslvt                 Stopping container 
+order-service
+44s         Normal    Killing                 pod/order-service-c8d68dbd5-pdg86                 Container 
+order-service failed startup probe, will be restarted
+14s         Normal    Pulled                  pod/order-service-c8d68dbd5-pdg86                 Container image 
+"logix/order-service:dev" already present on machine and can be accessed by the pod
+14s         Normal    Created                 pod/order-service-c8d68dbd5-pdg86                 Container created
+14s         Normal    Started                 pod/order-service-c8d68dbd5-pdg86                 Container started
+4s          Warning   Unhealthy               pod/order-service-c8d68dbd5-pdg86                 Startup probe failed: 
+dial tcp 10.244.0.43:3002: connect: connection refused
+
+

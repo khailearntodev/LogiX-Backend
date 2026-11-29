@@ -1,0 +1,31 @@
+﻿NAMES                                   STATUS
+logix-stack-inventory-service-1         Up 2 hours (healthy)
+logix-stack-transport-service-1         Up 2 hours (healthy)
+logix-stack-notification-service-1      Up 2 hours (healthy)
+logix-stack-audit-service-1             Up 2 hours (healthy)
+logix-stack-fulfillment-service-1       Up 2 hours (healthy)
+logix-stack-identity-service-1          Up 2 hours (healthy)
+logix-stack-order-service-1             Up 2 hours (healthy)
+logix-stack-agent-service-1             Up 25 seconds (healthy)
+logix-stack-master-data-service-1       Up 5 hours (healthy)
+logix-stack-forecast-service-1          Up 24 seconds (healthy)
+logix-stack-route-optimizer-service-1   Up 24 seconds (healthy)
+logix-stack-postgres-1                  Up 5 hours (healthy)
+logix-stack-redis-1                     Up 5 hours (healthy)
+logix-stack-api-gateway-1               Up 5 hours (healthy)
+logix-stack-kafka-1                     Up 5 hours (healthy)
+/logix-stack-inventory-service-1: OOMKilled=false RestartCount=0
+/logix-stack-transport-service-1: OOMKilled=false RestartCount=0
+/logix-stack-notification-service-1: OOMKilled=false RestartCount=0
+/logix-stack-audit-service-1: OOMKilled=false RestartCount=0
+/logix-stack-fulfillment-service-1: OOMKilled=false RestartCount=0
+/logix-stack-identity-service-1: OOMKilled=false RestartCount=0
+/logix-stack-order-service-1: OOMKilled=false RestartCount=0
+/logix-stack-agent-service-1: OOMKilled=false RestartCount=0
+/logix-stack-master-data-service-1: OOMKilled=false RestartCount=0
+/logix-stack-forecast-service-1: OOMKilled=false RestartCount=0
+/logix-stack-route-optimizer-service-1: OOMKilled=false RestartCount=0
+/logix-stack-postgres-1: OOMKilled=false RestartCount=0
+/logix-stack-redis-1: OOMKilled=false RestartCount=0
+/logix-stack-api-gateway-1: OOMKilled=false RestartCount=0
+/logix-stack-kafka-1: OOMKilled=false RestartCount=0

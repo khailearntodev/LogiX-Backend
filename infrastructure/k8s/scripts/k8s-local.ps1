@@ -1,0 +1,184 @@
+<#
+.SYNOPSIS
+  Short, ergonomic CLI helper for managing LogiX on Docker Desktop Kubernetes.
+
+.EXAMPLES
+  pnpm k8s:up
+  pnpm k8s:reload order-service
+  pnpm k8s:reload all
+  pnpm k8s:migrate
+  pnpm k8s:stop
+  pnpm k8s:start
+  pnpm k8s:status
+  pnpm k8s:hpa:on
+  pnpm k8s:hpa:off
+#>
+param(
+  [Parameter(Mandatory = $true, Position = 0)]
+  [ValidateSet("up", "reload", "migrate", "stop", "start", "status", "hpa-on", "hpa-off")]
+  [string]$Action,
+
+  [Parameter(Position = 1)]
+  [string]$Target = "all"
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+
+$Namespace = "logix"
+$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$K8sDir = (Resolve-Path (Join-Path $ScriptDir "..")).Path
+$RepoRoot = (Resolve-Path (Join-Path $K8sDir "..\..")).Path
+$OverlayDir = Join-Path $K8sDir "overlays\local"
+
+$NodeServices = @{
+  "api-gateway"          = 3000
+  "identity-service"     = 3001
+  "order-service"        = 3002
+  "master-data-service"  = 3003
+  "inventory-service"    = 3004
+  "fulfillment-service"  = 3005
+  "transport-service"    = 3006
+  "notification-service" = 3007
+  "audit-service"        = 3008
+}
+
+$PythonServices = @{
+  "agent-service"           = @{ package = "logix_agent";           port = 8001; extras = "" }
+  "forecast-service"        = @{ package = "logix_forecast";        port = 8002; extras = "" }
+  "route-optimizer-service" = @{ package = "logix_route_optimizer"; port = 8003; extras = "optimization" }
+}
+
+function Invoke-Checked([scriptblock]$Cmd, [string]$ErrMsg) {
+  & $Cmd
+  if ($LASTEXITCODE -ne 0) { throw "$ErrMsg (exit code $LASTEXITCODE)" }
+}
+
+function Build-ServiceImage([string]$Name) {
+  Push-Location $RepoRoot
+  try {
+    if ($NodeServices.ContainsKey($Name)) {
+      $port = $NodeServices[$Name]
+      Write-Host ">>> Building logix/${Name}:dev (Node, port $port)..." -ForegroundColor Cyan
+      Invoke-Checked {
+        docker build -f infrastructure/docker/node/Dockerfile `
+          --build-arg "SERVICE=$Name" --build-arg "PORT=$port" `
+          -t "logix/${Name}:dev" .
+      } "Failed to build $Name"
+    } elseif ($PythonServices.ContainsKey($Name)) {
+      $cfg = $PythonServices[$Name]
+      Write-Host ">>> Building logix/${Name}:dev (Python, port $($cfg.port))..." -ForegroundColor Cyan
+      $argsList = @(
+        "build", "-f", "infrastructure/docker/python/Dockerfile",
+        "--build-arg", "SERVICE=$Name",
+        "--build-arg", "PACKAGE=$($cfg.package)",
+        "--build-arg", "PORT=$($cfg.port)"
+      )
+      if ($cfg.extras) { $argsList += @("--build-arg", "EXTRAS=$($cfg.extras)") }
+      $argsList += @("-t", "logix/${Name}:dev", ".")
+      Invoke-Checked { & docker @argsList } "Failed to build $Name"
+    } else {
+      $allNames = ($NodeServices.Keys + $PythonServices.Keys) | Sort-Object
+      throw "Unknown service '$Name'. Valid services: $($allNames -join ', '), or 'all'."
+    }
+  } finally {
+    Pop-Location
+  }
+}
+
+switch ($Action) {
+  "up" {
+    Write-Host ">>> Deploying LogiX to Docker Desktop Kubernetes..." -ForegroundColor Cyan
+    Invoke-Checked { kubectl apply -f (Join-Path $K8sDir "base\namespace.yaml") } "Failed to apply namespace"
+    $secretFile = Join-Path $OverlayDir "secret.local.yaml"
+    if (-not (Test-Path $secretFile)) {
+      throw "Missing $secretFile. Copy secret.example.yaml -> secret.local.yaml first."
+    }
+    Invoke-Checked { kubectl apply -f $secretFile } "Failed to apply secret"
+    Invoke-Checked { kubectl apply -k $OverlayDir } "Failed to apply Kustomize overlay"
+
+    $patchFile = Join-Path $env:TEMP "logix-gw-lb-patch.json"
+    '{"spec":{"type":"LoadBalancer"}}' | Set-Content -Encoding ascii $patchFile
+    Invoke-Checked { kubectl -n $Namespace patch svc api-gateway --patch-file $patchFile } "Failed to expose api-gateway LoadBalancer"
+    Remove-Item $patchFile -ErrorAction SilentlyContinue
+
+    Write-Host ">>> Waiting for api-gateway & order-service..." -ForegroundColor Cyan
+    kubectl -n $Namespace rollout status deployment/api-gateway --timeout=180s
+    kubectl -n $Namespace rollout status deployment/order-service --timeout=180s
+    kubectl -n $Namespace get pods
+  }
+
+  "reload" {
+    if ($Target -eq "all") {
+      foreach ($name in ($NodeServices.Keys + $PythonServices.Keys)) {
+        Build-ServiceImage $name
+      }
+      Write-Host ">>> Rolling restart all deployments..." -ForegroundColor Cyan
+      Invoke-Checked { kubectl -n $Namespace rollout restart deployment --all } "Failed to restart deployments"
+      kubectl -n $Namespace rollout status deployment/api-gateway --timeout=180s
+      kubectl -n $Namespace rollout status deployment/order-service --timeout=180s
+    } else {
+      Build-ServiceImage $Target
+      Write-Host ">>> Rolling restart deployment/$Target..." -ForegroundColor Cyan
+      Invoke-Checked { kubectl -n $Namespace rollout restart "deployment/$Target" } "Failed to restart $Target"
+      Invoke-Checked { kubectl -n $Namespace rollout status "deployment/$Target" --timeout=180s } "Rollout failed for $Target"
+    }
+    Write-Host ">>> Reload complete!" -ForegroundColor Green
+  }
+
+  "migrate" {
+    Push-Location $RepoRoot
+    try {
+      Write-Host ">>> Building logix/tools:dev..." -ForegroundColor Cyan
+      Invoke-Checked { docker build -f infrastructure/docker/tools/Dockerfile -t logix/tools:dev . } "Failed to build tools image"
+    } finally {
+      Pop-Location
+    }
+    Write-Host ">>> Running job/db-migrate..." -ForegroundColor Cyan
+    kubectl -n $Namespace delete job db-migrate --ignore-not-found | Out-Null
+    Invoke-Checked { kubectl apply -f (Join-Path $K8sDir "base\jobs\db-migrate-job.yaml") } "Failed to create db-migrate job"
+    Invoke-Checked { kubectl -n $Namespace wait --for=condition=complete job/db-migrate --timeout=240s } "db-migrate job failed"
+    Write-Host ">>> Prisma migrations applied cleanly on K8s!" -ForegroundColor Green
+  }
+
+  "stop" {
+    Write-Host ">>> Scaling down all LogiX workloads (preserving PVC data)..." -ForegroundColor Yellow
+    kubectl -n $Namespace delete -f (Join-Path $OverlayDir "hpa-scaleout.yaml") --ignore-not-found | Out-Null
+    kubectl -n $Namespace scale deploy --all --replicas=0
+    kubectl -n $Namespace scale sts --all --replicas=0
+    Write-Host ">>> All LogiX K8s pods stopped." -ForegroundColor Green
+  }
+
+  "start" {
+    Write-Host ">>> Starting all LogiX K8s workloads (1 replica)..." -ForegroundColor Cyan
+    kubectl -n $Namespace scale sts --all --replicas=1
+    foreach ($pod in @("postgres-0", "redis-0", "kafka-0")) {
+      kubectl -n $Namespace wait --for=condition=ready "pod/$pod" --timeout=180s
+    }
+    kubectl -n $Namespace scale deploy --all --replicas=1
+    kubectl -n $Namespace rollout status deployment/api-gateway --timeout=180s
+    kubectl -n $Namespace get pods
+  }
+
+  "status" {
+    Write-Host "=== Pods ($Namespace) ===" -ForegroundColor Cyan
+    kubectl -n $Namespace get pods
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    Write-Host "`n=== Resource Usage (kubectl top) ===" -ForegroundColor Cyan
+    kubectl top pods -n $Namespace
+    Write-Host "`n=== HPA ===" -ForegroundColor Cyan
+    kubectl -n $Namespace get hpa
+    $ErrorActionPreference = $prevEap
+  }
+
+  "hpa-on" {
+    Invoke-Checked { kubectl apply -f (Join-Path $OverlayDir "hpa-scaleout.yaml") } "Failed to apply HPA"
+    kubectl -n $Namespace get hpa
+  }
+
+  "hpa-off" {
+    kubectl -n $Namespace delete -f (Join-Path $OverlayDir "hpa-scaleout.yaml") --ignore-not-found
+    kubectl -n $Namespace get hpa
+  }
+}

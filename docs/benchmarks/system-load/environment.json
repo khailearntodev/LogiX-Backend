@@ -1,0 +1,10 @@
+{
+  "capturedAt": "2026-11-29T03:41:19.294Z",
+  "os": "win32 10.0.26300",
+  "cpu": "12th Gen Intel(R) Core(TM) i7-12700H",
+  "logicalCores": 20,
+  "totalMemoryGB": 31.7,
+  "postgresMaxConnections": 300,
+  "kafkaTopicPartitions": 6,
+  "dbPoolMaxDefault": 20
+}

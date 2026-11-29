@@ -1,0 +1,18 @@
+﻿NAME                                       READY   STATUS      RESTARTS        AGE
+agent-service-7cd9d744f8-rqt86             1/1     Running     0               31m
+api-gateway-6b48676c5-q7g4d                1/1     Running     1 (2m25s ago)   31m
+audit-service-64d47bb7c5-7d8lp             1/1     Running     5 (28m ago)     31m
+db-migrate-xb8k4                           0/1     Completed   0               31m
+forecast-service-684cb8bf55-t8clg          1/1     Running     2 (30m ago)     31m
+fulfillment-service-54bbf89968-j8zms       1/1     Running     5               31m
+identity-service-75795574f9-vjmn6          1/1     Running     2 (30m ago)     31m
+inventory-service-694b7cd976-c5t27         1/1     Running     4 (29m ago)     31m
+kafka-0                                    1/1     Running     0               31m
+kafka-init-dzsj9                           0/1     Completed   0               31m
+master-data-service-7bd5fcf64b-4g5gk       1/1     Running     0               31m
+notification-service-896d9cc98-7w8cn       1/1     Running     5 (28m ago)     31m
+order-service-c8d68dbd5-pslvt              1/1     Running     4 (29m ago)     31m
+postgres-0                                 1/1     Running     0               31m
+redis-0                                    1/1     Running     0               31m
+route-optimizer-service-785b965496-zhslf   1/1     Running     1 (29m ago)     31m
+transport-service-67b85669d5-rgqkj         1/1     Running     3 (29m ago)     31m

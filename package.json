@@ -15,7 +15,15 @@
         "typecheck": "turbo typecheck",
         "db:migrate": "node scripts/migrate-all.mjs",
         "seed:master-data": "node scripts/seed-master-data.mjs",
-        "seed:all": "node scripts/seed-demo-all.mjs"
+        "seed:all": "node scripts/seed-demo-all.mjs",
+        "k8s:up": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 up",
+        "k8s:reload": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 reload",
+        "k8s:migrate": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 migrate",
+        "k8s:stop": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 stop",
+        "k8s:start": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 start",
+        "k8s:status": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 status",
+        "k8s:hpa:on": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 hpa-on",
+        "k8s:hpa:off": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 hpa-off"
     },
     "devDependencies": {
         "@nestjs/cli": "^12.0.0",
