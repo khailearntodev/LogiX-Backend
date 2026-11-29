@@ -19,6 +19,7 @@
         "k8s:up": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 up",
         "k8s:reload": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 reload",
         "k8s:migrate": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 migrate",
+        "k8s:seed": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 seed",
         "k8s:stop": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 stop",
         "k8s:start": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 start",
         "k8s:status": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 status",

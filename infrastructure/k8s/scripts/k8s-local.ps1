@@ -15,7 +15,7 @@
 #>
 param(
   [Parameter(Mandatory = $true, Position = 0)]
-  [ValidateSet("up", "reload", "migrate", "stop", "start", "status", "hpa-on", "hpa-off")]
+  [ValidateSet("up", "reload", "migrate", "seed", "stop", "start", "status", "hpa-on", "hpa-off")]
   [string]$Action,
 
   [Parameter(Position = 1)]
@@ -54,6 +54,22 @@ function Invoke-Checked([scriptblock]$Cmd, [string]$ErrMsg) {
   if ($LASTEXITCODE -ne 0) { throw "$ErrMsg (exit code $LASTEXITCODE)" }
 }
 
+function Sync-ImageToCluster([string]$ImageTag) {
+  # Docker Desktop kind-based K8s caches images inside desktop-control-plane's containerd.
+  $hasKindNode = docker ps --filter "name=^desktop-control-plane$" --format "{{.Names}}" 2>$null
+  if ($hasKindNode -eq "desktop-control-plane") {
+    Write-Host ">>> Importing $ImageTag into desktop-control-plane containerd..." -ForegroundColor Cyan
+    $tmpTar = Join-Path $env:TEMP ("logix-img-" + [Guid]::NewGuid().ToString("N") + ".tar")
+    try {
+      Invoke-Checked { docker save -o $tmpTar $ImageTag } "Failed to save $ImageTag"
+      cmd /c "docker exec -i desktop-control-plane ctr -n k8s.io images import - < `"$tmpTar`"" | Out-Null
+      if ($LASTEXITCODE -ne 0) { throw "Failed to import $ImageTag into desktop-control-plane" }
+    } finally {
+      Remove-Item $tmpTar -ErrorAction SilentlyContinue
+    }
+  }
+}
+
 function Build-ServiceImage([string]$Name) {
   Push-Location $RepoRoot
   try {
@@ -81,6 +97,7 @@ function Build-ServiceImage([string]$Name) {
       $allNames = ($NodeServices.Keys + $PythonServices.Keys) | Sort-Object
       throw "Unknown service '$Name'. Valid services: $($allNames -join ', '), or 'all'."
     }
+    Sync-ImageToCluster "logix/${Name}:dev"
   } finally {
     Pop-Location
   }
@@ -131,6 +148,7 @@ switch ($Action) {
     try {
       Write-Host ">>> Building logix/tools:dev..." -ForegroundColor Cyan
       Invoke-Checked { docker build -f infrastructure/docker/tools/Dockerfile -t logix/tools:dev . } "Failed to build tools image"
+      Sync-ImageToCluster "logix/tools:dev"
     } finally {
       Pop-Location
     }
@@ -139,6 +157,28 @@ switch ($Action) {
     Invoke-Checked { kubectl apply -f (Join-Path $K8sDir "base\jobs\db-migrate-job.yaml") } "Failed to create db-migrate job"
     Invoke-Checked { kubectl -n $Namespace wait --for=condition=complete job/db-migrate --timeout=240s } "db-migrate job failed"
     Write-Host ">>> Prisma migrations applied cleanly on K8s!" -ForegroundColor Green
+  }
+
+  "seed" {
+    Write-Host ">>> Seeding demo data into K8s postgres-0 via temporary port-forward (5434 -> 5432)..." -ForegroundColor Cyan
+    $pgUserB64 = kubectl -n $Namespace get secret logix-secrets -o jsonpath="{.data.POSTGRES_USER}"
+    $pgPassB64 = kubectl -n $Namespace get secret logix-secrets -o jsonpath="{.data.POSTGRES_PASSWORD}"
+    $env:PGUSER = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($pgUserB64))
+    $env:PGPASSWORD = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($pgPassB64))
+    $env:PGHOST = "localhost"
+    $env:PGPORT = "5434"
+    $env:PGSSLMODE = "disable"
+
+    $pf = Start-Process -FilePath "kubectl" -ArgumentList "-n", $Namespace, "port-forward", "svc/postgres", "5434:5432" -PassThru -WindowStyle Hidden
+    Push-Location $RepoRoot
+    try {
+      Start-Sleep -Seconds 3
+      Invoke-Checked { node scripts/seed-demo-all.mjs } "Failed to seed demo data on K8s"
+      Write-Host ">>> Demo data seeded cleanly on K8s!" -ForegroundColor Green
+    } finally {
+      Pop-Location
+      if ($pf -and -not $pf.HasExited) { Stop-Process -Id $pf.Id -Force }
+    }
   }
 
   "stop" {
