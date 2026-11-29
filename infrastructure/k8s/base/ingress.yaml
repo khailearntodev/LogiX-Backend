@@ -1,0 +1,24 @@
+# Edge Ingress routing external HTTP/WebSocket traffic into api-gateway.
+# Works out of the box with k3d's built-in Traefik controller on port 3000.
+# For Azure AKS (NGINX Ingress + cert-manager), add WebSocket/SSE annotations via overlay patches:
+#   nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+#   nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+#   nginx.ingress.kubernetes.io/proxy-buffering: "off"
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: logix-ingress
+  namespace: logix
+  labels:
+    app: logix-ingress
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: api-gateway
+                port:
+                  number: 3000

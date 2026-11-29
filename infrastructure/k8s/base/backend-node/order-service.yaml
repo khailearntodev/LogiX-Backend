@@ -1,0 +1,110 @@
+# NestJS Order Lifecycle service with transactional outbox publisher and Kafka consumer.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-service
+  namespace: logix
+  labels:
+    app: order-service
+    app.kubernetes.io/component: backend-node
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: order-service
+  template:
+    metadata:
+      labels:
+        app: order-service
+        app.kubernetes.io/component: backend-node
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: order-service
+          image: logix/order-service:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3002
+          env:
+            - name: PORT
+              value: "3002"
+            - name: SERVICE_NAME
+              value: "order-service"
+            - name: ORDER_MAX_LINES
+              value: "100"
+            - name: KAFKA_CLIENT_ID
+              value: "order-service"
+            - name: KAFKA_GROUP_ID
+              value: "logix-order-service"
+            # Declared explicitly before DATABASE_URL so Kubernetes $(VAR) interpolation resolves reliably.
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: logix-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: logix-secrets
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: logix-common-config
+                  key: POSTGRES_HOST
+            - name: POSTGRES_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: logix-common-config
+                  key: POSTGRES_PORT
+            - name: POSTGRES_SSL_PARAM
+              valueFrom:
+                configMapKeyRef:
+                  name: logix-common-config
+                  key: POSTGRES_SSL_PARAM
+            - name: DATABASE_URL
+              value: "postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/logix_order?schema=orders$(POSTGRES_SSL_PARAM)"
+          envFrom:
+            - configMapRef:
+                name: logix-common-config
+            - secretRef:
+                name: logix-secrets
+          resources:
+            requests:
+              cpu: "80m"
+              memory: "150Mi"
+            limits:
+              cpu: "500m"
+              memory: "384Mi"
+          startupProbe:
+            tcpSocket:
+              port: 3002
+            failureThreshold: 12
+            periodSeconds: 5
+          readinessProbe:
+            tcpSocket:
+              port: 3002
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket:
+              port: 3002
+            periodSeconds: 20
+            timeoutSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-service
+  namespace: logix
+  labels:
+    app: order-service
+spec:
+  type: ClusterIP
+  selector:
+    app: order-service
+  ports:
+    - name: http
+      port: 3002
+      targetPort: 3002

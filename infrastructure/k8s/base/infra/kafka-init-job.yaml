@@ -1,0 +1,48 @@
+# One-shot Job that provisions all domain event topics on Kafka idempotently.
+# Auto-topic creation is disabled on the broker so partition/cleanup policies stay explicit.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-init
+  namespace: logix
+  labels:
+    app: kafka-init
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app: kafka-init
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: kafka-init
+          image: apache/kafka:4.1.1
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: logix-common-config
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              echo ">>> [kafka-init] Waiting for Kafka broker at kafka:29092..."
+              until /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:29092 >/dev/null 2>&1; do
+                sleep 3
+              done
+              TOPICS="$KAFKA_ORDER_TOPIC $KAFKA_INVENTORY_TOPIC $KAFKA_FULFILLMENT_TOPIC $KAFKA_TRANSPORT_TOPIC $KAFKA_IDENTITY_TOPIC $KAFKA_AGENT_TOPIC $KAFKA_NOTIFICATION_BROADCAST_TOPIC"
+              for topic in $TOPICS; do
+                echo ">>> [kafka-init] Ensuring topic $topic..."
+                /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists \
+                  --topic "$topic" --partitions 6 --replication-factor 1 \
+                  --config cleanup.policy=delete
+              done
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
