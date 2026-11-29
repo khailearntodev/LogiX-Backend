@@ -119,7 +119,7 @@ async function main() {
     ], tenantIds);
 
     await deleteByTenants('logix_order', [
-      'DELETE FROM orders.order_shortages WHERE tenant_id = ANY($1::uuid[])',
+      'DELETE FROM orders.order_shortages WHERE order_id IN (SELECT id FROM orders.sales_orders WHERE tenant_id = ANY($1::uuid[]))',
       'DELETE FROM orders.order_status_history WHERE tenant_id = ANY($1::uuid[])',
       'DELETE FROM orders.order_lines WHERE tenant_id = ANY($1::uuid[])',
       'DELETE FROM orders.order_dispatch_batches WHERE tenant_id = ANY($1::uuid[])',

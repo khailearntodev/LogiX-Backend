@@ -90,11 +90,11 @@ spec:
               readOnly: true
           resources:
             requests:
-              cpu: "150m"
-              memory: "256Mi"
+              cpu: "500m"
+              memory: "512Mi"
             limits:
-              cpu: "1000m"
-              memory: "1Gi"
+              cpu: "4000m"
+              memory: "2Gi"
           readinessProbe:
             exec:
               command:

@@ -184,8 +184,9 @@ async function runR2(tenant) {
       return r.rows[0];
     });
 
-    const orderLogs = execFileSync('docker', ['logs', '--since', '90s', 'logix-stack-order-service-1'], {
+    const orderLogs = execFileSync('docker', ['logs', '--since', pauseStart, 'logix-stack-order-service-1'], {
       encoding: 'utf8',
+      maxBuffer: 50 * 1024 * 1024,
     });
     const hasP2028 = orderLogs.includes('P2028');
 

@@ -48,7 +48,7 @@ spec:
           env:
             # Cap JVM heap explicitly to prevent OOMKills on memory-constrained nodes.
             - name: KAFKA_HEAP_OPTS
-              value: "-Xmx512m -Xms256m"
+              value: "-Xmx768m -Xms256m"
             - name: CLUSTER_ID
               value: "NkYyZTI5Y2UtZjA0ZS00Mz"
             - name: KAFKA_NODE_ID
@@ -87,8 +87,8 @@ spec:
               cpu: "250m"
               memory: "512Mi"
             limits:
-              cpu: "1000m"
-              memory: "1Gi"
+              cpu: "2000m"
+              memory: "1536Mi"
           startupProbe:
             tcpSocket:
               port: 29092

@@ -1,0 +1,76 @@
+{
+  "executedAt": "2026-11-29T07:18:31.167Z",
+  "baseUrl": "http://localhost:3000",
+  "note": "R3 (Kubernetes Pod Kill Chaos) được thực thi ở Phase 5 trên cụm K8s local (>= 2 replicas).",
+  "allPassed": true,
+  "scenarios": [
+    {
+      "id": "R1",
+      "name": "High-Concurrency Idempotency (50x), 409 Payload Conflict & 20x Race",
+      "passed": true,
+      "details": {
+        "uniqueOrdersFrom50Concurrent": 1,
+        "payloadConflictStatus": 409,
+        "raceBothSucceededCount": 0
+      }
+    },
+    {
+      "id": "R2",
+      "name": "Extended Kafka Outage (60s) Under Write Load & Automatic Recovery",
+      "passed": true,
+      "details": {
+        "confirmedDuringOutage": 692,
+        "failed5xx": 0,
+        "hasPrismaP2028": false,
+        "outboxPendingDuringOutage": 1384,
+        "outboxRetriedWithError": 2,
+        "remainingUnpublishedAfterRecovery": 0,
+        "recoveryTimeMs": 4399
+      }
+    },
+    {
+      "id": "R4",
+      "name": "AI Services Complete Blackout Fallback (BR-AI-006)",
+      "passed": true,
+      "details": {
+        "coreOrderCreateStatus": 201,
+        "coreOrderConfirmStatus": 200,
+        "coreAuditStatus": 200,
+        "aiForecastDegradedStatus": 502
+      }
+    },
+    {
+      "id": "R5",
+      "name": "4-Tenant Isolation Under Concurrent Load (NFR-SEC-001)",
+      "passed": true,
+      "details": {
+        "totalCrossTenantProbes": 204,
+        "leakedCount": 0
+      }
+    },
+    {
+      "id": "R6",
+      "name": "Out-of-Order & Duplicate Event Storm (500 Events)",
+      "passed": true,
+      "details": {
+        "injectedDuplicateEvents": 500,
+        "persistedAuditRecords": 1
+      }
+    },
+    {
+      "id": "R7",
+      "name": "Transaction Atomicity Rollback, All-or-Nothing Stock Rollback & Optimistic Lock (409)",
+      "passed": true,
+      "details": {
+        "multiSkuStatus": "PENDING_STOCK",
+        "noPartialReservation": true,
+        "invalidBillingAddressStatus": 422,
+        "orphanOrdersAfterRollback": 0,
+        "optimisticLockStatuses": [
+          200,
+          409
+        ]
+      }
+    }
+  ]
+}
