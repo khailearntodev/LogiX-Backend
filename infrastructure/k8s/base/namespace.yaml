@@ -1,0 +1,7 @@
+# Dedicated namespace isolating all LogiX workloads and infrastructure resources.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: logix
+  labels:
+    app.kubernetes.io/part-of: logix

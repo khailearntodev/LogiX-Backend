@@ -1,0 +1,4 @@
+# Never commit real Kubernetes Secret manifests
+**/secret.local.yaml
+**/secret.azure.yaml
+**/*.secret.yaml

@@ -1,0 +1,55 @@
+# Shared non-sensitive configuration injected into LogiX services via envFrom.
+# Sensitive values (passwords, JWT secrets, API keys) reside in Secret `logix-secrets`.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: logix-common-config
+  namespace: logix
+data:
+  NODE_ENV: "production"
+  FRONTEND_URL: "http://localhost:3009"
+
+  # --- Internal Service Discovery (CoreDNS within the `logix` namespace) ---
+  IDENTITY_SERVICE_URL: "http://identity-service:3001"
+  ORDER_SERVICE_URL: "http://order-service:3002"
+  MASTER_DATA_SERVICE_URL: "http://master-data-service:3003"
+  INVENTORY_SERVICE_URL: "http://inventory-service:3004"
+  FULFILLMENT_SERVICE_URL: "http://fulfillment-service:3005"
+  TRANSPORT_SERVICE_URL: "http://transport-service:3006"
+  NOTIFICATION_SERVICE_URL: "http://notification-service:3007"
+  AUDIT_SERVICE_URL: "http://audit-service:3008"
+  AGENT_SERVICE_URL: "http://agent-service:8001"
+  FORECAST_SERVICE_URL: "http://forecast-service:8002"
+  ROUTE_OPTIMIZER_SERVICE_URL: "http://route-optimizer-service:8003"
+
+  # --- Redis Distributed Cache ---
+  REDIS_URL: "redis://redis:6379"
+
+  # --- PostgreSQL (defaults to local StatefulSet; cloud overlays override these keys) ---
+  POSTGRES_HOST: "postgres"
+  POSTGRES_PORT: "5432"
+  POSTGRES_SSL_PARAM: ""
+  POSTGRES_PY_SSL_PARAM: ""
+  PGSSLMODE: "disable"
+
+  # --- Kafka & Transactional Outbox Relay ---
+  KAFKA_BROKERS: "kafka:29092"
+  KAFKA_ORDER_TOPIC: "logix.order.events.v1"
+  KAFKA_INVENTORY_TOPIC: "logix.inventory.events.v1"
+  KAFKA_FULFILLMENT_TOPIC: "logix.fulfillment.events.v1"
+  KAFKA_TRANSPORT_TOPIC: "logix.transport.events.v1"
+  KAFKA_IDENTITY_TOPIC: "logix.identity.events.v1"
+  KAFKA_AGENT_TOPIC: "logix.agent.events.v1"
+  KAFKA_NOTIFICATION_BROADCAST_TOPIC: "notification.broadcast.requested.v1"
+  OUTBOX_INTERVAL_MS: "1000"
+  OUTBOX_BATCH_SIZE: "50"
+  OUTBOX_RETRY_BASE_MS: "1000"
+  OUTBOX_RETRY_MAX_MS: "30000"
+  OUTBOX_TRANSACTION_TIMEOUT_MS: "10000"
+
+  # --- AI & Optimization Defaults ---
+  AGENT_ENVIRONMENT: "development"
+  LLM_GATEWAY_BACKEND: "fake"
+  PLANNER_DEFAULT_MODEL: "gemini-3.8-flash"
+  AGENT_MODEL: "google_genai:gemini-3.8-flash"
+  OSRM_URL: "https://router.project-osrm.org"

@@ -1,0 +1,128 @@
+# FastAPI AI Copilot service (LangGraph + Gemini/LLM + Postgres checkpointer + Kafka events).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-service
+  namespace: logix
+  labels:
+    app: agent-service
+    app.kubernetes.io/component: backend-python
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agent-service
+  template:
+    metadata:
+      labels:
+        app: agent-service
+        app.kubernetes.io/component: backend-python
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: agent-service
+          image: logix/agent-service:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8001
+          env:
+            - name: SERVICE_NAME
+              value: "agent-service"
+            - name: PORT
+              value: "8001"
+            - name: ENVIRONMENT
+              valueFrom:
+                configMapKeyRef:
+                  name: logix-common-config
+                  key: AGENT_ENVIRONMENT
+            - name: LOG_LEVEL
+              value: "INFO"
+            - name: TOOL_HTTP_TIMEOUT_SECONDS
+              value: "10"
+            - name: TOOL_HTTP_MAX_ATTEMPTS
+              value: "2"
+            - name: LLM_TIMEOUT_SECONDS
+              value: "30"
+            - name: LLM_MAX_ATTEMPTS
+              value: "2"
+            - name: LLM_FALLBACK_ENABLED
+              value: "false"
+            - name: PROMPT_POLICY_VERSION
+              value: "v1"
+            - name: KAFKA_CLIENT_ID
+              value: "agent-service"
+            # Declared explicitly before DATABASE_URL so Kubernetes $(VAR) interpolation resolves reliably.
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: logix-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: logix-secrets
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: logix-common-config
+                  key: POSTGRES_HOST
+            - name: POSTGRES_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: logix-common-config
+                  key: POSTGRES_PORT
+            - name: POSTGRES_PY_SSL_PARAM
+              valueFrom:
+                configMapKeyRef:
+                  name: logix-common-config
+                  key: POSTGRES_PY_SSL_PARAM
+            - name: DATABASE_URL
+              value: "postgresql+asyncpg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/logix_agent$(POSTGRES_PY_SSL_PARAM)"
+          envFrom:
+            - configMapRef:
+                name: logix-common-config
+            - secretRef:
+                name: logix-secrets
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: 8001
+            failureThreshold: 18
+            periodSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8001
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8001
+            periodSeconds: 20
+            timeoutSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent-service
+  namespace: logix
+  labels:
+    app: agent-service
+spec:
+  type: ClusterIP
+  selector:
+    app: agent-service
+  ports:
+    - name: http
+      port: 8001
+      targetPort: 8001
