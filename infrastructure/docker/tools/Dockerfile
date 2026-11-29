@@ -42,6 +42,7 @@ RUN --mount=type=cache,target=/pnpm/store \
       --filter notification-service --filter audit-service
 
 # Only what migrations and the seed need (prisma/, prisma.config.ts, scripts/).
+COPY apps/identity-service/tsconfig.json apps/identity-service/
 COPY apps/identity-service/prisma.config.ts apps/identity-service/
 COPY apps/identity-service/prisma apps/identity-service/prisma/
 COPY apps/master-data-service/prisma.config.ts apps/master-data-service/
@@ -61,5 +62,15 @@ COPY apps/audit-service/prisma apps/audit-service/prisma/
 COPY scripts ./scripts
 COPY infrastructure/docker/scripts ./infrastructure/docker/scripts
 RUN find infrastructure/docker/scripts -name '*.sh' -exec sed -i 's/\r$//' {} +
+
+# Generate and compile identity-service Prisma client needed by apps/identity-service/prisma/seed.js
+RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" \
+    pnpm --filter identity-service db:generate \
+ && pnpm --filter identity-service exec tsc --ignoreConfig \
+    --module nodenext --moduleResolution nodenext --target ES2023 \
+    --esModuleInterop --skipLibCheck --rewriteRelativeImportExtensions \
+    --rootDir src/generated/prisma \
+    --outDir dist/generated/prisma src/generated/prisma/client.ts \
+ && node -e "import('./apps/identity-service/dist/generated/prisma/client.js').then(() => console.log('Prisma client ESM OK'))"
 
 CMD ["sh", "infrastructure/docker/scripts/migrate-node.sh"]

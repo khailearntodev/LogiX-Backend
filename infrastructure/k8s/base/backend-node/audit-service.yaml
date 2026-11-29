@@ -1,0 +1,108 @@
+# NestJS Audit service (immutable event-driven audit log sink).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: audit-service
+  namespace: logix
+  labels:
+    app: audit-service
+    app.kubernetes.io/component: backend-node
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: audit-service
+  template:
+    metadata:
+      labels:
+        app: audit-service
+        app.kubernetes.io/component: backend-node
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: audit-service
+          image: logix/audit-service:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3008
+          env:
+            - name: PORT
+              value: "3008"
+            - name: SERVICE_NAME
+              value: "audit-service"
+            - name: KAFKA_CLIENT_ID
+              value: "audit-service"
+            - name: KAFKA_GROUP_ID
+              value: "logix-audit-service"
+            # Declared explicitly before DATABASE_URL so Kubernetes $(VAR) interpolation resolves reliably.
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: logix-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: logix-secrets
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: logix-common-config
+                  key: POSTGRES_HOST
+            - name: POSTGRES_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: logix-common-config
+                  key: POSTGRES_PORT
+            - name: POSTGRES_SSL_PARAM
+              valueFrom:
+                configMapKeyRef:
+                  name: logix-common-config
+                  key: POSTGRES_SSL_PARAM
+            - name: DATABASE_URL
+              value: "postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/logix_audit?schema=audit$(POSTGRES_SSL_PARAM)"
+          envFrom:
+            - configMapRef:
+                name: logix-common-config
+            - secretRef:
+                name: logix-secrets
+          resources:
+            requests:
+              cpu: "80m"
+              memory: "150Mi"
+            limits:
+              cpu: "500m"
+              memory: "384Mi"
+          startupProbe:
+            tcpSocket:
+              port: 3008
+            failureThreshold: 12
+            periodSeconds: 5
+          readinessProbe:
+            tcpSocket:
+              port: 3008
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket:
+              port: 3008
+            periodSeconds: 20
+            timeoutSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: audit-service
+  namespace: logix
+  labels:
+    app: audit-service
+spec:
+  type: ClusterIP
+  selector:
+    app: audit-service
+  ports:
+    - name: http
+      port: 3008
+      targetPort: 3008
