@@ -81,6 +81,16 @@ class AgentSettings(BaseSettings):
     outbox_retry_base_ms: int = 1000
     outbox_retry_max_ms: int = 60000
 
+    # ── Scheduled Tasks ──────────────────────────────────────────
+    default_timezone: str = "Asia/Ho_Chi_Minh"
+    scheduler_min_interval_seconds: int = 300
+    scheduler_max_active_per_user: int = 10
+    scheduler_max_active_per_tenant: int = 50
+    scheduler_max_prompt_chars: int = 1000
+    scheduler_max_name_chars: int = 200
+    scheduler_run_max_steps: int = 5
+
+
     model_config = SettingsConfigDict(
         env_file=(_ENV_FILE, ".env"),
         env_file_encoding="utf-8",

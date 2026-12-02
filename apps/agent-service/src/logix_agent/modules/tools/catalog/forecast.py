@@ -191,6 +191,7 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
             required_permission=READ_FORECAST,
             risk_level=RiskLevel.READ,
             target_service="forecast",
+            scheduled_allowed=True,
         )
     )
 
@@ -219,6 +220,7 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
             required_permission=RUN_FORECAST,
             risk_level=RiskLevel.READ,
             target_service="forecast",
+            scheduled_allowed=True,
         )
     )
 
@@ -247,5 +249,6 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
             required_permission=READ_FORECAST,
             risk_level=RiskLevel.READ,
             target_service="forecast",
+            scheduled_allowed=True,
         )
     )

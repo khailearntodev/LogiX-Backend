@@ -12,7 +12,7 @@ from logix_agent.modules.registry.errors import (
     ToolPermissionError,
     UnknownToolError,
 )
-from logix_agent.modules.registry.spec import PreviewResult, ToolContext, ToolSpec
+from logix_agent.modules.registry.spec import ExecutionMode, PreviewResult, ToolContext, ToolSpec
 
 WILDCARD = "*"
 # LangChain reserves these argument names for injected values.
@@ -38,6 +38,10 @@ class ToolRegistry:
             raise InvalidToolSpecError(
                 f"Tool {spec.name} uses reserved argument names: {sorted(reserved)}"
             )
+        if spec.is_sensitive and spec.scheduled_allowed:
+            raise InvalidToolSpecError(
+                f"Sensitive tool cannot be scheduled_allowed: {spec.name}"
+            )
         if spec.name in self._tools:
             raise DuplicateToolError(f"Tool already registered: {spec.name}")
         self._tools[spec.name] = spec
@@ -48,10 +52,15 @@ class ToolRegistry:
         except KeyError:
             raise UnknownToolError(f"Unknown tool: {name}") from None
 
-    def list_for(self, actor: Actor) -> list[ToolSpec]:
-        return [
+    def list_for(
+        self, actor: Actor, *, execution_mode: ExecutionMode = "interactive"
+    ) -> list[ToolSpec]:
+        specs = [
             spec for spec in self._tools.values() if has_permission(actor, spec.required_permission)
         ]
+        if execution_mode == "scheduled":
+            return [s for s in specs if s.scheduled_allowed and not s.is_sensitive]
+        return specs
 
     async def invoke(
         self, name: str, context: ToolContext, arguments: dict[str, object]
@@ -65,6 +74,10 @@ class ToolRegistry:
         spec = self.get(name)
         if not has_permission(context.actor, spec.required_permission):
             raise ToolPermissionError(f"Permission denied for tool: {name}")
+        if context.execution_mode == "scheduled" and (
+            not spec.scheduled_allowed or spec.is_sensitive
+        ):
+            raise ToolPermissionError(f"Tool not allowed in scheduled execution: {name}")
         if spec.is_sensitive and context.approval is None:
             raise ApprovalRequiredError(f"Confirmation required for tool: {name}")
         parsed = spec.input_model.model_validate(arguments)

@@ -11,6 +11,8 @@ def test_agent_schema_contains_the_owned_tables() -> None:
     assert set(Base.metadata.tables) == {
         "agent.agent_executions",
         "agent.agent_model_calls",
+        "agent.agent_schedule_runs",
+        "agent.agent_schedules",
         "agent.confirmation_requests",
         "agent.conversation_messages",
         "agent.conversations",

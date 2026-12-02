@@ -150,6 +150,50 @@ def test_tools_are_filtered_by_permission() -> None:
     assert "trigger_demand_forecast" in names("forecast:run")
 
 
+def test_scheduled_execution_mode_filters_to_safe_read_and_analytics_tools() -> None:
+    registry = _registry(lambda r: httpx.Response(200))
+    actor = _ctx("*").actor
+
+    scheduled_specs = registry.list_for(actor, execution_mode="scheduled")
+    scheduled_names = {s.name for s in scheduled_specs}
+
+    # All sensitive/write tools and mutation/scheduling tools must be excluded.
+    forbidden = {
+        "confirm_order",
+        "dispatch_shipment",
+        "approve_trip_route",
+        "complete_my_delivery_stop",
+        "fail_my_delivery_stop",
+        "create_order",
+        "propose_trip_route",
+        "save_user_memory",
+        "delete_user_memory",
+        "create_schedule",
+        "list_my_schedules",
+        "get_schedule_runs",
+        "pause_schedule",
+        "resume_schedule",
+        "cancel_schedule",
+    }
+    assert scheduled_names.isdisjoint(forbidden)
+    for spec in scheduled_specs:
+        assert not spec.is_sensitive
+        assert spec.scheduled_allowed
+
+    # Read and quantitative analysis tools must remain available.
+    expected = {
+        "list_orders",
+        "get_order",
+        "list_inventory_balances",
+        "check_stockout_risk",
+        "get_sku_demand_forecast",
+        "trigger_demand_forecast",
+        "get_route_plan_comparison",
+        "get_user_memories",
+    }
+    assert expected.issubset(scheduled_names)
+
+
 async def test_list_balances_maps_query_params() -> None:
     seen: list[httpx.Request] = []
 

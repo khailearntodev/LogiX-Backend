@@ -202,6 +202,7 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
             required_permission=None,
             risk_level=RiskLevel.READ,
             target_service="identity",
+            scheduled_allowed=True,
         )
     )
     registry.register(
@@ -217,6 +218,7 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
             required_permission=None,
             risk_level=RiskLevel.READ,
             target_service="identity",
+            scheduled_allowed=True,
         )
     )
     registry.register(
@@ -229,6 +231,7 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
             required_permission=READ_MEMBERS,
             risk_level=RiskLevel.READ,
             target_service="identity",
+            scheduled_allowed=True,
         )
     )
     registry.register(
@@ -241,5 +244,6 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
             required_permission=READ_ROLES,
             risk_level=RiskLevel.READ,
             target_service="identity",
+            scheduled_allowed=True,
         )
     )

@@ -37,6 +37,7 @@ from logix_agent.modules.executions.service import (
 from logix_agent.modules.planner.memory import inject_memory_context, load_memory_context_block
 from logix_agent.modules.planner.prompts import (
     build_planner_system_prompt,
+    build_runtime_time_context_block,
     get_planner_system_prompt,
     load_tenant_custom_instructions,
 )
@@ -49,7 +50,7 @@ from logix_agent.modules.registry.errors import (
     UnknownToolError,
 )
 from logix_agent.modules.registry.registry import ToolRegistry
-from logix_agent.modules.registry.spec import ApprovedAction, ToolContext
+from logix_agent.modules.registry.spec import ApprovedAction, ExecutionMode, ToolContext
 from logix_agent.modules.telemetry import (
     LOGIX_ACTOR_ROLE,
     LOGIX_ACTOR_USER_ID,
@@ -166,7 +167,10 @@ def create_agent_node(
     ) -> dict[str, Any]:
         actor = _get_actor_from_config(config)
         tag = _get_tag(config, actor)
-        tools = tools_for_actor(registry, actor)
+        configurable = config.get("configurable", {})
+        raw_mode = configurable.get("execution_mode", "interactive")
+        execution_mode: ExecutionMode = "scheduled" if raw_mode == "scheduled" else "interactive"
+        tools = tools_for_actor(registry, actor, execution_mode=execution_mode)
         bound_model = model
         if tools and hasattr(model, "bind_tools"):
             try:
@@ -174,7 +178,6 @@ def create_agent_node(
             except NotImplementedError:
                 bound_model = model
 
-        configurable = config.get("configurable", {})
         correlation_id = str(configurable.get("correlation_id", ""))
         prompt_version = str(
             configurable.get("prompt_policy_version", settings.prompt_policy_version)
@@ -198,6 +201,19 @@ def create_agent_node(
             tenant_instructions=tenant_instructions,
             max_chars=settings.planner_tenant_instructions_max_chars,
         )
+        time_block = build_runtime_time_context_block(
+            datetime.now(UTC), settings.default_timezone
+        )
+        system_content = f"{active_prompt}\n\n{time_block}"
+        if execution_mode == "scheduled":
+            system_content = (
+                f"{system_content}\n\n"
+                "[SCHEDULED EXECUTION MODE]\n"
+                "You are running inside an automated scheduled background task. "
+                "Only read-only/analysis tools are permitted; write mutations and scheduling tools are disabled. "
+                "Return a concise, actionable summary suitable for a user notification.\n"
+                "[/SCHEDULED EXECUTION MODE]"
+            )
 
         raw_history = list(state.get("messages", []))
         is_new_user_turn = bool(raw_history) and isinstance(raw_history[-1], HumanMessage)
@@ -207,7 +223,7 @@ def create_agent_node(
         # Always reconstruct the leading SystemMessage server-side (prevents stale prompts & spoofing).
         while raw_history and isinstance(raw_history[0], SystemMessage):
             raw_history.pop(0)
-        history = [SystemMessage(content=active_prompt), *raw_history]
+        history = [SystemMessage(content=system_content), *raw_history]
 
         if store is not None:
             try:
@@ -348,6 +364,24 @@ def create_preview_node(
         tool_name = tool_call["name"]
         tool_args = tool_call.get("args", {})
         call_id = tool_call.get("id") or "call_1"
+
+        if configurable.get("execution_mode") == "scheduled":
+            logger.warning(
+                "%s [PREVIEW_NODE:BLOCKED_SCHEDULED] sensitive tool '%s' blocked in scheduled mode",
+                tag,
+                tool_name,
+            )
+            return {
+                "messages": [
+                    ToolMessage(
+                        content="Không được phép thực hiện thao tác ghi dữ liệu hoặc yêu cầu xác nhận trong phiên chạy tự động.",
+                        name=tool_name,
+                        status="error",
+                        tool_call_id=call_id,
+                    )
+                ],
+                "step_count": state.get("step_count", 0) + 1,
+            }
 
         logger.info(
             "%s [PREVIEW_NODE:START] generating preview for sensitive tool '%s' args=%s",
@@ -664,7 +698,14 @@ def create_execute_tool_node(registry: ToolRegistry):
         tag = _get_tag(config, actor)
         configurable = config.get("configurable", {})
         correlation_id = str(configurable.get("correlation_id", ""))
-        context = ToolContext(actor=actor, correlation_id=correlation_id, store=store)
+        raw_mode = configurable.get("execution_mode", "interactive")
+        execution_mode: ExecutionMode = "scheduled" if raw_mode == "scheduled" else "interactive"
+        context = ToolContext(
+            actor=actor,
+            correlation_id=correlation_id,
+            store=store,
+            execution_mode=execution_mode,
+        )
 
         last_message = state["messages"][-1]
         if not isinstance(last_message, AIMessage) or not last_message.tool_calls:

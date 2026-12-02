@@ -6,7 +6,9 @@ import logging
 import re
 import time
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from langgraph.store.base import BaseStore
 
@@ -76,6 +78,7 @@ _FORBIDDEN_DELIMITER_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\[/?\s*TENANT\s+CUSTOM\s+INSTRUCTIONS[^\]]*\]", re.IGNORECASE),
     re.compile(r"\[/?\s*IMMUTABLE\s+PLATFORM\s+GUARDRAILS[^\]]*\]", re.IGNORECASE),
     re.compile(r"\[/?\s*USER\s+LONG-TERM\s+MEMORY[^\]]*\]", re.IGNORECASE),
+    re.compile(r"\[/?\s*RUNTIME\s+TIME\s+CONTEXT[^\]]*\]", re.IGNORECASE),
     re.compile(r"<\|im_start\|>", re.IGNORECASE),
     re.compile(r"<\|im_end\|>", re.IGNORECASE),
     re.compile(r"<\|system\|>", re.IGNORECASE),
@@ -330,3 +333,26 @@ async def load_tenant_custom_instructions(
             )
 
     return sanitized
+
+
+def build_runtime_time_context_block(
+    now_utc: datetime,
+    tz_name: str = "Asia/Ho_Chi_Minh",
+) -> str:
+    """Build an authoritative runtime clock block for SystemMessage injection."""
+    utc_dt = now_utc.replace(tzinfo=UTC) if now_utc.tzinfo is None else now_utc.astimezone(UTC)
+    effective_tz_name = (tz_name or "UTC").strip() or "UTC"
+    try:
+        tz = ZoneInfo(effective_tz_name)
+    except ZoneInfoNotFoundError:
+        effective_tz_name = "UTC"
+        tz = UTC
+
+    local_dt = utc_dt.astimezone(tz)
+    return (
+        "[RUNTIME TIME CONTEXT]\n"
+        f"Current UTC time: {utc_dt.strftime('%Y-%m-%dT%H:%M:%SZ')}\n"
+        f"Current local time ({effective_tz_name}): {local_dt.isoformat(timespec='seconds')} ({local_dt.strftime('%A')})\n"
+        f"Default timezone: {effective_tz_name}\n"
+        "[/RUNTIME TIME CONTEXT]"
+    )

@@ -9,7 +9,7 @@ from langchain_core.tools import StructuredTool
 
 from logix_agent.modules.auth import Actor
 from logix_agent.modules.registry.registry import ToolRegistry
-from logix_agent.modules.registry.spec import ToolContext, ToolSpec
+from logix_agent.modules.registry.spec import ExecutionMode, ToolContext, ToolSpec
 
 
 def spec_to_langchain_tool(spec: ToolSpec, registry: ToolRegistry) -> StructuredTool:
@@ -27,11 +27,14 @@ def spec_to_langchain_tool(spec: ToolSpec, registry: ToolRegistry) -> Structured
                 permissions=frozenset(configurable.get("permissions", ())),
                 access_token=str(configurable.get("access_token", "")),
             )
+        raw_mode = configurable.get("execution_mode", "interactive")
+        execution_mode: ExecutionMode = "scheduled" if raw_mode == "scheduled" else "interactive"
         context = ToolContext(
             actor=actor,
             correlation_id=str(configurable.get("correlation_id", "")),
             approval=configurable.get("approval"),
             store=configurable.get("store"),
+            execution_mode=execution_mode,
         )
         result = await registry.invoke(spec.name, context, kwargs)
         return result.model_dump()
@@ -44,7 +47,12 @@ def spec_to_langchain_tool(spec: ToolSpec, registry: ToolRegistry) -> Structured
     )
 
 
-def tools_for_actor(registry: ToolRegistry, actor: Actor) -> list[StructuredTool]:
+def tools_for_actor(
+    registry: ToolRegistry,
+    actor: Actor,
+    *,
+    execution_mode: ExecutionMode = "interactive",
+) -> list[StructuredTool]:
     """Return LangChain-compatible tools authorized for the given actor."""
-    specs = registry.list_for(actor)
+    specs = registry.list_for(actor, execution_mode=execution_mode)
     return [spec_to_langchain_tool(spec, registry) for spec in specs]
