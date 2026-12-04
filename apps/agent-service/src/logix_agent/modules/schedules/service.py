@@ -6,10 +6,11 @@ import json
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from threading import Lock
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from logix_agent.config import AgentSettings
@@ -42,6 +43,8 @@ from logix_agent.modules.schedules.models import (
 EVENT_AGENT_SCHEDULE_CREATED = "AgentScheduleCreated"
 EVENT_AGENT_SCHEDULE_UPDATED = "AgentScheduleUpdated"
 EVENT_AGENT_SCHEDULE_CANCELED = "AgentScheduleCanceled"
+EVENT_AGENT_SCHEDULE_RUN_COMPLETED = "AgentScheduleRunCompleted"
+EVENT_AGENT_SCHEDULE_RUN_FAILED = "AgentScheduleRunFailed"
 AGGREGATE_AGENT_SCHEDULE = "AgentSchedule"
 
 
@@ -100,6 +103,15 @@ class ScheduleRunRecord:
     started_at: datetime
     finished_at: datetime | None
     latency_ms: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class ClaimedScheduleRun:
+    run_id: UUID
+    schedule: ScheduleRecord
+    scheduled_for: datetime
+    started_at: datetime
+    worker_id: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -385,10 +397,34 @@ class ScheduleStore(Protocol):
         limit: int = 20,
     ) -> list[ScheduleRunRecord]: ...
 
+    async def claim_due_schedules(
+        self,
+        worker_id: str,
+        *,
+        batch_size: int = 5,
+        lease_seconds: int = 120,
+        now_utc: datetime | None = None,
+    ) -> list[ClaimedScheduleRun]: ...
+
+    async def finalize_run(
+        self,
+        claim: ClaimedScheduleRun,
+        *,
+        status: Literal["SUCCEEDED", "FAILED", "TIMED_OUT"],
+        output_summary: str | None = None,
+        error_code: str | None = None,
+        error_message: str | None = None,
+        execution_id: UUID | None = None,
+        disable_schedule: bool = False,
+        now_utc: datetime | None = None,
+    ) -> None: ...
+
 
 @dataclass
 class _MemSchedule:
     record: ScheduleRecord
+    locked_by: str | None = None
+    locked_until: datetime | None = None
 
 
 class InMemoryScheduleStore:
@@ -695,6 +731,151 @@ class InMemoryScheduleStore:
         with self._lock:
             key = (run.tenant_id, run.schedule_id)
             self._runs.setdefault(key, []).append(run)
+
+    async def claim_due_schedules(
+        self,
+        worker_id: str,
+        *,
+        batch_size: int = 5,
+        lease_seconds: int = 120,
+        now_utc: datetime | None = None,
+    ) -> list[ClaimedScheduleRun]:
+        now = now_utc or _now()
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=UTC)
+        else:
+            now = now.astimezone(UTC)
+        lease_until = now + timedelta(seconds=lease_seconds)
+        claimed: list[ClaimedScheduleRun] = []
+
+        with self._lock:
+            candidates = [
+                item
+                for item in self._schedules.values()
+                if item.record.status == "ACTIVE"
+                and item.record.next_run_at is not None
+                and item.record.next_run_at <= now
+                and (item.locked_until is None or item.locked_until <= now)
+            ]
+            candidates.sort(
+                key=lambda item: (item.record.next_run_at or now, str(item.record.id))
+            )
+
+            for item in candidates[: max(0, batch_size)]:
+                rec = item.record
+                assert rec.next_run_at is not None
+                scheduled_for = rec.next_run_at
+                existing_runs = self._runs.get((rec.tenant_id, rec.id), [])
+                if any(r.scheduled_for == scheduled_for for r in existing_runs):
+                    continue
+
+                item.locked_by = worker_id
+                item.locked_until = lease_until
+                run_id = uuid4()
+                run = ScheduleRunRecord(
+                    id=run_id,
+                    tenant_id=rec.tenant_id,
+                    schedule_id=rec.id,
+                    user_id=rec.user_id,
+                    scheduled_for=scheduled_for,
+                    status="RUNNING",
+                    execution_id=None,
+                    thread_id=rec.dedicated_thread_id,
+                    output_summary=None,
+                    error_code=None,
+                    error_message_sanitized=None,
+                    started_at=now,
+                    finished_at=None,
+                    latency_ms=None,
+                )
+                self._runs.setdefault((rec.tenant_id, rec.id), []).append(run)
+                claimed.append(
+                    ClaimedScheduleRun(
+                        run_id=run_id,
+                        schedule=rec,
+                        scheduled_for=scheduled_for,
+                        started_at=now,
+                        worker_id=worker_id,
+                    )
+                )
+        return claimed
+
+    async def finalize_run(
+        self,
+        claim: ClaimedScheduleRun,
+        *,
+        status: Literal["SUCCEEDED", "FAILED", "TIMED_OUT"],
+        output_summary: str | None = None,
+        error_code: str | None = None,
+        error_message: str | None = None,
+        execution_id: UUID | None = None,
+        disable_schedule: bool = False,
+        now_utc: datetime | None = None,
+    ) -> None:
+        now = now_utc or _now()
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=UTC)
+        else:
+            now = now.astimezone(UTC)
+        latency_ms = max(0, int((now - claim.started_at).total_seconds() * 1000))
+        key = (claim.schedule.tenant_id, claim.schedule.id)
+
+        with self._lock:
+            runs = self._runs.get(key, [])
+            for idx, r in enumerate(runs):
+                if r.id == claim.run_id:
+                    runs[idx] = replace(
+                        r,
+                        status=status,
+                        execution_id=execution_id,
+                        thread_id=claim.schedule.dedicated_thread_id,
+                        output_summary=output_summary,
+                        error_code=error_code,
+                        error_message_sanitized=error_message,
+                        finished_at=now,
+                        latency_ms=latency_ms,
+                    )
+                    break
+
+            item = self._schedules.get(key)
+            if item is None:
+                return
+            item.locked_by = None
+            item.locked_until = None
+            rec = item.record
+            new_run_count = rec.run_count + (1 if status == "SUCCEEDED" else 0)
+            new_failures = 0 if status == "SUCCEEDED" else rec.consecutive_failures + 1
+
+            if disable_schedule:
+                new_status = "DISABLED"
+                next_run_at = None
+            elif rec.schedule_type == "ONCE" or (
+                rec.max_runs is not None and new_run_count >= rec.max_runs
+            ):
+                new_status = "COMPLETED"
+                next_run_at = None
+            else:
+                new_status = "ACTIVE"
+                next_run_at = compute_next_run_at(
+                    schedule_type="CRON",
+                    cron_expression=rec.cron_expression,
+                    run_at=None,
+                    timezone=rec.timezone,
+                    after_utc=now,
+                )
+
+            item.record = replace(
+                rec,
+                status=new_status,
+                next_run_at=next_run_at,
+                last_run_at=now,
+                last_run_status=status,
+                last_error_code=error_code if status != "SUCCEEDED" else None,
+                run_count=new_run_count,
+                consecutive_failures=new_failures,
+                version=rec.version + 1,
+                updated_at=now,
+            )
 
 
 def _to_schedule_record(row: AgentSchedule) -> ScheduleRecord:
@@ -1200,3 +1381,189 @@ class SqlAlchemyScheduleStore:
             )
             rows = (await session.scalars(stmt)).all()
             return [_to_run_record(r) for r in rows]
+
+    async def claim_due_schedules(
+        self,
+        worker_id: str,
+        *,
+        batch_size: int = 5,
+        lease_seconds: int = 120,
+        now_utc: datetime | None = None,
+    ) -> list[ClaimedScheduleRun]:
+        now = now_utc or _now()
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=UTC)
+        else:
+            now = now.astimezone(UTC)
+        lease_until = now + timedelta(seconds=lease_seconds)
+        claimed: list[ClaimedScheduleRun] = []
+
+        async with self._session_factory() as session:
+            async with session.begin():
+                stmt = (
+                    select(AgentSchedule)
+                    .where(
+                        AgentSchedule.status == "ACTIVE",
+                        AgentSchedule.deleted_at.is_(None),
+                        AgentSchedule.next_run_at.is_not(None),
+                        AgentSchedule.next_run_at <= now,
+                        or_(
+                            AgentSchedule.locked_until.is_(None),
+                            AgentSchedule.locked_until <= now,
+                        ),
+                    )
+                    .order_by(AgentSchedule.next_run_at.asc(), AgentSchedule.id.asc())
+                    .limit(max(0, batch_size))
+                    .with_for_update(skip_locked=True)
+                )
+                rows = (await session.scalars(stmt)).all()
+                for row in rows:
+                    assert row.next_run_at is not None
+                    scheduled_for = row.next_run_at
+                    run_id = uuid4()
+                    try:
+                        async with session.begin_nested():
+                            session.add(
+                                AgentScheduleRun(
+                                    id=run_id,
+                                    tenant_id=row.tenant_id,
+                                    schedule_id=row.id,
+                                    user_id=row.user_id,
+                                    scheduled_for=scheduled_for,
+                                    status="RUNNING",
+                                    thread_id=row.dedicated_thread_id,
+                                    started_at=now,
+                                    worker_id=worker_id,
+                                    created_at=now,
+                                    updated_at=now,
+                                )
+                            )
+                            await session.flush()
+                    except IntegrityError:
+                        continue
+
+                    row.locked_by = worker_id
+                    row.locked_until = lease_until
+                    row.updated_at = now
+                    claimed.append(
+                        ClaimedScheduleRun(
+                            run_id=run_id,
+                            schedule=_to_schedule_record(row),
+                            scheduled_for=scheduled_for,
+                            started_at=now,
+                            worker_id=worker_id,
+                        )
+                    )
+        return claimed
+
+    async def finalize_run(
+        self,
+        claim: ClaimedScheduleRun,
+        *,
+        status: Literal["SUCCEEDED", "FAILED", "TIMED_OUT"],
+        output_summary: str | None = None,
+        error_code: str | None = None,
+        error_message: str | None = None,
+        execution_id: UUID | None = None,
+        disable_schedule: bool = False,
+        now_utc: datetime | None = None,
+    ) -> None:
+        now = now_utc or _now()
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=UTC)
+        else:
+            now = now.astimezone(UTC)
+        latency_ms = max(0, int((now - claim.started_at).total_seconds() * 1000))
+        t_uuid = claim.schedule.tenant_id
+        s_id = claim.schedule.id
+
+        async with self._session_factory() as session:
+            async with session.begin():
+                run_row = await session.scalar(
+                    select(AgentScheduleRun).where(
+                        AgentScheduleRun.tenant_id == t_uuid,
+                        AgentScheduleRun.id == claim.run_id,
+                    )
+                )
+                if run_row is not None:
+                    run_row.status = status
+                    run_row.execution_id = execution_id
+                    run_row.thread_id = claim.schedule.dedicated_thread_id
+                    run_row.output_summary = output_summary
+                    run_row.error_code = error_code
+                    run_row.error_message_sanitized = error_message
+                    run_row.finished_at = now
+                    run_row.latency_ms = latency_ms
+                    run_row.updated_at = now
+
+                row = await session.scalar(
+                    select(AgentSchedule)
+                    .where(
+                        AgentSchedule.tenant_id == t_uuid,
+                        AgentSchedule.id == s_id,
+                        AgentSchedule.deleted_at.is_(None),
+                    )
+                    .with_for_update()
+                )
+                if row is None:
+                    return
+
+                new_run_count = row.run_count + (1 if status == "SUCCEEDED" else 0)
+                new_failures = 0 if status == "SUCCEEDED" else row.consecutive_failures + 1
+
+                if disable_schedule:
+                    row.status = "DISABLED"
+                    row.next_run_at = None
+                elif row.schedule_type == "ONCE" or (
+                    row.max_runs is not None and new_run_count >= row.max_runs
+                ):
+                    row.status = "COMPLETED"
+                    row.next_run_at = None
+                else:
+                    row.status = "ACTIVE"
+                    row.next_run_at = compute_next_run_at(
+                        schedule_type="CRON",
+                        cron_expression=row.cron_expression,
+                        run_at=None,
+                        timezone=row.timezone,
+                        after_utc=now,
+                    )
+
+                row.locked_by = None
+                row.locked_until = None
+                row.last_run_at = now
+                row.last_run_status = status
+                row.last_error_code = error_code if status != "SUCCEEDED" else None
+                row.run_count = new_run_count
+                row.consecutive_failures = new_failures
+                row.updated_at = now
+                row.version = int(row.version) + 1
+                await session.flush()
+
+                event_type = (
+                    EVENT_AGENT_SCHEDULE_RUN_COMPLETED
+                    if status == "SUCCEEDED"
+                    else EVENT_AGENT_SCHEDULE_RUN_FAILED
+                )
+                trimmed_summary = (
+                    output_summary[:1000] if isinstance(output_summary, str) else None
+                )
+                session.add(
+                    _outbox_event(
+                        tenant_id=t_uuid,
+                        user_id=row.user_id,
+                        schedule=row,
+                        event_type=event_type,
+                        correlation_id=str(execution_id or claim.run_id),
+                        occurred_at=now,
+                        extra_payload={
+                            "runId": str(claim.run_id),
+                            "scheduleName": row.name,
+                            "threadId": row.dedicated_thread_id,
+                            "outputSummary": trimmed_summary,
+                            "errorCode": error_code,
+                            "scheduledFor": claim.scheduled_for.isoformat(),
+                            "finishedAt": now.isoformat(),
+                        },
+                    )
+                )

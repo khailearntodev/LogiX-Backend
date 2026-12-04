@@ -247,11 +247,12 @@ class ProviderConfigService:
             )
         except ModelGatewayError as exc:
             logger.warning(
-                "Tenant model configuration test failed tenant=%s provider=%s model=%s retryable=%s",
+                "Tenant model configuration test failed tenant=%s provider=%s model=%s retryable=%s error_type=%s",
                 tenant_id,
                 spec.provider,
                 model.strip(),
                 exc.retryable,
+                type(exc).__name__,
             )
             raise ModelConfigTestError from exc
         except (TimeoutError, asyncio.TimeoutError) as exc:

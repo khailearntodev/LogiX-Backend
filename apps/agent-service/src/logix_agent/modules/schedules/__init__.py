@@ -9,6 +9,12 @@ from logix_agent.modules.schedules.cron import (
     validate_cron_expression,
     validate_timezone,
 )
+from logix_agent.modules.schedules.delegation import (
+    DelegatedAccessRevokedError,
+    DelegatedActorProvider,
+    DelegationError,
+    IdentityDelegationClient,
+)
 from logix_agent.modules.schedules.errors import (
     ScheduleError,
     ScheduleNotFoundError,
@@ -25,6 +31,7 @@ from logix_agent.modules.schedules.models import (
     AgentScheduleRun,
 )
 from logix_agent.modules.schedules.service import (
+    ClaimedScheduleRun,
     CreateScheduleCommand,
     InMemoryScheduleStore,
     ScheduleRecord,
@@ -35,6 +42,7 @@ from logix_agent.modules.schedules.service import (
     make_dedicated_thread_id,
     validate_create_command,
 )
+from logix_agent.modules.schedules.worker import AgentSchedulerWorker
 
 __all__ = [
     "MAX_ONCE_DELAY_SECONDS",
@@ -45,7 +53,13 @@ __all__ = [
     "SCHEDULE_TYPES",
     "AgentSchedule",
     "AgentScheduleRun",
+    "AgentSchedulerWorker",
+    "ClaimedScheduleRun",
     "CreateScheduleCommand",
+    "DelegatedAccessRevokedError",
+    "DelegatedActorProvider",
+    "DelegationError",
+    "IdentityDelegationClient",
     "InMemoryScheduleStore",
     "ScheduleError",
     "ScheduleNotFoundError",

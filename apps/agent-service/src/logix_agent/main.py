@@ -44,12 +44,14 @@ from logix_agent.modules.provider_configs.router import router as provider_confi
 from logix_agent.modules.provider_configs.service import ProviderConfigService
 from logix_agent.modules.provider_configs.service import repository_from_session_factory
 from logix_agent.modules.provider_configs.tenant_gateway import TenantAwareModelGateway
+from logix_agent.modules.schedules.delegation import IdentityDelegationClient
 from logix_agent.modules.schedules.router import router as schedules_router
 from logix_agent.modules.schedules.service import (
     InMemoryScheduleStore,
     ScheduleStore,
     SqlAlchemyScheduleStore,
 )
+from logix_agent.modules.schedules.worker import AgentSchedulerWorker
 from logix_agent.modules.telemetry import setup_telemetry, shutdown_telemetry
 from logix_agent.modules.tools.catalog import build_tool_registry
 from logix_agent.modules.tools.http_client import create_service_client
@@ -215,8 +217,40 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             logger.warning("AgentOutboxRelay failed to start (%s); audit relay disabled for this boot.", exc)
             outbox_relay = None
 
+    scheduler_worker: AgentSchedulerWorker | None = None
+    delegation_client: IdentityDelegationClient | None = None
+    agui_runtime = getattr(app.state, "agui_runtime", None)
+    if settings.scheduler_enabled and agui_runtime is not None:
+        if settings.internal_service_jwt_secret:
+            delegation_client = IdentityDelegationClient(
+                identity_service_url=settings.identity_service_url,
+                internal_secret=settings.internal_service_jwt_secret,
+            )
+        else:
+            logger.warning(
+                "INTERNAL_SERVICE_JWT_SECRET is unset; AGENT_PROMPT scheduled runs will fail while REMINDER runs continue."
+            )
+        scheduler_worker = AgentSchedulerWorker(
+            schedule_store=schedule_store,
+            graph=agui_runtime.agent.graph,
+            thread_store=thread_store,
+            execution_recorder=execution_recorder,
+            delegation_provider=delegation_client,
+            model_config_resolver=app.state.model_config_resolver,
+            poll_interval_ms=settings.scheduler_poll_interval_ms,
+            batch_size=settings.scheduler_batch_size,
+            lease_seconds=settings.scheduler_lease_seconds,
+            run_timeout_seconds=settings.scheduler_run_timeout_seconds,
+            prompt_policy_version=settings.prompt_policy_version,
+        )
+        await scheduler_worker.start()
+
     yield
 
+    if scheduler_worker is not None:
+        await scheduler_worker.stop()
+    if delegation_client is not None:
+        await delegation_client.aclose()
     if outbox_relay is not None:
         await outbox_relay.stop()
     app.state.agui_runtime = None
