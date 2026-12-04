@@ -11,6 +11,8 @@ export const NOTIFICATION_TYPES = {
   DELIVERY_FAILED: 'DELIVERY_FAILED',
   DELIVERY_COMPLETED: 'DELIVERY_COMPLETED',
   ADMIN_BROADCAST: 'ADMIN_BROADCAST',
+  AGENT_SCHEDULE_COMPLETED: 'AGENT_SCHEDULE_COMPLETED',
+  AGENT_SCHEDULE_FAILED: 'AGENT_SCHEDULE_FAILED',
 } as const;
 export type NotificationType =
   (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES];
@@ -26,6 +28,7 @@ export type NotificationSeverity =
 export const NOTIFICATION_ENTITY_TYPES = {
   SALES_ORDER: 'SalesOrder',
   DELIVERY_TRIP: 'DeliveryTrip',
+  AGENT_SCHEDULE: 'AgentSchedule',
 } as const;
 export type NotificationEntityType =
   (typeof NOTIFICATION_ENTITY_TYPES)[keyof typeof NOTIFICATION_ENTITY_TYPES];

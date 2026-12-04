@@ -42,6 +42,17 @@ import { NotificationProcessor } from './notification-processor.js';
           (event) => processor.handle(event).then(() => undefined),
         ),
     },
+    {
+      provide: 'NOTIFICATION_AGENT_EVENTS_CONSUMER',
+      inject: [Kafka, ConfigService, NotificationProcessor],
+      useFactory: (kafka: Kafka, config: ConfigService, processor: NotificationProcessor) =>
+        new KafkaEventConsumer(
+          kafka,
+          config.getOrThrow<string>('KAFKA_AGENT_TOPIC'),
+          `${config.getOrThrow<string>('KAFKA_GROUP_ID')}.notification.agent-events`,
+          (event) => processor.handle(event).then(() => undefined),
+        ),
+    },
   ],
 })
 export class EventsModule {}

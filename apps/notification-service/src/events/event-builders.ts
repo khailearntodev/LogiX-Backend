@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  AGENT_AUDIT_EVENT_TYPES,
   deliveryResultEventSchema,
   tripDispatchedEventV2Schema,
   type DomainEventEnvelope,
@@ -12,6 +13,8 @@ import {
   NOTIFICATION_TYPES,
 } from '../notifications/notification.constants.js';
 import {
+  renderAgentScheduleCompletedTemplate,
+  renderAgentScheduleFailedTemplate,
   renderDeliveryCompletedTemplate,
   renderDeliveryFailedTemplate,
   renderOrderPendingStockTemplate,
@@ -66,6 +69,67 @@ const orderPendingStockEventSchema = z
       });
     }
   });
+
+const agentScheduleRunPayloadSchema = z
+  .object({
+    scheduleId: uuid,
+    userId: uuid,
+    name: z.string().min(1),
+    taskMode: z.enum(['AGENT_PROMPT', 'REMINDER']),
+    scheduleType: z.enum(['ONCE', 'CRON']),
+    status: z.string().min(1),
+    timezone: z.string().min(1),
+    nextRunAt: z.string().datetime({ offset: true }).nullable().optional(),
+    runId: uuid,
+    scheduleName: z.string().min(1),
+    threadId: z.string().min(1).nullable().optional(),
+    outputSummary: z.string().nullable().optional(),
+    errorCode: z.string().nullable().optional(),
+    scheduledFor: z.string().datetime({ offset: true }),
+    finishedAt: z.string().datetime({ offset: true }),
+  })
+  .passthrough();
+
+function makeAgentScheduleRunEventSchema<
+  TEventType extends
+    | typeof AGENT_AUDIT_EVENT_TYPES.SCHEDULE_RUN_COMPLETED
+    | typeof AGENT_AUDIT_EVENT_TYPES.SCHEDULE_RUN_FAILED,
+>(eventType: TEventType) {
+  return z
+    .object({
+      eventId: uuid,
+      eventType: z.literal(eventType),
+      eventVersion: z.literal(1),
+      occurredAt: z.string().datetime({ offset: true }),
+      producer: z.literal(ServiceId.AGENT_SERVICE),
+      tenantId: uuid,
+      actorId: uuid.nullable(),
+      correlationId: uuid,
+      causationId: uuid,
+      aggregateType: z.literal('AgentSchedule'),
+      aggregateId: uuid,
+      aggregateVersion: z.number().int().nonnegative(),
+      payload: agentScheduleRunPayloadSchema,
+    })
+    .strict()
+    .superRefine((event, context) => {
+      if (event.payload.scheduleId !== event.aggregateId) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['payload', 'scheduleId'],
+          message: 'Payload schedule identity must match the event aggregate',
+        });
+      }
+    });
+}
+
+const agentScheduleRunCompletedEventSchema = makeAgentScheduleRunEventSchema(
+  AGENT_AUDIT_EVENT_TYPES.SCHEDULE_RUN_COMPLETED,
+);
+
+const agentScheduleRunFailedEventSchema = makeAgentScheduleRunEventSchema(
+  AGENT_AUDIT_EVENT_TYPES.SCHEDULE_RUN_FAILED,
+);
 
 interface EventBuilderEntry {
   parseAndBuild: (event: DomainEventEnvelope) => NotificationDraft;
@@ -136,6 +200,69 @@ const EVENT_BUILDERS: Record<string, EventBuilderEntry> = {
       code: NOTIFICATION_AUDIENCE_PERMISSIONS.DELIVERY_COMPLETED,
     },
   })),
+
+  [AGENT_AUDIT_EVENT_TYPES.SCHEDULE_RUN_COMPLETED]: defineEventBuilder(
+    agentScheduleRunCompletedEventSchema,
+    (parsed) => ({
+      ...renderAgentScheduleCompletedTemplate({
+        scheduleName: parsed.payload.scheduleName,
+        taskMode: parsed.payload.taskMode,
+        outputSummary: parsed.payload.outputSummary,
+      }),
+      type: NOTIFICATION_TYPES.AGENT_SCHEDULE_COMPLETED,
+      severity: NOTIFICATION_SEVERITIES.INFO,
+      entityType: NOTIFICATION_ENTITY_TYPES.AGENT_SCHEDULE,
+      entityId: parsed.payload.scheduleId,
+      deduplicationKey: `AgentScheduleRun:${parsed.payload.runId}`,
+      data: {
+        scheduleId: parsed.payload.scheduleId,
+        runId: parsed.payload.runId,
+        scheduleName: parsed.payload.scheduleName,
+        taskMode: parsed.payload.taskMode,
+        scheduleType: parsed.payload.scheduleType,
+        status: parsed.payload.status,
+        threadId: parsed.payload.threadId ?? null,
+        errorCode: null,
+        scheduledFor: parsed.payload.scheduledFor,
+        finishedAt: parsed.payload.finishedAt,
+      },
+      audience: {
+        kind: 'USERS',
+        userIds: [parsed.payload.userId],
+      },
+    }),
+  ),
+
+  [AGENT_AUDIT_EVENT_TYPES.SCHEDULE_RUN_FAILED]: defineEventBuilder(
+    agentScheduleRunFailedEventSchema,
+    (parsed) => ({
+      ...renderAgentScheduleFailedTemplate({
+        scheduleName: parsed.payload.scheduleName,
+        errorCode: parsed.payload.errorCode,
+      }),
+      type: NOTIFICATION_TYPES.AGENT_SCHEDULE_FAILED,
+      severity: NOTIFICATION_SEVERITIES.WARNING,
+      entityType: NOTIFICATION_ENTITY_TYPES.AGENT_SCHEDULE,
+      entityId: parsed.payload.scheduleId,
+      deduplicationKey: `AgentScheduleRun:${parsed.payload.runId}`,
+      data: {
+        scheduleId: parsed.payload.scheduleId,
+        runId: parsed.payload.runId,
+        scheduleName: parsed.payload.scheduleName,
+        taskMode: parsed.payload.taskMode,
+        scheduleType: parsed.payload.scheduleType,
+        status: parsed.payload.status,
+        threadId: parsed.payload.threadId ?? null,
+        errorCode: parsed.payload.errorCode ?? null,
+        scheduledFor: parsed.payload.scheduledFor,
+        finishedAt: parsed.payload.finishedAt,
+      },
+      audience: {
+        kind: 'USERS',
+        userIds: [parsed.payload.userId],
+      },
+    }),
+  ),
 };
 
 export const SUPPORTED_NOTIFICATION_EVENT_TYPES = Object.keys(EVENT_BUILDERS);

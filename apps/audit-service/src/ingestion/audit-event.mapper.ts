@@ -74,7 +74,8 @@ function resolveOutcome(
   }
   if (
     eventType === 'DeliveryFailed' ||
-    eventType === 'ShipmentDeliveryFailed'
+    eventType === 'ShipmentDeliveryFailed' ||
+    eventType === AGENT_AUDIT_EVENT_TYPES.SCHEDULE_RUN_FAILED
   ) {
     return 'FAILED';
   }
