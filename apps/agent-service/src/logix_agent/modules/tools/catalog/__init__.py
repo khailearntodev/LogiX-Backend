@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from logix_agent.modules.registry import ToolRegistry
+from logix_agent.modules.schedules.service import ScheduleStore
 from logix_agent.modules.tools.catalog import (
     driver,
     forecast,
@@ -13,11 +14,16 @@ from logix_agent.modules.tools.catalog import (
     memory,
     order,
     route,
+    schedule,
 )
 from logix_agent.modules.tools.http_client import ServiceClient
 
 
-def build_tool_registry(client: ServiceClient) -> ToolRegistry:
+def build_tool_registry(
+    client: ServiceClient,
+    *,
+    schedule_store: ScheduleStore | None = None,
+) -> ToolRegistry:
     registry = ToolRegistry()
     identity.register(registry, client)
     inventory.register(registry, client)
@@ -28,4 +34,5 @@ def build_tool_registry(client: ServiceClient) -> ToolRegistry:
     driver.register(registry, client)
     forecast.register(registry, client)
     memory.register(registry)
+    schedule.register(registry, schedule_store)
     return registry

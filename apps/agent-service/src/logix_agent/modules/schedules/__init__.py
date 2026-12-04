@@ -24,6 +24,17 @@ from logix_agent.modules.schedules.models import (
     AgentSchedule,
     AgentScheduleRun,
 )
+from logix_agent.modules.schedules.service import (
+    CreateScheduleCommand,
+    InMemoryScheduleStore,
+    ScheduleRecord,
+    ScheduleRunRecord,
+    ScheduleStore,
+    SqlAlchemyScheduleStore,
+    ValidatedScheduleSpec,
+    make_dedicated_thread_id,
+    validate_create_command,
+)
 
 __all__ = [
     "MAX_ONCE_DELAY_SECONDS",
@@ -34,14 +45,23 @@ __all__ = [
     "SCHEDULE_TYPES",
     "AgentSchedule",
     "AgentScheduleRun",
+    "CreateScheduleCommand",
+    "InMemoryScheduleStore",
     "ScheduleError",
     "ScheduleNotFoundError",
     "ScheduleQuotaExceededError",
+    "ScheduleRecord",
+    "ScheduleRunRecord",
     "ScheduleStateError",
+    "ScheduleStore",
     "ScheduleValidationError",
+    "SqlAlchemyScheduleStore",
+    "ValidatedScheduleSpec",
     "compute_next_run_at",
+    "make_dedicated_thread_id",
     "parse_run_at",
     "preview_next_runs",
     "validate_cron_expression",
     "validate_timezone",
+    "validate_create_command",
 ]

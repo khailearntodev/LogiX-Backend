@@ -71,17 +71,19 @@ def test_catalog_specs_and_names_are_valid() -> None:
     registry = _registry(lambda r: httpx.Response(200))
     specs = registry.list_for(_ctx("*").actor)
 
-    assert len(specs) == 39
+    assert len(specs) == 45
     read_tools = [s for s in specs if s.risk_level is RiskLevel.READ]
     sensitive_tools = [s for s in specs if s.is_sensitive]
-    assert len(read_tools) == 34
-    assert len(sensitive_tools) == 5
+    assert len(read_tools) == 38
+    assert len(sensitive_tools) == 7
     assert {s.name for s in sensitive_tools} == {
         "confirm_order",
         "dispatch_shipment",
         "approve_trip_route",
         "complete_my_delivery_stop",
         "fail_my_delivery_stop",
+        "create_schedule",
+        "cancel_schedule",
     }
     for s in sensitive_tools:
         assert s.preview is not None
@@ -107,6 +109,12 @@ def test_tools_are_filtered_by_permission() -> None:
         "save_user_memory",
         "get_user_memories",
         "delete_user_memory",
+        "create_schedule",
+        "list_my_schedules",
+        "get_schedule_runs",
+        "pause_schedule",
+        "resume_schedule",
+        "cancel_schedule",
     }
     assert "list_organization_members" in names("iam:member:read")
     assert "list_organization_roles" not in names("iam:member:read")

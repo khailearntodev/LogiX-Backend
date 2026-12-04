@@ -44,6 +44,12 @@ from logix_agent.modules.provider_configs.router import router as provider_confi
 from logix_agent.modules.provider_configs.service import ProviderConfigService
 from logix_agent.modules.provider_configs.service import repository_from_session_factory
 from logix_agent.modules.provider_configs.tenant_gateway import TenantAwareModelGateway
+from logix_agent.modules.schedules.router import router as schedules_router
+from logix_agent.modules.schedules.service import (
+    InMemoryScheduleStore,
+    ScheduleStore,
+    SqlAlchemyScheduleStore,
+)
 from logix_agent.modules.telemetry import setup_telemetry, shutdown_telemetry
 from logix_agent.modules.tools.catalog import build_tool_registry
 from logix_agent.modules.tools.http_client import create_service_client
@@ -99,6 +105,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.provider_config_service = None
     app.state.model_config_resolver = None
     app.state.conversation_admin_service = None
+    app.state.schedule_store = None
     try:
         session_factory = get_session_factory()
         async with session_factory() as session:
@@ -114,7 +121,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
 
     service_client = create_service_client(settings)
-    app.state.tool_registry = build_tool_registry(service_client)
 
     # Fail fast outside development if Postgres checkpointing/store cannot start.
     checkpointer_stack = AsyncExitStack()
@@ -130,6 +136,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         and bool(settings.database_url)
         and settings.environment != "development"
     )
+    schedule_store: ScheduleStore
+    if use_database:
+        schedule_store = SqlAlchemyScheduleStore(session_factory, settings=settings)
+        logger.info("Using SqlAlchemyScheduleStore with PostgreSQL persistence.")
+    else:
+        schedule_store = InMemoryScheduleStore(settings=settings)
+    app.state.schedule_store = schedule_store
+    app.state.tool_registry = build_tool_registry(service_client, schedule_store=schedule_store)
     execution_recorder: ExecutionRecorder
     if use_database:
         execution_recorder = SqlAlchemyExecutionRecorder(session_factory)
@@ -212,6 +226,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.provider_config_service = None
     app.state.model_config_resolver = None
     app.state.conversation_admin_service = None
+    app.state.schedule_store = None
     await service_client.aclose()
     await store_stack.aclose()
     await checkpointer_stack.aclose()
@@ -232,6 +247,7 @@ app = FastAPI(
 app.include_router(agui_router)
 app.include_router(provider_config_router)
 app.include_router(conversations_router)
+app.include_router(schedules_router)
 
 
 @app.exception_handler(StarletteHTTPException)

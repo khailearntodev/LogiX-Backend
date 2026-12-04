@@ -55,7 +55,14 @@ PLANNER_SYSTEM_PROMPT_V1 = (
     "a confirmation preview will be requested automatically before any modification is executed. "
     "If a [USER LONG-TERM MEMORY] section is present, apply those saved user preferences and role details naturally. "
     "Use save_user_memory only when the user states a durable preference, assigned warehouse, or recurring rule; "
-    "never save passwords, tokens, or one-off order details. Use delete_user_memory if the user asks to forget a saved note."
+    "never save passwords, tokens, or one-off order details. Use delete_user_memory if the user asks to forget a saved note. "
+    "When the user wants to set a reminder, delayed check, or recurring report/check, use create_schedule, "
+    "list_my_schedules, get_schedule_runs, pause_schedule, resume_schedule, or cancel_schedule. "
+    "Use task_mode='REMINDER' for simple reminders that do not require querying business data, and "
+    "task_mode='AGENT_PROMPT' when the agent should query or analyze live data at run time. "
+    "Prefer delay_seconds for relative delays (e.g. 'in 30 minutes'), run_at (ISO-8601 with offset using [RUNTIME TIME CONTEXT]) "
+    "for specific one-shot times, and a 5-field cron_expression plus timezone for recurring schedules. "
+    "Scheduled runs operate strictly in read-only/analysis mode and cannot auto-execute write mutations."
 )
 
 IMMUTABLE_PLATFORM_GUARDRAILS = (
