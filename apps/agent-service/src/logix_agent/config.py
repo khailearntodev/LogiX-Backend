@@ -19,6 +19,8 @@ class AgentSettings(BaseSettings):
     # ── Auth ─────────────────────────────────────────────────────
     # Must equal identity-service JWT_SECRET; requests are rejected while unset.
     jwt_secret: str | None = None
+    # Must equal identity-service INTERNAL_SERVICE_JWT_SECRET for scheduled background runs.
+    internal_service_jwt_secret: str | None = None
 
     # ── Downstream services (tool calls) ─────────────────────────
     identity_service_url: str = "http://localhost:3001"
@@ -34,13 +36,16 @@ class AgentSettings(BaseSettings):
 
     # ── Agent built on LangChain's create_agent (modules/agent) ──
     # "provider:model" string; the Gemini key below is the only one wired so far.
-    agent_model: str = "google_genai:gemini-3.5-flash-lite"
+    agent_model: str = "google_genai:gemini-2.5-flash"
 
     # ── LLM Gateway ──────────────────────────────────────────────
     llm_gateway_backend: str = "gemini"  # "gemini" | "litellm_sdk" | "fake"
     gemini_api_key: str | None = None
-    planner_default_model: str = "gemini-3.5-flash-lite"
+    planner_default_model: str = "gemini-2.5-flash"
     planner_fallback_model: str | None = None
+    default_model_provider: str | None = None
+    default_model_name: str | None = None
+    gemini_allowed_models: str | None = None
     llm_timeout_seconds: int = 30
     llm_max_attempts: int = 2
     llm_fallback_enabled: bool = False
@@ -80,6 +85,21 @@ class AgentSettings(BaseSettings):
     outbox_batch_size: int = 20
     outbox_retry_base_ms: int = 1000
     outbox_retry_max_ms: int = 60000
+
+    # ── Scheduled Tasks ──────────────────────────────────────────
+    default_timezone: str = "Asia/Ho_Chi_Minh"
+    scheduler_enabled: bool = True
+    scheduler_poll_interval_ms: int = 5000
+    scheduler_batch_size: int = 5
+    scheduler_lease_seconds: int = 120
+    scheduler_run_timeout_seconds: int = 60
+    scheduler_min_interval_seconds: int = 300
+    scheduler_max_active_per_user: int = 10
+    scheduler_max_active_per_tenant: int = 50
+    scheduler_max_prompt_chars: int = 1000
+    scheduler_max_name_chars: int = 200
+    scheduler_run_max_steps: int = 5
+
 
     model_config = SettingsConfigDict(
         env_file=(_ENV_FILE, ".env"),

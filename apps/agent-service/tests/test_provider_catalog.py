@@ -7,6 +7,10 @@ from logix_agent.modules.provider_configs.catalog import (
     require_configured_provider,
     validate_model_for_provider,
 )
+from logix_agent.modules.provider_configs.model_catalog import (
+    _is_usable_gemini_chat_model,
+    _parse_google_models,
+)
 
 
 def test_configured_provider_catalog_exposes_availability_without_secret_values():
@@ -44,3 +48,70 @@ def test_fake_provider_is_unavailable_outside_development():
 
     with pytest.raises(ProviderCatalogError, match="not configured"):
         require_configured_provider("fake", settings)
+
+
+def test_parse_google_models_filters_out_specialized_and_pinned_models():
+    payload = {
+        "models": [
+            {
+                "name": f"models/{model_id}",
+                "displayName": model_id,
+                "supportedGenerationMethods": ["generateContent"],
+            }
+            for model_id in [
+                "gemini-2.5-flash",
+                "gemini-2.5-flash-lite",
+                "gemini-2.5-pro",
+                "gemini-2.0-flash",
+                "gemini-3-flash-preview",
+                "gemini-3.1-pro-preview",
+                # Should be filtered out
+                "gemini-2.5-flash-image",
+                "gemini-2.5-flash-preview-tts",
+                "gemini-2.5-flash-native-audio-preview-12-2025",
+                "gemini-2.5-computer-use-preview-10-2025",
+                "gemini-robotics-er-1.5-preview",
+                "gemini-2.0-flash-exp",
+                "gemini-2.0-flash-thinking-exp-01-21",
+                "gemini-2.0-flash-001",
+                "gemini-2.5-flash-preview-05-20",
+                "gemini-1.5-pro",
+                "gemini-flash-latest",
+                "gemini-embedding-001",
+            ]
+        ]
+    }
+
+    parsed = _parse_google_models(payload)
+    ids = [entry["id"] for entry in parsed]
+
+    assert ids == [
+        "gemini-2.0-flash",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-pro",
+        "gemini-3-flash-preview",
+        "gemini-3.1-pro-preview",
+    ]
+    assert _is_usable_gemini_chat_model("gemini-2.5-flash") is True
+    assert _is_usable_gemini_chat_model("gemini-2.5-flash-image") is False
+
+
+def test_parse_google_models_respects_explicit_allowlist():
+    payload = {
+        "models": [
+            {
+                "name": "models/gemini-2.5-flash",
+                "displayName": "Gemini 2.5 Flash",
+                "supportedGenerationMethods": ["generateContent"],
+            },
+            {
+                "name": "models/gemini-2.0-flash-001",
+                "displayName": "Gemini 2.0 Flash 001",
+                "supportedGenerationMethods": ["generateContent"],
+            },
+        ]
+    }
+
+    parsed = _parse_google_models(payload, allowlist={"gemini-2.0-flash-001"})
+    assert [entry["id"] for entry in parsed] == ["gemini-2.0-flash-001"]

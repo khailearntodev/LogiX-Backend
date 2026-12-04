@@ -71,17 +71,19 @@ def test_catalog_specs_and_names_are_valid() -> None:
     registry = _registry(lambda r: httpx.Response(200))
     specs = registry.list_for(_ctx("*").actor)
 
-    assert len(specs) == 39
+    assert len(specs) == 45
     read_tools = [s for s in specs if s.risk_level is RiskLevel.READ]
     sensitive_tools = [s for s in specs if s.is_sensitive]
-    assert len(read_tools) == 34
-    assert len(sensitive_tools) == 5
+    assert len(read_tools) == 38
+    assert len(sensitive_tools) == 7
     assert {s.name for s in sensitive_tools} == {
         "confirm_order",
         "dispatch_shipment",
         "approve_trip_route",
         "complete_my_delivery_stop",
         "fail_my_delivery_stop",
+        "create_schedule",
+        "cancel_schedule",
     }
     for s in sensitive_tools:
         assert s.preview is not None
@@ -107,6 +109,12 @@ def test_tools_are_filtered_by_permission() -> None:
         "save_user_memory",
         "get_user_memories",
         "delete_user_memory",
+        "create_schedule",
+        "list_my_schedules",
+        "get_schedule_runs",
+        "pause_schedule",
+        "resume_schedule",
+        "cancel_schedule",
     }
     assert "list_organization_members" in names("iam:member:read")
     assert "list_organization_roles" not in names("iam:member:read")
@@ -148,6 +156,50 @@ def test_tools_are_filtered_by_permission() -> None:
     assert "check_stockout_risk" in names("forecast:read")
     assert "trigger_demand_forecast" not in names("forecast:read")
     assert "trigger_demand_forecast" in names("forecast:run")
+
+
+def test_scheduled_execution_mode_filters_to_safe_read_and_analytics_tools() -> None:
+    registry = _registry(lambda r: httpx.Response(200))
+    actor = _ctx("*").actor
+
+    scheduled_specs = registry.list_for(actor, execution_mode="scheduled")
+    scheduled_names = {s.name for s in scheduled_specs}
+
+    # All sensitive/write tools and mutation/scheduling tools must be excluded.
+    forbidden = {
+        "confirm_order",
+        "dispatch_shipment",
+        "approve_trip_route",
+        "complete_my_delivery_stop",
+        "fail_my_delivery_stop",
+        "create_order",
+        "propose_trip_route",
+        "save_user_memory",
+        "delete_user_memory",
+        "create_schedule",
+        "list_my_schedules",
+        "get_schedule_runs",
+        "pause_schedule",
+        "resume_schedule",
+        "cancel_schedule",
+    }
+    assert scheduled_names.isdisjoint(forbidden)
+    for spec in scheduled_specs:
+        assert not spec.is_sensitive
+        assert spec.scheduled_allowed
+
+    # Read and quantitative analysis tools must remain available.
+    expected = {
+        "list_orders",
+        "get_order",
+        "list_inventory_balances",
+        "check_stockout_risk",
+        "get_sku_demand_forecast",
+        "trigger_demand_forecast",
+        "get_route_plan_comparison",
+        "get_user_memories",
+    }
+    assert expected.issubset(scheduled_names)
 
 
 async def test_list_balances_maps_query_params() -> None:

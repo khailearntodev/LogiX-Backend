@@ -15,6 +15,7 @@ import { DriverUsersModule } from './driver-users/driver-users.module.js';
 import { IdentityMessagingModule } from './messaging/identity-messaging.module.js';
 import { identityConfigSchema } from './config/identity-config.schema.js';
 import { NotificationRecipientsModule } from './notification-recipients/notification-recipients.module.js';
+import { AgentDelegationModule } from './agent-delegation/agent-delegation.module.js';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { NotificationRecipientsModule } from './notification-recipients/notifica
     AdminModule,
     DriverUsersModule,
     NotificationRecipientsModule,
+    AgentDelegationModule,
   ],
   controllers: [AppController],
   providers: [

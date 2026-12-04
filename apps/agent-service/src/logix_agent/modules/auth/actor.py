@@ -6,6 +6,7 @@ from the verified JWT (payload: ``sub``, ``tenantId``).
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 
 import jwt
@@ -15,6 +16,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from logix_agent.config import settings
 
 _bearer = HTTPBearer(auto_error=False)
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +42,7 @@ def get_current_actor(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> Actor:
     if not settings.jwt_secret:
+        logger.error("Authentication rejected (503): JWT_SECRET is not configured")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Authentication is not configured",

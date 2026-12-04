@@ -47,6 +47,7 @@ def read_tool(
     input_model: type[BaseModel],
     output_model: type[BaseModel],
     permission: str | None,
+    scheduled_allowed: bool = True,
 ) -> ToolSpec:
     """GET tool: `{placeholders}` in `path` come from input fields, the rest become query params."""
     path_keys = re.findall(r"{(\w+)}", path)
@@ -73,4 +74,5 @@ def read_tool(
         required_permission=permission,
         risk_level=RiskLevel.READ,
         target_service=service,
+        scheduled_allowed=scheduled_allowed,
     )
