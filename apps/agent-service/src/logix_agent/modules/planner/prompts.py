@@ -6,7 +6,9 @@ import logging
 import re
 import time
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from langgraph.store.base import BaseStore
 
@@ -53,7 +55,14 @@ PLANNER_SYSTEM_PROMPT_V1 = (
     "a confirmation preview will be requested automatically before any modification is executed. "
     "If a [USER LONG-TERM MEMORY] section is present, apply those saved user preferences and role details naturally. "
     "Use save_user_memory only when the user states a durable preference, assigned warehouse, or recurring rule; "
-    "never save passwords, tokens, or one-off order details. Use delete_user_memory if the user asks to forget a saved note."
+    "never save passwords, tokens, or one-off order details. Use delete_user_memory if the user asks to forget a saved note. "
+    "When the user wants to set a reminder, delayed check, or recurring report/check, use create_schedule, "
+    "list_my_schedules, get_schedule_runs, pause_schedule, resume_schedule, or cancel_schedule. "
+    "Use task_mode='REMINDER' for simple reminders that do not require querying business data, and "
+    "task_mode='AGENT_PROMPT' when the agent should query or analyze live data at run time. "
+    "Prefer delay_seconds for relative delays (e.g. 'in 30 minutes'), run_at (ISO-8601 with offset using [RUNTIME TIME CONTEXT]) "
+    "for specific one-shot times, and a 5-field cron_expression plus timezone for recurring schedules. "
+    "Scheduled runs operate strictly in read-only/analysis mode and cannot auto-execute write mutations."
 )
 
 IMMUTABLE_PLATFORM_GUARDRAILS = (
@@ -76,6 +85,7 @@ _FORBIDDEN_DELIMITER_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\[/?\s*TENANT\s+CUSTOM\s+INSTRUCTIONS[^\]]*\]", re.IGNORECASE),
     re.compile(r"\[/?\s*IMMUTABLE\s+PLATFORM\s+GUARDRAILS[^\]]*\]", re.IGNORECASE),
     re.compile(r"\[/?\s*USER\s+LONG-TERM\s+MEMORY[^\]]*\]", re.IGNORECASE),
+    re.compile(r"\[/?\s*RUNTIME\s+TIME\s+CONTEXT[^\]]*\]", re.IGNORECASE),
     re.compile(r"<\|im_start\|>", re.IGNORECASE),
     re.compile(r"<\|im_end\|>", re.IGNORECASE),
     re.compile(r"<\|system\|>", re.IGNORECASE),
@@ -330,3 +340,26 @@ async def load_tenant_custom_instructions(
             )
 
     return sanitized
+
+
+def build_runtime_time_context_block(
+    now_utc: datetime,
+    tz_name: str = "Asia/Ho_Chi_Minh",
+) -> str:
+    """Build an authoritative runtime clock block for SystemMessage injection."""
+    utc_dt = now_utc.replace(tzinfo=UTC) if now_utc.tzinfo is None else now_utc.astimezone(UTC)
+    effective_tz_name = (tz_name or "UTC").strip() or "UTC"
+    try:
+        tz = ZoneInfo(effective_tz_name)
+    except ZoneInfoNotFoundError:
+        effective_tz_name = "UTC"
+        tz = UTC
+
+    local_dt = utc_dt.astimezone(tz)
+    return (
+        "[RUNTIME TIME CONTEXT]\n"
+        f"Current UTC time: {utc_dt.strftime('%Y-%m-%dT%H:%M:%SZ')}\n"
+        f"Current local time ({effective_tz_name}): {local_dt.isoformat(timespec='seconds')} ({local_dt.strftime('%A')})\n"
+        f"Default timezone: {effective_tz_name}\n"
+        "[/RUNTIME TIME CONTEXT]"
+    )

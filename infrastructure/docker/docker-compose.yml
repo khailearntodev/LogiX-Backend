@@ -382,6 +382,8 @@ services:
       LOG_LEVEL: INFO
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/logix_agent${POSTGRES_PY_SSL_PARAM:-}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      INTERNAL_SERVICE_JWT_SECRET: ${INTERNAL_SERVICE_JWT_SECRET:?Set INTERNAL_SERVICE_JWT_SECRET}
+      SCHEDULER_ENABLED: "true"
       IDENTITY_SERVICE_URL: http://identity-service:3001
       ORDER_SERVICE_URL: http://order-service:3002
       MASTER_DATA_SERVICE_URL: http://master-data-service:3003

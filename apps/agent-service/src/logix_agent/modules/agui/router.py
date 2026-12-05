@@ -196,10 +196,22 @@ async def _begin_model_execution(
         )
 
         if isinstance(exc, TenantModelConfigurationError):
+            logger.warning(
+                "Rejected agent run (503 %s) tenant=%s execution=%s: %s",
+                exc.code,
+                actor.tenant_id,
+                execution_id,
+                exc,
+            )
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail=exc.code,
             ) from None
+        logger.exception(
+            "Failed to resolve tenant model configuration (503 MODEL_CONFIG_UNAVAILABLE) tenant=%s execution=%s",
+            actor.tenant_id,
+            execution_id,
+        )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="MODEL_CONFIG_UNAVAILABLE",
@@ -209,6 +221,7 @@ async def _begin_model_execution(
 def get_agui_runtime(request: Request) -> AguiRuntime:
     runtime: AguiRuntime | None = getattr(request.app.state, "agui_runtime", None)
     if runtime is None:
+        logger.error("Agent runtime is not available on app.state (503)")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Agent runtime is not available",

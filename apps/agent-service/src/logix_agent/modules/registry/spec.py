@@ -5,11 +5,13 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
 from logix_agent.modules.auth import Actor
+
+ExecutionMode = Literal["interactive", "scheduled"]
 
 
 class RiskLevel(StrEnum):
@@ -39,6 +41,7 @@ class ToolContext:
     correlation_id: str
     approval: ApprovedAction | None = field(default=None)
     store: Any = field(default=None, repr=False, compare=False)
+    execution_mode: ExecutionMode = field(default="interactive")
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +75,8 @@ class ToolSpec:
     version: str = "1"
     # Required for (and only allowed on) sensitive tools.
     preview: ToolPreview | None = None
+    # Fail-closed default: background/scheduled runs only expose tools explicitly marked safe.
+    scheduled_allowed: bool = False
 
     @property
     def is_sensitive(self) -> bool:

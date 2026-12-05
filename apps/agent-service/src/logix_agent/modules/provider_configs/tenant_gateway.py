@@ -83,14 +83,27 @@ class TenantAwareModelGateway:
 
     async def _resolve_row(self, tenant_id: str) -> ResolvedTenantModel:
         row = await self._repository.get_active(tenant_id)
-        if row is None:
-            raise TenantModelConfigurationError(
-                "MODEL_CONFIG_REQUIRED",
-                "Tenant model configuration is required before using the agent",
-            )
+        if row is not None:
+            provider = row.provider
+            model = row.model
+            version = row.version
+            raw_parameters: Mapping[str, Any] | None = row.parameters
+        else:
+            fallback_provider = (self._settings.default_model_provider or "").strip().lower()
+            if not fallback_provider:
+                raise TenantModelConfigurationError(
+                    "MODEL_CONFIG_REQUIRED",
+                    "Tenant model configuration is required before using the agent",
+                )
+            provider = fallback_provider
+            model = (
+                self._settings.default_model_name or self._settings.planner_default_model or ""
+            ).strip()
+            version = 0
+            raw_parameters = {}
         try:
-            spec = validate_model_for_provider(row.provider, row.model, self._settings)
-            parameters = normalize_parameters(row.parameters)
+            spec = validate_model_for_provider(provider, model, self._settings)
+            parameters = normalize_parameters(raw_parameters)
         except ProviderCatalogError as exc:
             code = (
                 "MODEL_CONFIG_PROVIDER_NOT_CONFIGURED"
@@ -103,10 +116,18 @@ class TenantAwareModelGateway:
                 "MODEL_CONFIG_INVALID", "Tenant model configuration is not valid"
             ) from exc
 
+        if row is None:
+            logger.info(
+                "Using default fallback model tenant=%s provider=%s model=%s",
+                tenant_id,
+                spec.provider,
+                model,
+            )
+
         gateway_settings = self._settings.model_copy(
             update={
                 "llm_gateway_backend": spec.gateway_backend,
-                "planner_default_model": row.model,
+                "planner_default_model": model,
                 "llm_timeout_seconds": parameters.get(
                     "timeout_seconds", self._settings.llm_timeout_seconds
                 ),
@@ -120,8 +141,8 @@ class TenantAwareModelGateway:
         return ResolvedTenantModel(
             tenant_id=tenant_id,
             provider=spec.provider,
-            model=row.model,
-            version=row.version,
+            model=model,
+            version=version,
             parameters=parameters,
             spec=spec,
             gateway=gateway,

@@ -180,6 +180,7 @@ def register(registry: ToolRegistry) -> None:
             required_permission=None,
             risk_level=RiskLevel.READ,
             target_service="agent",
+            scheduled_allowed=True,
         )
     )
 

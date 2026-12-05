@@ -186,6 +186,7 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
         name="get_route_plan_comparison", description="Đọc phiên bản tuyến và metrics/baseline thực đã lưu; dữ liệu chưa đo là null.",
         input_model=GetRouteComparisonIn, output_model=RoutePlanOut, handler=comparison,
         required_permission=READ_ROUTE, risk_level=RiskLevel.READ, target_service="transport",
+        scheduled_allowed=True,
     ))
 
     async def preview(ctx: ToolContext, args: BaseModel) -> PreviewResult:

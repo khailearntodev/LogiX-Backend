@@ -11,6 +11,7 @@ from logix_agent.modules.registry.langchain import to_langchain_tool, tools_for_
 from logix_agent.modules.registry.registry import ToolRegistry, has_permission
 from logix_agent.modules.registry.spec import (
     ApprovedAction,
+    ExecutionMode,
     PreviewResult,
     RiskLevel,
     ToolContext,
@@ -21,6 +22,7 @@ __all__ = [
     "ApprovalRequiredError",
     "ApprovedAction",
     "DuplicateToolError",
+    "ExecutionMode",
     "InvalidToolSpecError",
     "PreviewResult",
     "RiskLevel",
