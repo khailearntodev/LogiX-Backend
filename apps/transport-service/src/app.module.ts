@@ -10,7 +10,7 @@ import { ServiceId } from '@logix/common';
 import { transportConfigSchema } from './config/transport-config.schema.js';
 import { DriverUsageController } from './drivers/driver-usage.controller.js';
 import { DriverUsageService } from './drivers/driver-usage.service.js';
-import { LogixLoggerModule } from '@logix/logger';
+import { LogixLoggerModule, LogixMetricsModule } from '@logix/logger';
 import { GlobalExceptionFilter } from '@logix/errors';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
@@ -26,6 +26,10 @@ import { TripsModule } from './trips/trips.module.js';
 
     // Structured Pino logging with correlation ID propagation
     LogixLoggerModule.forRoot({
+      serviceName: 'transport-service',
+    }),
+
+    LogixMetricsModule.forRoot({
       serviceName: 'transport-service',
     }),
 

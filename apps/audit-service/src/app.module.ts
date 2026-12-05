@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { LogixConfigModule } from '@logix/config';
-import { LogixLoggerModule } from '@logix/logger';
+import { LogixLoggerModule, LogixMetricsModule } from '@logix/logger';
 import { GlobalExceptionFilter } from '@logix/errors';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
@@ -21,6 +21,10 @@ import { AuditLogsModule } from './audit-logs/audit-logs.module.js';
 
     // Structured Pino logging with correlation ID propagation
     LogixLoggerModule.forRoot({
+      serviceName: 'audit-service',
+    }),
+
+    LogixMetricsModule.forRoot({
       serviceName: 'audit-service',
     }),
 

@@ -24,7 +24,9 @@
         "k8s:start": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 start",
         "k8s:status": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 status",
         "k8s:hpa:on": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 hpa-on",
-        "k8s:hpa:off": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 hpa-off"
+        "k8s:hpa:off": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 hpa-off",
+        "k8s:monitoring:on": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 monitoring-on",
+        "k8s:monitoring:off": "powershell -ExecutionPolicy Bypass -File infrastructure/k8s/scripts/k8s-local.ps1 monitoring-off"
     },
     "devDependencies": {
         "@nestjs/cli": "^12.0.0",

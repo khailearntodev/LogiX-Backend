@@ -7,7 +7,7 @@ import {
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD, APP_FILTER } from '@nestjs/core';
 import { LogixConfigModule } from '@logix/config';
-import { LogixLoggerModule } from '@logix/logger';
+import { LogixLoggerModule, LogixMetricsModule } from '@logix/logger';
 import { GlobalExceptionFilter } from '@logix/errors';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
@@ -30,6 +30,10 @@ import { NotificationProxyMiddleware } from './proxy/notification-proxy.middlewa
     }),
 
     LogixLoggerModule.forRoot({
+      serviceName: 'api-gateway',
+    }),
+
+    LogixMetricsModule.forRoot({
       serviceName: 'api-gateway',
     }),
 

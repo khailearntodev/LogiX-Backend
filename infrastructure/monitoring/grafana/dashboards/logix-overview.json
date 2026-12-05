@@ -1,0 +1,258 @@
+{
+  "uid": "logix-system-overview",
+  "title": "LogiX System Observability Overview",
+  "tags": ["logix", "microservices", "observability", "k8s"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "1. Service Health & Executive KPIs (12 Microservices + 3 Infra)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "collapsed": false
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "NestJS Services UP (9)",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "targets": [
+        { "expr": "count(max by (service) (up{job=\"logix-nestjs-services\"}) == 1)", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 9 }] }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "AI & Gateway Probes UP (4)",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "targets": [
+        { "expr": "count(probe_success{job=\"logix-http-probes\"} == 1)", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 4 }] }
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Infra Probes UP (PG/Redis/Kafka)",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "targets": [
+        { "expr": "count(probe_success{job=\"logix-infra-probes\"} == 1)", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 3 }] }
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Gateway Throughput (RPS)",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+      "targets": [
+        { "expr": "sum(rate(logix_http_requests_total{service=\"api-gateway\"}[1m])) or vector(0)", "refId": "A" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "decimals": 2 } }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Gateway 5xx Error Rate (%)",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
+      "targets": [
+        { "expr": "100 * (sum(rate(logix_http_requests_total{service=\"api-gateway\",status_class=\"5xx\"}[5m])) or vector(0)) / clamp_min(sum(rate(logix_http_requests_total{service=\"api-gateway\"}[5m])), 0.0001)", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 1 }, { "color": "red", "value": 5 }] }
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Gateway p95 Latency (s)",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(logix_http_request_duration_seconds_bucket{service=\"api-gateway\"}[5m])))", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 3,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 1 }, { "color": "red", "value": 2 }] }
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "row",
+      "title": "2. External API Performance (RED — All 9 NestJS Services)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "collapsed": false
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "External RPS by Service",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 6 },
+      "targets": [
+        { "expr": "sum by (service) (rate(logix_http_requests_total{traffic_type=\"external\"}[1m]))", "legendFormat": "{{service}}", "refId": "A" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps" } }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "External p95 Latency by Service",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 6 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum by (le, service) (rate(logix_http_request_duration_seconds_bucket{traffic_type=\"external\"}[5m])))", "legendFormat": "{{service}}", "refId": "A" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "HTTP 4xx / 5xx Errors by Service",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 6 },
+      "targets": [
+        { "expr": "sum by (service, status_class) (rate(logix_http_requests_total{status_class=~\"4xx|5xx\"}[1m]))", "legendFormat": "{{service}} ({{status_class}})", "refId": "A" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps" } }
+    },
+    {
+      "id": 12,
+      "type": "row",
+      "title": "3. Internal Service-to-Service API Performance (traffic_type = internal)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 13 },
+      "collapsed": false
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Internal API RPS by Service & Route",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 14 },
+      "targets": [
+        { "expr": "sum by (service, route_group) (rate(logix_http_requests_total{traffic_type=\"internal\"}[1m]))", "legendFormat": "{{service}} {{route_group}}", "refId": "A" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps" } }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Internal API p95 Latency by Service",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 14 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum by (le, service) (rate(logix_http_request_duration_seconds_bucket{traffic_type=\"internal\"}[5m])))", "legendFormat": "{{service}}", "refId": "A" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 15,
+      "type": "row",
+      "title": "4. Kubernetes Workloads, Replicas & HPA Scaling",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 21 },
+      "collapsed": false
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Ready Replicas by Deployment (namespace=logix)",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 22 },
+      "targets": [
+        { "expr": "kube_deployment_status_replicas_ready{namespace=\"logix\"}", "legendFormat": "{{deployment}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "HPA Current vs Desired Replicas",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 22 },
+      "targets": [
+        { "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=\"logix\"}", "legendFormat": "{{horizontalpodautoscaler}} (current)", "refId": "A" },
+        { "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"logix\"}", "legendFormat": "{{horizontalpodautoscaler}} (desired)", "refId": "B" }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Container Restarts (namespace=logix)",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 22 },
+      "targets": [
+        { "expr": "sum by (container) (kube_pod_container_status_restarts_total{namespace=\"logix\"})", "legendFormat": "{{container}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 19,
+      "type": "row",
+      "title": "5. Node.js Runtime Health (9 NestJS Services)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 29 },
+      "collapsed": false
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Node.js Event Loop Lag (s)",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 30 },
+      "targets": [
+        { "expr": "max by (service) (nodejs_eventloop_lag_seconds)", "legendFormat": "{{service}}", "refId": "A" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Node.js Heap Memory Used",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 30 },
+      "targets": [
+        { "expr": "max by (service) (nodejs_heap_size_used_bytes)", "legendFormat": "{{service}}", "refId": "A" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes" } }
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "In-Flight HTTP Requests",
+      "datasource": { "type": "prometheus", "uid": "logix-prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 30 },
+      "targets": [
+        { "expr": "sum by (service, traffic_type) (logix_http_in_flight_requests)", "legendFormat": "{{service}} ({{traffic_type}})", "refId": "A" }
+      ]
+    }
+  ]
+}

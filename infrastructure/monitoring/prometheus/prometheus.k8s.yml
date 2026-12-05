@@ -1,0 +1,72 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Auto-discover all 9 NestJS services & every HPA replica in namespace `logix`
+  - job_name: "logix-nestjs-services"
+    metrics_path: /metrics
+    kubernetes_sd_configs:
+      - role: endpoints
+        namespaces:
+          names: ["logix"]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_service_name]
+        action: keep
+        regex: ^(api-gateway|identity-service|master-data-service|order-service|inventory-service|fulfillment-service|transport-service|notification-service|audit-service)$
+      - source_labels: [__meta_kubernetes_service_name]
+        target_label: service
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+
+  # HTTP health probes for API Gateway + 3 FastAPI AI services via Blackbox Exporter
+  - job_name: "logix-http-probes"
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - http://api-gateway:3000/health
+          - http://agent-service:8001/health/ready
+          - http://forecast-service:8002/health/ready
+          - http://route-optimizer-service:8003/health/ready
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - source_labels: [__param_target]
+        regex: ^http://([^:]+):.*$
+        target_label: service
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # TCP health probes for stateful infrastructure (PostgreSQL, Redis, Kafka)
+  - job_name: "logix-infra-probes"
+    metrics_path: /probe
+    params:
+      module: [tcp_connect]
+    static_configs:
+      - targets:
+          - postgres:5432
+          - redis:6379
+          - kafka:29092
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - source_labels: [__param_target]
+        regex: ^([^:]+):.*$
+        target_label: service
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # Kubernetes Pods, Deployments, HPA & Container Restarts
+  - job_name: "kube-state-metrics"
+    static_configs:
+      - targets: ["kube-state-metrics:8080"]

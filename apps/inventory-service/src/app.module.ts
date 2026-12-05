@@ -7,7 +7,7 @@ import {
   outboxConfigSchema,
   ConfigService,
 } from '@logix/config';
-import { LogixLoggerModule } from '@logix/logger';
+import { LogixLoggerModule, LogixMetricsModule } from '@logix/logger';
 import { GlobalExceptionFilter } from '@logix/errors';
 import { DatabaseModule } from './database/database.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -41,6 +41,10 @@ import { PrismaService } from './database/prisma.service.js';
 
     // Structured Pino logging with correlation ID propagation
     LogixLoggerModule.forRoot({
+      serviceName: 'inventory-service',
+    }),
+
+    LogixMetricsModule.forRoot({
       serviceName: 'inventory-service',
     }),
 

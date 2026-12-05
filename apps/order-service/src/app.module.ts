@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { LogixConfigModule, ConfigService } from '@logix/config';
-import { LogixLoggerModule } from '@logix/logger';
+import { LogixLoggerModule, LogixMetricsModule } from '@logix/logger';
 import { GlobalExceptionFilter } from '@logix/errors';
 import { orderConfigSchema } from './config/order-config.schema.js';
 import { DatabaseModule } from './database/database.module.js';
@@ -24,6 +24,10 @@ import { PrismaService } from './database/prisma.service.js';
 
     // Structured Pino logging with correlation ID propagation
     LogixLoggerModule.forRoot({
+      serviceName: 'order-service',
+    }),
+
+    LogixMetricsModule.forRoot({
       serviceName: 'order-service',
     }),
 
