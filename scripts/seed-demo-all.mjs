@@ -97,6 +97,8 @@ async function seedIdentityExtras() {
       { key: 'admin', email: 'admin@logix.vn', name: 'Nguyễn Minh Quản Trị', role: 'ADMIN' },
       { key: 'staff', email: 'staff@logix.vn', name: 'Trần Văn Vận Hành', role: 'MEMBER' },
       { key: 'driver', email: 'driver@logix.vn', name: 'Lê Hoàng Tài Xế', role: 'MEMBER' },
+      { key: 'driver2', email: 'driver2@logix.vn', name: 'Phạm Minh Tài Xế', role: 'MEMBER' },
+      { key: 'driver3', email: 'driver3@logix.vn', name: 'Ngô Quang Tài Xế', role: 'MEMBER' },
     ];
 
     const seededUsers = [];
@@ -138,7 +140,7 @@ async function seedIdentityExtras() {
         email: 'hung.pham@saigonretail.vn',
         phone: '0908123456',
         company: 'Công ty Bán lẻ Sài Gòn',
-        needs: ['ORDER_MANAGEMENT', 'INVENTORY'],
+        needs: ['ORDER_FULFILLMENT', 'INVENTORY_WAREHOUSE'],
         status: 'NEW',
       },
       {
@@ -147,7 +149,7 @@ async function seedIdentityExtras() {
         email: 'lananh@bacninhfoods.vn',
         phone: '0912345678',
         company: 'Thực phẩm Bắc Ninh JSC',
-        needs: ['ROUTE_OPTIMIZATION', 'DEMAND_FORECAST'],
+        needs: ['TRANSPORT_ROUTE', 'DEMAND_FORECAST'],
         status: 'CONTACTED',
       },
     ];
@@ -155,7 +157,7 @@ async function seedIdentityExtras() {
       await db.query(
         `INSERT INTO identity.contact_leads (id, full_name, email, phone_number, company_name, needs, status)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
-         ON CONFLICT (id) DO NOTHING`,
+         ON CONFLICT (id) DO UPDATE SET needs = EXCLUDED.needs`,
         [detUuid(l.key), l.fullName, l.email, l.phone, l.company, l.needs, l.status],
       );
     }
@@ -165,7 +167,7 @@ async function seedIdentityExtras() {
   });
 }
 
-async function seedAndLoadMasterData(tenantId, driverUserId) {
+async function seedAndLoadMasterData(tenantId, driverUsers = []) {
   return withDb('logix_master_data', async (db) => {
     // Seed customers + SHIPPING addresses
     const customerSpecs = [
@@ -260,17 +262,26 @@ async function seedAndLoadMasterData(tenantId, driverUserId) {
       );
     }
 
-    // Seed driver linked to driver@logix.vn
-    if (driverUserId) {
+    // Seed drivers linked to demo driver accounts
+    const driverSeeds = [
+      { idx: 1, code: 'TX-001', email: 'driver@logix.vn', license: 'B2-012345678', phone: '0987654321' },
+      { idx: 2, code: 'TX-002', email: 'driver2@logix.vn', license: 'C-023456789', phone: '0987654322' },
+      { idx: 3, code: 'TX-003', email: 'driver3@logix.vn', license: 'C-034567890', phone: '0987654323' },
+    ];
+    let seededDrivers = 0;
+    for (const ds of driverSeeds) {
+      const matched = driverUsers.find((u) => u.email === ds.email);
+      if (!matched) continue;
       await db.query(
         `INSERT INTO master_data.drivers (id, tenant_id, code, user_id, license_number, license_expiry, phone, status)
-         VALUES ($1, $2, 'TX-001', $3, 'B2-012345678', '2029-12-31', '0987654321', 'ACTIVE')
+         VALUES ($1, $2, $3, $4, $5, '2029-12-31', $6, 'ACTIVE')
          ON CONFLICT (id) DO NOTHING`,
-        [detUuid(`drv:${tenantId}:1`), tenantId, driverUserId],
+        [detUuid(`drv:${tenantId}:${ds.idx}`), tenantId, ds.code, matched.id, ds.license, ds.phone],
       );
+      seededDrivers++;
     }
 
-    console.log(`✅ [Master Data] Đã seed ${customerSpecs.length} customers + SHIPPING addresses, 1 supplier, ${vehicleSpecs.length} vehicles, 1 driver.`);
+    console.log(`✅ [Master Data] Đã seed ${customerSpecs.length} customers + SHIPPING addresses, 1 supplier, ${vehicleSpecs.length} vehicles, ${seededDrivers} drivers.`);
 
     const warehouses = (
       await db.query(
@@ -392,17 +403,36 @@ async function seedOrders(tenantId, actorId, master) {
       { key: 'ord-4', num: `SO-${period}-000004`, status: 'PICKING', qty: 6, daysAgo: 1 },
       { key: 'ord-5', num: `SO-${period}-000005`, status: 'CONFIRMED', qty: 15, daysAgo: 0 },
       { key: 'ord-6', num: `SO-${period}-000006`, status: 'DRAFT', qty: 5, daysAgo: 0 },
+      // Additional multi-stop trip orders (distributed across all 3 customers/addresses)
+      { key: 'ord-7', num: `SO-${period}-000007`, status: 'COMPLETED', qty: 9, daysAgo: 4 },
+      { key: 'ord-8', num: `SO-${period}-000008`, status: 'COMPLETED', qty: 7, daysAgo: 4 },
+      { key: 'ord-9', num: `SO-${period}-000009`, status: 'IN_DELIVERY', qty: 11, daysAgo: 1 },
+      { key: 'ord-10', num: `SO-${period}-000010`, status: 'IN_DELIVERY', qty: 14, daysAgo: 1 },
+      { key: 'ord-11', num: `SO-${period}-000011`, status: 'IN_DELIVERY', qty: 8, daysAgo: 0 },
+      { key: 'ord-12', num: `SO-${period}-000012`, status: 'IN_DELIVERY', qty: 10, daysAgo: 0 },
+      { key: 'ord-13', num: `SO-${period}-000013`, status: 'IN_DELIVERY', qty: 6, daysAgo: 0 },
+      { key: 'ord-14', num: `SO-${period}-000014`, status: 'COMPLETED', qty: 13, daysAgo: 3 },
+      { key: 'ord-15', num: `SO-${period}-000015`, status: 'COMPLETED', qty: 9, daysAgo: 3 },
+      { key: 'ord-16', num: `SO-${period}-000016`, status: 'COMPLETED', qty: 11, daysAgo: 3 },
+      { key: 'ord-17', num: `SO-${period}-000017`, status: 'IN_DELIVERY', qty: 7, daysAgo: 0 },
+      { key: 'ord-18', num: `SO-${period}-000018`, status: 'IN_DELIVERY', qty: 12, daysAgo: 0 },
+      { key: 'ord-19', num: `SO-${period}-000019`, status: 'IN_DELIVERY', qty: 8, daysAgo: 0 },
     ];
 
     const createdOrders = [];
     const whSnap = {
       id: wh.id,
+      warehouseId: wh.id,
+      warehouseVersion: 1,
       code: wh.code,
       name: wh.name,
       addressLine: wh.address_line,
-      ward: wh.ward,
-      district: wh.district,
+      ward: wh.ward ?? null,
+      district: wh.district ?? null,
       province: wh.province,
+      postalCode: wh.postal_code ?? null,
+      latitude: wh.latitude ? String(wh.latitude) : null,
+      longitude: wh.longitude ? String(wh.longitude) : null,
     };
 
     for (let i = 0; i < specs.length; i++) {
@@ -420,16 +450,32 @@ async function seedOrders(tenantId, actorId, master) {
       const totalWeight = Number(prod1.weight) * qty1 + Number(prod2.weight) * qty2;
       const totalVolume = Number(prod1.volume) * qty1 + Number(prod2.volume) * qty2;
 
-      const custSnap = { id: cust.id, code: cust.code, name: cust.name, email: cust.email, phone: cust.phone };
+      const custSnap = {
+        id: cust.id,
+        customerId: cust.id,
+        customerVersion: 1,
+        code: cust.code,
+        name: cust.name,
+        taxCode: null,
+        email: cust.email ?? null,
+        phone: cust.phone ?? null,
+      };
       const addrSnap = {
         id: cust.address_id,
+        addressId: cust.address_id,
+        addressVersion: 1,
+        addressType: 'SHIPPING',
+        label: null,
+        recipientName: cust.name,
+        phone: cust.phone ?? null,
         addressLine: cust.address_line,
-        ward: cust.ward,
-        district: cust.district,
+        ward: cust.ward ?? null,
+        district: cust.district ?? null,
         province: cust.province,
-        postalCode: cust.postal_code,
-        latitude: cust.latitude ? Number(cust.latitude) : null,
-        longitude: cust.longitude ? Number(cust.longitude) : null,
+        postalCode: cust.postal_code ?? null,
+        latitude: cust.latitude ? String(cust.latitude) : null,
+        longitude: cust.longitude ? String(cust.longitude) : null,
+        deliveryNote: null,
       };
 
       const isConfirmed = s.status !== 'DRAFT';
@@ -447,7 +493,10 @@ async function seedOrders(tenantId, actorId, master) {
                  CASE WHEN $16 THEN now() - interval '1 day' ELSE NULL END,
                  CASE WHEN $15 THEN $18::uuid ELSE NULL END,
                  2, now() - ($17 || ' days')::interval)
-         ON CONFLICT (id) DO NOTHING`,
+         ON CONFLICT (id) DO UPDATE SET
+           customer_snapshot = EXCLUDED.customer_snapshot,
+           delivery_address_snapshot = EXCLUDED.delivery_address_snapshot,
+           warehouse_snapshot = EXCLUDED.warehouse_snapshot`,
         [
           orderId, tenantId, s.num, cust.id, cust.address_id, wh.id,
           JSON.stringify(custSnap), JSON.stringify(addrSnap), JSON.stringify(whSnap),
@@ -555,7 +604,10 @@ async function seedFulfillment(tenantId, actorId, orders) {
                  CASE WHEN $15::bool THEN now() - interval '1 day' ELSE NULL END,
                  CASE WHEN $16::bool THEN now() - interval '12 hours' ELSE NULL END,
                  CASE WHEN $17::bool THEN now() - interval '2 hours' ELSE NULL END)
-         ON CONFLICT (id) DO NOTHING`,
+         ON CONFLICT (id) DO UPDATE SET
+           customer_snapshot = EXCLUDED.customer_snapshot,
+           delivery_address_snapshot = EXCLUDED.delivery_address_snapshot,
+           warehouse_snapshot = EXCLUDED.warehouse_snapshot`,
         [
           shipmentId, tenantId, shipNumber, ord.id, ord.orderNumber, ord.warehouseId, ord.deliveryAddressId,
           shipStatus, ord.totalWeight.toFixed(3), ord.totalVolume.toFixed(6), ord.reservationGroupId,
@@ -610,45 +662,133 @@ async function seedFulfillment(tenantId, actorId, orders) {
 async function seedTransport(tenantId, master, shipments) {
   return withDb('logix_transport', async (db) => {
     const wh = master.warehouses[0];
-    const veh = master.vehicles[0];
-    const drv = master.drivers[0];
-    if (!wh || !veh || !drv || shipments.length < 2) return;
+    if (!wh || master.vehicles.length === 0 || master.drivers.length === 0 || shipments.length < 2) return;
 
+    const shipByOrderKey = new Map(shipments.map((s) => [s.order.key, s]));
+    const driverNames = {
+      'TX-001': 'Lê Hoàng Tài Xế',
+      'TX-002': 'Phạm Minh Tài Xế',
+      'TX-003': 'Ngô Quang Tài Xế',
+    };
+
+    const nowIso = new Date().toISOString();
     const depotSnap = {
       id: wh.id,
       code: wh.code,
       name: wh.name,
       addressLine: wh.address_line,
+      ward: wh.ward ?? null,
+      district: wh.district ?? null,
       province: wh.province,
-      latitude: wh.latitude ? Number(wh.latitude) : 21.036237,
-      longitude: wh.longitude ? Number(wh.longitude) : 105.908456,
+      postalCode: wh.postal_code ?? null,
+      latitude: wh.latitude ? String(wh.latitude) : '21.036237',
+      longitude: wh.longitude ? String(wh.longitude) : '105.908456',
+      status: 'ACTIVE',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      version: 1,
     };
-    const vehSnap = {
-      id: veh.id,
-      code: veh.code,
-      licensePlate: veh.license_plate,
-      capacityWeight: Number(veh.capacity_weight),
-      capacityVolume: Number(veh.capacity_volume),
-    };
-    const drvSnap = {
-      id: drv.id,
-      code: drv.code,
-      userId: drv.user_id,
-      fullName: 'Lê Hoàng Tài Xế',
-      phone: drv.phone,
-      licenseNumber: drv.license_number,
-    };
+
+    const drv0 = master.drivers[0];
+    const drv1 = master.drivers[1] ?? drv0;
+    const drv2 = master.drivers[2] ?? drv0;
+    const veh0 = master.vehicles[0];
+    const veh1 = master.vehicles[1] ?? veh0;
+    const veh2 = master.vehicles[2] ?? veh0;
 
     const tripConfigs = [
-      { key: 'trip-completed', num: 'TRP-DEMO-0001', status: 'COMPLETED', ship: shipments[0] },
-      { key: 'trip-planned', num: 'TRP-DEMO-0002', status: 'APPROVED', ship: shipments[2] ?? shipments[1] },
+      {
+        key: 'trip-completed',
+        num: 'TRP-DEMO-0001',
+        status: 'COMPLETED',
+        driver: drv0,
+        vehicle: veh0,
+        stops: [
+          { orderKey: 'ord-1', stopStatus: 'DELIVERED' },
+          { orderKey: 'ord-7', stopStatus: 'DELIVERED' },
+          { orderKey: 'ord-8', stopStatus: 'DELIVERED' },
+        ],
+      },
+      {
+        key: 'trip-planned',
+        num: 'TRP-DEMO-0002',
+        status: 'IN_PROGRESS',
+        driver: drv0,
+        vehicle: veh0,
+        stops: [
+          { orderKey: 'ord-2', stopStatus: 'DELIVERED' },
+          { orderKey: 'ord-9', stopStatus: 'PENDING' },
+          { orderKey: 'ord-10', stopStatus: 'PENDING' },
+        ],
+      },
+      {
+        key: 'trip-active-2',
+        num: 'TRP-DEMO-0003',
+        status: 'IN_PROGRESS',
+        driver: drv1,
+        vehicle: veh1,
+        stops: [
+          { orderKey: 'ord-11', stopStatus: 'PENDING' },
+          { orderKey: 'ord-12', stopStatus: 'PENDING' },
+          { orderKey: 'ord-13', stopStatus: 'PENDING' },
+        ],
+      },
+      {
+        key: 'trip-history-2',
+        num: 'TRP-DEMO-0004',
+        status: 'COMPLETED',
+        driver: drv0,
+        vehicle: veh2,
+        stops: [
+          { orderKey: 'ord-14', stopStatus: 'DELIVERED' },
+          { orderKey: 'ord-15', stopStatus: 'FAILED' },
+          { orderKey: 'ord-16', stopStatus: 'DELIVERED' },
+        ],
+      },
+      {
+        key: 'trip-active-3',
+        num: 'TRP-DEMO-0005',
+        status: 'IN_PROGRESS',
+        driver: drv2,
+        vehicle: veh2,
+        stops: [
+          { orderKey: 'ord-17', stopStatus: 'DELIVERED' },
+          { orderKey: 'ord-18', stopStatus: 'PENDING' },
+          { orderKey: 'ord-19', stopStatus: 'PENDING' },
+        ],
+      },
     ];
 
+    let totalStops = 0;
     for (const tc of tripConfigs) {
       const tripId = detUuid(`trip:${tenantId}:${tc.key}`);
-      const ord = tc.ship.order;
+      const resolvedStops = tc.stops
+        .map((st) => ({ ...st, ship: shipByOrderKey.get(st.orderKey) }))
+        .filter((st) => Boolean(st.ship));
+      if (resolvedStops.length === 0) continue;
+
+      const totalWeight = resolvedStops.reduce((sum, s) => sum + s.ship.order.totalWeight, 0);
+      const totalVolume = resolvedStops.reduce((sum, s) => sum + s.ship.order.totalVolume, 0);
+
+      const vehSnap = {
+        id: tc.vehicle.id,
+        code: tc.vehicle.code,
+        licensePlate: tc.vehicle.license_plate,
+        capacityWeight: Number(tc.vehicle.capacity_weight),
+        capacityVolume: Number(tc.vehicle.capacity_volume),
+      };
+      const drvSnap = {
+        id: tc.driver.id,
+        code: tc.driver.code,
+        userId: tc.driver.user_id,
+        displayName: driverNames[tc.driver.code] ?? 'Tài xế LogiX',
+        fullName: driverNames[tc.driver.code] ?? 'Tài xế LogiX',
+        phone: tc.driver.phone,
+        licenseNumber: tc.driver.license_number,
+      };
 
       const tripCompleted = tc.status === 'COMPLETED';
+      const tripStarted = tc.status === 'COMPLETED' || tc.status === 'IN_PROGRESS';
       await db.query(
         `INSERT INTO transport.delivery_trips
            (id, tenant_id, trip_number, warehouse_id, vehicle_id, driver_id, status,
@@ -656,61 +796,106 @@ async function seedTransport(tenantId, master, shipments) {
             dispatch_version, dispatched_at, depot_snapshot, driver_snapshot, vehicle_snapshot)
          VALUES ($1, $2, $3, $4, $5, $6, $7,
                  now() - interval '1 day',
-                 CASE WHEN $13::bool THEN now() - interval '20 hours' ELSE NULL END,
-                 CASE WHEN $13::bool THEN now() - interval '2 hours' ELSE NULL END,
+                 CASE WHEN $14::bool THEN now() - interval '2 hours' ELSE NULL END,
+                 CASE WHEN $13::bool THEN now() - interval '1 hour' ELSE NULL END,
                  $8, $9, 1,
-                 CASE WHEN $13::bool THEN now() - interval '20 hours' ELSE NULL END,
+                 CASE WHEN $14::bool THEN now() - interval '2 hours' ELSE NULL END,
                  $10::jsonb, $11::jsonb, $12::jsonb)
-         ON CONFLICT (id) DO NOTHING`,
+         ON CONFLICT (id) DO UPDATE SET
+           driver_id = EXCLUDED.driver_id,
+           vehicle_id = EXCLUDED.vehicle_id,
+           status = EXCLUDED.status,
+           total_weight = EXCLUDED.total_weight,
+           total_volume = EXCLUDED.total_volume,
+           actual_start_at = EXCLUDED.actual_start_at,
+           completed_at = EXCLUDED.completed_at,
+           dispatched_at = EXCLUDED.dispatched_at,
+           depot_snapshot = EXCLUDED.depot_snapshot,
+           driver_snapshot = EXCLUDED.driver_snapshot,
+           vehicle_snapshot = EXCLUDED.vehicle_snapshot`,
         [
-          tripId, tenantId, tc.num, wh.id, veh.id, drv.id, tc.status,
-          ord.totalWeight.toFixed(3), ord.totalVolume.toFixed(6),
+          tripId, tenantId, tc.num, wh.id, tc.vehicle.id, tc.driver.id, tc.status,
+          totalWeight.toFixed(3), totalVolume.toFixed(6),
           JSON.stringify(depotSnap), JSON.stringify(drvSnap), JSON.stringify(vehSnap),
-          tripCompleted,
+          tripCompleted, tripStarted,
         ],
       );
 
-      await db.query(
-        `INSERT INTO transport.trip_shipments
-           (id, tenant_id, trip_id, shipment_id, warehouse_id, weight, volume, order_id, order_version, state)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 2, 'ASSIGNED')
-         ON CONFLICT (id) DO NOTHING`,
-        [
-          detUuid(`tship:${tc.key}`), tenantId, tripId, tc.ship.id, wh.id,
-          ord.totalWeight.toFixed(3), ord.totalVolume.toFixed(6), ord.id,
-        ],
-      );
+      // Clean old demo stops/shipments for this deterministic trip so re-seeding always produces exact 3 stops
+      await db.query(`DELETE FROM transport.delivery_attempts WHERE tenant_id = $1 AND trip_stop_id IN (SELECT id FROM transport.trip_stops WHERE trip_id = $2)`, [tenantId, tripId]);
+      await db.query(`DELETE FROM transport.trip_stops WHERE tenant_id = $1 AND trip_id = $2`, [tenantId, tripId]);
+      await db.query(`DELETE FROM transport.trip_shipments WHERE tenant_id = $1 AND trip_id = $2`, [tenantId, tripId]);
 
-      const stopId = detUuid(`tstop:${tc.key}`);
-      await db.query(
-        `INSERT INTO transport.trip_stops
-           (id, tenant_id, trip_id, shipment_id, delivery_address_id, address_snapshot,
-            latitude, longitude, planned_sequence, approved_sequence, status, current_attempt, completed_at)
-         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, 1, 1,
-                 CASE WHEN $9::bool THEN 'DELIVERED' ELSE 'PENDING' END,
-                 CASE WHEN $9::bool THEN 1 ELSE 0 END,
-                 CASE WHEN $9::bool THEN now() - interval '2 hours' ELSE NULL END)
-         ON CONFLICT (id) DO NOTHING`,
-        [
-          stopId, tenantId, tripId, tc.ship.id, ord.deliveryAddressId,
-          JSON.stringify(ord.deliveryAddressSnapshot),
-          ord.deliveryAddressSnapshot.latitude, ord.deliveryAddressSnapshot.longitude,
-          tripCompleted,
-        ],
-      );
+      for (let idx = 0; idx < resolvedStops.length; idx++) {
+        const st = resolvedStops[idx];
+        const ord = st.ship.order;
+        const seq = idx + 1;
+        const isTerminal = st.stopStatus === 'DELIVERED' || st.stopStatus === 'FAILED';
 
-      if (tc.status === 'COMPLETED') {
         await db.query(
-          `INSERT INTO transport.delivery_attempts
-             (id, tenant_id, trip_stop_id, shipment_id, attempt_number, status, reason, actor_driver_id, occurred_at, correlation_id)
-           VALUES ($1, $2, $3, $4, 1, 'DELIVERED', 'Giao hàng thành công ký nhận đầy đủ', $5, now() - interval '2 hours', $6)
+          `INSERT INTO transport.trip_shipments
+             (id, tenant_id, trip_id, shipment_id, warehouse_id, weight, volume, order_id, shipment_version, order_version, state)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 1, 2, 'ACTIVE')
            ON CONFLICT (id) DO NOTHING`,
-          [detUuid(`datt:${tc.key}`), tenantId, stopId, tc.ship.id, drv.id, detUuid(`corr:datt:${tc.key}`)],
+          [
+            detUuid(`tship:${tc.key}:${seq}`), tenantId, tripId, st.ship.id, wh.id,
+            ord.totalWeight.toFixed(3), ord.totalVolume.toFixed(6), ord.id,
+          ],
         );
+
+        const stopId = detUuid(`tstop:${tc.key}:${seq}`);
+        const stopAddrSnap = {
+          addressId: ord.deliveryAddressSnapshot.addressId,
+          addressVersion: ord.deliveryAddressSnapshot.addressVersion,
+          addressType: ord.deliveryAddressSnapshot.addressType,
+          label: ord.deliveryAddressSnapshot.label,
+          recipientName: ord.deliveryAddressSnapshot.recipientName,
+          phone: ord.deliveryAddressSnapshot.phone,
+          addressLine: ord.deliveryAddressSnapshot.addressLine,
+          ward: ord.deliveryAddressSnapshot.ward,
+          district: ord.deliveryAddressSnapshot.district,
+          province: ord.deliveryAddressSnapshot.province,
+          postalCode: ord.deliveryAddressSnapshot.postalCode,
+          latitude: ord.deliveryAddressSnapshot.latitude,
+          longitude: ord.deliveryAddressSnapshot.longitude,
+          deliveryNote: ord.deliveryAddressSnapshot.deliveryNote,
+        };
+        await db.query(
+          `INSERT INTO transport.trip_stops
+             (id, tenant_id, trip_id, shipment_id, delivery_address_id, address_snapshot,
+              latitude, longitude, planned_sequence, approved_sequence, status, current_attempt, completed_at)
+           VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $9, $10,
+                   CASE WHEN $11::bool THEN 1 ELSE 0 END,
+                   CASE WHEN $11::bool THEN now() - interval '1 hour' ELSE NULL END)`,
+          [
+            stopId, tenantId, tripId, st.ship.id, ord.deliveryAddressId,
+            JSON.stringify(stopAddrSnap),
+            ord.deliveryAddressSnapshot.latitude ? Number(ord.deliveryAddressSnapshot.latitude) : null,
+            ord.deliveryAddressSnapshot.longitude ? Number(ord.deliveryAddressSnapshot.longitude) : null,
+            seq, st.stopStatus, isTerminal,
+          ],
+        );
+        totalStops++;
+
+        if (isTerminal) {
+          const reason =
+            st.stopStatus === 'DELIVERED'
+              ? 'Giao hàng thành công ký nhận đầy đủ'
+              : 'Khách hàng vắng mặt tại địa chỉ giao hàng';
+          await db.query(
+            `INSERT INTO transport.delivery_attempts
+               (id, tenant_id, trip_stop_id, shipment_id, attempt_number, status, reason, actor_driver_id, occurred_at, correlation_id)
+             VALUES ($1, $2, $3, $4, 1, $5, $6, $7, now() - interval '1 hour', $8)`,
+            [
+              detUuid(`datt:${tc.key}:${seq}`), tenantId, stopId, st.ship.id,
+              st.stopStatus, reason, tc.driver.id, detUuid(`corr:datt:${tc.key}:${seq}`),
+            ],
+          );
+        }
       }
     }
 
-    console.log(`✅ [Transport] Đã seed ${tripConfigs.length} delivery_trips + trip_shipments + trip_stops + delivery_attempts.`);
+    console.log(`✅ [Transport] Đã seed ${tripConfigs.length} delivery_trips + ${totalStops} trip_stops (mỗi chuyến 3 điểm dừng).`);
   });
 }
 
@@ -900,8 +1085,7 @@ async function main() {
 
   // 2. Master Data: warehouses, products, customers, shipping addresses, suppliers, vehicles, drivers
   runSubScript('scripts/seed-master-data.mjs');
-  const driverUser = demoUsers.find((u) => u.email === 'driver@logix.vn');
-  const master = await seedAndLoadMasterData(tenant.id, driverUser?.id ?? null);
+  const master = await seedAndLoadMasterData(tenant.id, demoUsers);
 
   // 3. Inventory: balances, stock receipts & movements
   await seedInventory(tenant.id, superAdmin.id, master);

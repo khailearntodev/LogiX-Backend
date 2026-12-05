@@ -28,6 +28,44 @@ from logix_agent.modules.schedules.service import (
 
 router = APIRouter(prefix="/api/v1/agent/schedules", tags=["Agent schedules"])
 
+SCHEDULE_READ_PERMISSION = "agent:schedule:read"
+SCHEDULE_MANAGE_PERMISSION = "agent:schedule:manage"
+
+
+def _can_read_schedules(actor: Actor) -> bool:
+    return (
+        actor.is_super_admin
+        or actor.role == "OWNER"
+        or "*" in actor.permissions
+        or SCHEDULE_READ_PERMISSION in actor.permissions
+        or SCHEDULE_MANAGE_PERMISSION in actor.permissions
+    )
+
+
+def _can_manage_schedules(actor: Actor) -> bool:
+    return (
+        actor.is_super_admin
+        or actor.role == "OWNER"
+        or "*" in actor.permissions
+        or SCHEDULE_MANAGE_PERMISSION in actor.permissions
+    )
+
+
+def _require_schedule_read(actor: Actor) -> None:
+    if not _can_read_schedules(actor):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Bạn không có quyền xem danh sách lịch tự động.",
+        )
+
+
+def _require_schedule_manage(actor: Actor) -> None:
+    if not _can_manage_schedules(actor):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Bạn không có quyền quản lý lịch tự động.",
+        )
+
 
 class _CamelModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
@@ -200,6 +238,7 @@ async def list_schedules(
     actor: Actor = Depends(get_current_actor),
     store: ScheduleStore = Depends(get_schedule_store),
 ) -> ScheduleListResponse:
+    _require_schedule_read(actor)
     if status_filter is not None and status_filter not in SCHEDULE_STATUSES:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -224,6 +263,7 @@ async def create_schedule(
     actor: Actor = Depends(get_current_actor),
     store: ScheduleStore = Depends(get_schedule_store),
 ) -> ScheduleResponse:
+    _require_schedule_manage(actor)
     correlation_id = request.headers.get("x-correlation-id")
     cmd = CreateScheduleCommand(
         tenant_id=actor.tenant_id,
@@ -252,6 +292,7 @@ async def get_schedule(
     actor: Actor = Depends(get_current_actor),
     store: ScheduleStore = Depends(get_schedule_store),
 ) -> ScheduleResponse:
+    _require_schedule_read(actor)
     record = await store.get(actor.tenant_id, actor.user_id, schedule_id)
     if record is None:
         raise HTTPException(
@@ -269,6 +310,7 @@ async def pause_schedule(
     actor: Actor = Depends(get_current_actor),
     store: ScheduleStore = Depends(get_schedule_store),
 ) -> ScheduleResponse:
+    _require_schedule_manage(actor)
     try:
         record = await store.pause(
             actor.tenant_id,
@@ -290,6 +332,7 @@ async def resume_schedule(
     actor: Actor = Depends(get_current_actor),
     store: ScheduleStore = Depends(get_schedule_store),
 ) -> ScheduleResponse:
+    _require_schedule_manage(actor)
     try:
         record = await store.resume(
             actor.tenant_id,
@@ -311,6 +354,7 @@ async def cancel_schedule(
     actor: Actor = Depends(get_current_actor),
     store: ScheduleStore = Depends(get_schedule_store),
 ) -> ScheduleResponse:
+    _require_schedule_manage(actor)
     try:
         record = await store.cancel(
             actor.tenant_id,
@@ -331,6 +375,7 @@ async def list_schedule_runs(
     actor: Actor = Depends(get_current_actor),
     store: ScheduleStore = Depends(get_schedule_store),
 ) -> ScheduleRunListResponse:
+    _require_schedule_read(actor)
     try:
         runs = await store.list_runs(
             actor.tenant_id,

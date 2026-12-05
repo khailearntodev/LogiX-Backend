@@ -34,6 +34,7 @@ describe('RolesService', () => {
       userTenant: {
         findFirst: vi.fn(),
         findMany: vi.fn(),
+        count: vi.fn(),
         update: vi.fn(),
       },
       userRole: {
@@ -442,6 +443,43 @@ describe('RolesService', () => {
       await expect(
         rolesService.assignMemberRoles('tenant-1', 'owner-id', ['role-1'], 'admin-id'),
       ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('should throw BadRequestException if SUPER_ADMIN tries to demote the sole OWNER', async () => {
+      prisma.userTenant.findFirst.mockResolvedValue({
+        id: 'ut-owner',
+        userId: 'owner-id',
+        tenantId: 'tenant-1',
+        role: 'OWNER',
+        status: 'ACTIVE',
+      });
+      prisma.role.findMany.mockResolvedValue([{ id: 'role-member', code: 'MEMBER', name: 'Member' }]);
+      prisma.userTenant.count.mockResolvedValue(1);
+
+      await expect(
+        rolesService.assignMemberRoles('tenant-1', 'owner-id', ['role-member'], 'sa-id', true),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should allow SUPER_ADMIN to demote an OWNER when ownerCount > 1', async () => {
+      prisma.userTenant.findFirst.mockResolvedValue({
+        id: 'ut-owner',
+        userId: 'owner-id',
+        tenantId: 'tenant-1',
+        role: 'OWNER',
+        status: 'ACTIVE',
+      });
+      prisma.role.findMany.mockResolvedValue([{ id: 'role-admin', code: 'ADMIN', name: 'Admin' }]);
+      prisma.userTenant.count.mockResolvedValue(2);
+
+      const result = await rolesService.assignMemberRoles(
+        'tenant-1',
+        'owner-id',
+        ['role-admin'],
+        'sa-id',
+        true,
+      );
+      expect(result.assignedRoles).toHaveLength(1);
     });
 
     it('should throw BadRequestException if assigner tries to change their own role', async () => {

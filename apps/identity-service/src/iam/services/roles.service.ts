@@ -557,6 +557,7 @@ export class RolesService {
     targetUserId: string,
     roleIds: string[],
     assignerId?: string,
+    isSuperAdmin = false,
   ) {
     // 1. Kiểm tra thành viên thuộc tổ chức
     const membership = await this.prisma.userTenant.findFirst({
@@ -567,8 +568,8 @@ export class RolesService {
       throw new NotFoundException('Thành viên không thuộc về tổ chức này hoặc tài khoản đã bị khóa');
     }
 
-    // Không thể thay đổi vai trò của OWNER
-    if (membership.role === 'OWNER') {
+    // Chỉ SUPER_ADMIN mới được thay đổi vai trò của OWNER
+    if (membership.role === 'OWNER' && !isSuperAdmin) {
       throw new ForbiddenException('Không thể thay đổi vai trò của Chủ sở hữu (OWNER)');
     }
 
@@ -587,6 +588,22 @@ export class RolesService {
     }
     if (validRoles.some((role) => role.code === 'SUPER_ADMIN')) {
       throw new BadRequestException('Không thể gán vai trò SUPER_ADMIN trong tổ chức');
+    }
+
+    // Nếu SUPER_ADMIN hạ vai trò của OWNER (không còn giữ role OWNER), tổ chức phải luôn còn ít nhất 1 OWNER
+    if (
+      membership.role === 'OWNER' &&
+      isSuperAdmin &&
+      !validRoles.some((role) => role.code === 'OWNER')
+    ) {
+      const ownerCount = await this.prisma.userTenant.count({
+        where: { tenantId, role: 'OWNER', status: 'ACTIVE', deletedAt: null },
+      });
+      if (ownerCount <= 1) {
+        throw new BadRequestException(
+          'Tổ chức cần có ít nhất một Chủ sở hữu. Hãy bổ nhiệm Chủ sở hữu khác trước khi hạ vai trò.',
+        );
+      }
     }
 
     // 3. Thực hiện thay thế các roles của thành viên

@@ -24,14 +24,17 @@ import {
   ListOrganizationsQueryDto,
   ListUsersQueryDto,
 } from './dto/list-admin-query.dto.js';
+import { UpdateAdminUserStatusDto } from './dto/update-admin-user-status.dto.js';
 import { AdminContactLeadsService } from './services/admin-contact-leads.service.js';
 import { AdminQueryService } from './services/admin-query.service.js';
+import { AdminUsersService } from './services/admin-users.service.js';
 
 @Controller('admin')
 @UseGuards(JwtAuthGuard, SuperAdminGuard)
 export class AdminController {
   constructor(
     @Inject(AdminQueryService) private readonly queries: AdminQueryService,
+    @Inject(AdminUsersService) private readonly users: AdminUsersService,
     @Inject(AdminContactLeadsService)
     private readonly contactLeads: AdminContactLeadsService,
   ) {}
@@ -44,6 +47,15 @@ export class AdminController {
   @Get('users')
   listUsers(@Query() query: ListUsersQueryDto) {
     return this.queries.listUsers(query);
+  }
+
+  @Patch('users/:id/status')
+  updateUserStatus(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdateAdminUserStatusDto,
+    @CurrentUser('id') actorUserId: string,
+  ) {
+    return this.users.updateUserStatus(id, dto, actorUserId);
   }
 
   @Get('contact-leads')
