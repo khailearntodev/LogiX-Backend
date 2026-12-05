@@ -125,6 +125,43 @@ describe('mapDomainEventToAuditRecord', () => {
     expect(record.metadata.toolName).toBe('confirm_order');
   });
 
+  it('maps AgentScheduleRunCompleted as AGENT/SUCCESS and AgentScheduleRunFailed as AGENT/FAILED', () => {
+    const scheduleId = randomUUID();
+    const completed = mapDomainEventToAuditRecord(
+      makeEnvelope({
+        eventType: AGENT_AUDIT_EVENT_TYPES.SCHEDULE_RUN_COMPLETED,
+        producer: ServiceId.AGENT_SERVICE,
+        aggregateType: 'AgentSchedule',
+        aggregateId: scheduleId,
+        payload: {
+          scheduleId,
+          runId: randomUUID(),
+          scheduleName: 'Kiểm tra kho HCM',
+        },
+      }),
+    );
+    expect(completed.actorType).toBe('AGENT');
+    expect(completed.action).toBe('AGENT_SCHEDULE_RUN_COMPLETED');
+    expect(completed.outcome).toBe('SUCCESS');
+
+    const failed = mapDomainEventToAuditRecord(
+      makeEnvelope({
+        eventType: AGENT_AUDIT_EVENT_TYPES.SCHEDULE_RUN_FAILED,
+        producer: ServiceId.AGENT_SERVICE,
+        aggregateType: 'AgentSchedule',
+        aggregateId: scheduleId,
+        payload: {
+          scheduleId,
+          runId: randomUUID(),
+          errorCode: 'RUN_TIMEOUT',
+        },
+      }),
+    );
+    expect(failed.actorType).toBe('AGENT');
+    expect(failed.action).toBe('AGENT_SCHEDULE_RUN_FAILED');
+    expect(failed.outcome).toBe('FAILED');
+  });
+
   it('rejects malformed non-UUID tenantId or invalid occurredAt', () => {
     expect(() =>
       mapDomainEventToAuditRecord(makeEnvelope({ tenantId: 'not-a-uuid' })),

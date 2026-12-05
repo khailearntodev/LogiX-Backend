@@ -20,6 +20,7 @@ export const notificationConfigSchema = databaseConfigSchema
     KAFKA_GROUP_ID: z.string().min(1),
     KAFKA_ORDER_TOPIC: z.string().min(1),
     KAFKA_TRANSPORT_TOPIC: z.string().min(1),
+    KAFKA_AGENT_TOPIC: z.string().min(1).default('logix.agent.events.v1'),
     WS_CORS_ORIGINS: z.string().min(1).optional(),
     DELIVERY_WORKER_ENABLED: z
       .preprocess(

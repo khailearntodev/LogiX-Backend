@@ -43,3 +43,55 @@ export function renderDeliveryCompletedTemplate(
     link: '/transport',
   };
 }
+
+export function renderAgentScheduleCompletedTemplate(params: {
+  scheduleName: string;
+  taskMode: 'AGENT_PROMPT' | 'REMINDER';
+  outputSummary?: string | null;
+}): RenderedNotificationTemplate {
+  const { scheduleName, taskMode, outputSummary } = params;
+  const trimmedSummary = outputSummary?.trim() ?? '';
+
+  if (taskMode === 'REMINDER') {
+    return {
+      title: `Nhắc việc: ${scheduleName}`.slice(0, 200),
+      body: (trimmedSummary || scheduleName).slice(0, 1000),
+      link: null,
+    };
+  }
+
+  return {
+    title: `Lịch AI hoàn tất: ${scheduleName}`.slice(0, 200),
+    body: (
+      trimmedSummary ||
+      'Tác vụ định kỳ đã hoàn tất. Mở Copilot để xem chi tiết.'
+    ).slice(0, 1000),
+    link: null,
+  };
+}
+
+export function renderAgentScheduleFailedTemplate(params: {
+  scheduleName: string;
+  errorCode?: string | null;
+}): RenderedNotificationTemplate {
+  const { scheduleName, errorCode } = params;
+  const code = errorCode?.trim() ?? '';
+
+  let body: string;
+  if (code === 'USER_ACCESS_REVOKED') {
+    body =
+      'Lịch đã bị tạm vô hiệu hóa do tài khoản không còn quyền truy cập.';
+  } else if (code === 'RUN_TIMEOUT') {
+    body = 'Tác vụ vượt quá thời gian xử lý cho phép.';
+  } else if (code) {
+    body = `Không thể thực hiện lịch tự động (${code}).`;
+  } else {
+    body = 'Không thể thực hiện lịch tự động.';
+  }
+
+  return {
+    title: `Lịch AI thất bại: ${scheduleName}`.slice(0, 200),
+    body,
+    link: null,
+  };
+}

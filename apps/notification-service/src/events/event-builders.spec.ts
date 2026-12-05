@@ -261,4 +261,216 @@ describe('buildNotificationDraft', () => {
 
     expect(() => buildNotificationDraft(event)).toThrow();
   });
+
+  it('builds a user-targeted AgentScheduleRunCompleted notification for AGENT_PROMPT and REMINDER', () => {
+    const tenantId = id();
+    const userId = id();
+    const scheduleId = id();
+    const runId = id();
+    const threadId = `sched_${scheduleId.replaceAll('-', '')}`;
+
+    const promptDraft = buildNotificationDraft({
+      eventId: id(),
+      eventType: 'AgentScheduleRunCompleted',
+      eventVersion: 1,
+      occurredAt: '2026-12-04T10:00:00.123456Z',
+      producer: ServiceId.AGENT_SERVICE,
+      tenantId,
+      actorId: userId,
+      correlationId: id(),
+      causationId: id(),
+      aggregateType: 'AgentSchedule',
+      aggregateId: scheduleId,
+      aggregateVersion: 2,
+      payload: {
+        scheduleId,
+        userId,
+        name: 'Kiểm tra tồn kho kho HCM',
+        taskMode: 'AGENT_PROMPT',
+        scheduleType: 'CRON',
+        status: 'ACTIVE',
+        timezone: 'Asia/Ho_Chi_Minh',
+        nextRunAt: '2026-12-05T10:00:00+00:00',
+        runId,
+        scheduleName: 'Kiểm tra tồn kho kho HCM',
+        threadId,
+        outputSummary: 'Tất cả SKU đều đủ tồn kho an toàn.',
+        errorCode: null,
+        scheduledFor: '2026-12-04T10:00:00+00:00',
+        finishedAt: '2026-12-04T10:00:04.654321+00:00',
+      },
+    });
+
+    expect(promptDraft).toMatchObject({
+      type: 'AGENT_SCHEDULE_COMPLETED',
+      severity: 'INFO',
+      entityType: 'AgentSchedule',
+      entityId: scheduleId,
+      title: 'Lịch AI hoàn tất: Kiểm tra tồn kho kho HCM',
+      body: 'Tất cả SKU đều đủ tồn kho an toàn.',
+      link: null,
+      deduplicationKey: `AgentScheduleRun:${runId}`,
+      audience: { kind: 'USERS', userIds: [userId] },
+      data: {
+        scheduleId,
+        runId,
+        threadId,
+        taskMode: 'AGENT_PROMPT',
+        errorCode: null,
+      },
+    });
+    expect(promptDraft!.deduplicationKey.length).toBeLessThanOrEqual(100);
+    expect(promptDraft!.title.length).toBeLessThanOrEqual(200);
+
+    const reminderRunId = id();
+    const reminderDraft = buildNotificationDraft({
+      eventId: id(),
+      eventType: 'AgentScheduleRunCompleted',
+      eventVersion: 1,
+      occurredAt: '2026-12-04T10:30:00.000000Z',
+      producer: ServiceId.AGENT_SERVICE,
+      tenantId,
+      actorId: userId,
+      correlationId: id(),
+      causationId: id(),
+      aggregateType: 'AgentSchedule',
+      aggregateId: scheduleId,
+      aggregateVersion: 2,
+      payload: {
+        scheduleId,
+        userId,
+        name: 'Họp giao ban',
+        taskMode: 'REMINDER',
+        scheduleType: 'ONCE',
+        status: 'COMPLETED',
+        timezone: 'Asia/Ho_Chi_Minh',
+        nextRunAt: null,
+        runId: reminderRunId,
+        scheduleName: 'Họp giao ban',
+        threadId,
+        outputSummary: 'Chuẩn bị báo cáo giao vận chiều.',
+        errorCode: null,
+        scheduledFor: '2026-12-04T10:30:00+00:00',
+        finishedAt: '2026-12-04T10:30:01+00:00',
+      },
+    });
+
+    expect(reminderDraft).toMatchObject({
+      type: 'AGENT_SCHEDULE_COMPLETED',
+      severity: 'INFO',
+      title: 'Nhắc việc: Họp giao ban',
+      body: 'Chuẩn bị báo cáo giao vận chiều.',
+      audience: { kind: 'USERS', userIds: [userId] },
+    });
+  });
+
+  it('builds a WARNING AgentScheduleRunFailed notification with mapped error messages', () => {
+    const tenantId = id();
+    const userId = id();
+    const scheduleId = id();
+    const runId = id();
+
+    const revokedDraft = buildNotificationDraft({
+      eventId: id(),
+      eventType: 'AgentScheduleRunFailed',
+      eventVersion: 1,
+      occurredAt: '2026-12-04T10:00:00Z',
+      producer: ServiceId.AGENT_SERVICE,
+      tenantId,
+      actorId: userId,
+      correlationId: id(),
+      causationId: id(),
+      aggregateType: 'AgentSchedule',
+      aggregateId: scheduleId,
+      aggregateVersion: 3,
+      payload: {
+        scheduleId,
+        userId,
+        name: 'Kiểm tra đơn trễ',
+        taskMode: 'AGENT_PROMPT',
+        scheduleType: 'CRON',
+        status: 'DISABLED',
+        timezone: 'Asia/Ho_Chi_Minh',
+        nextRunAt: null,
+        runId,
+        scheduleName: 'Kiểm tra đơn trễ',
+        threadId: null,
+        outputSummary: null,
+        errorCode: 'USER_ACCESS_REVOKED',
+        scheduledFor: '2026-12-04T10:00:00+00:00',
+        finishedAt: '2026-12-04T10:00:01+00:00',
+      },
+    });
+
+    expect(revokedDraft).toMatchObject({
+      type: 'AGENT_SCHEDULE_FAILED',
+      severity: 'WARNING',
+      entityType: 'AgentSchedule',
+      entityId: scheduleId,
+      title: 'Lịch AI thất bại: Kiểm tra đơn trễ',
+      body: 'Lịch đã bị tạm vô hiệu hóa do tài khoản không còn quyền truy cập.',
+      deduplicationKey: `AgentScheduleRun:${runId}`,
+      audience: { kind: 'USERS', userIds: [userId] },
+      data: {
+        errorCode: 'USER_ACCESS_REVOKED',
+        status: 'DISABLED',
+      },
+    });
+
+    const timeoutDraft = buildNotificationDraft({
+      eventId: id(),
+      eventType: 'AgentScheduleRunFailed',
+      eventVersion: 1,
+      occurredAt: '2026-12-04T10:05:00Z',
+      producer: ServiceId.AGENT_SERVICE,
+      tenantId,
+      actorId: userId,
+      correlationId: id(),
+      causationId: id(),
+      aggregateType: 'AgentSchedule',
+      aggregateId: scheduleId,
+      aggregateVersion: 4,
+      payload: {
+        scheduleId,
+        userId,
+        name: 'Kiểm tra đơn trễ',
+        taskMode: 'AGENT_PROMPT',
+        scheduleType: 'CRON',
+        status: 'ACTIVE',
+        timezone: 'Asia/Ho_Chi_Minh',
+        nextRunAt: '2026-12-05T10:05:00+00:00',
+        runId: id(),
+        scheduleName: 'Kiểm tra đơn trễ',
+        threadId: null,
+        outputSummary: null,
+        errorCode: 'RUN_TIMEOUT',
+        scheduledFor: '2026-12-04T10:05:00+00:00',
+        finishedAt: '2026-12-04T10:06:00+00:00',
+      },
+    });
+
+    expect(timeoutDraft?.body).toBe('Tác vụ vượt quá thời gian xử lý cho phép.');
+  });
+
+  it('ignores non-run agent audit events such as AgentToolCalled and AgentScheduleCreated', () => {
+    for (const eventType of ['AgentToolCalled', 'AgentScheduleCreated']) {
+      expect(
+        buildNotificationDraft({
+          eventId: id(),
+          eventType,
+          eventVersion: 1,
+          occurredAt: new Date().toISOString(),
+          producer: ServiceId.AGENT_SERVICE,
+          tenantId: id(),
+          actorId: id(),
+          correlationId: id(),
+          causationId: id(),
+          aggregateType: 'AgentSchedule',
+          aggregateId: id(),
+          aggregateVersion: 1,
+          payload: {},
+        }),
+      ).toBeNull();
+    }
+  });
 });
