@@ -5,6 +5,7 @@
 .EXAMPLES
   pnpm k8s:up
   pnpm k8s:reload order-service
+  pnpm k8s:reload identity-service notification-service agent-service
   pnpm k8s:reload all
   pnpm k8s:migrate
   pnpm k8s:stop
@@ -18,8 +19,8 @@ param(
   [ValidateSet("up", "reload", "migrate", "seed", "stop", "start", "status", "hpa-on", "hpa-off", "monitoring-on", "monitoring-off")]
   [string]$Action,
 
-  [Parameter(Position = 1)]
-  [string]$Target = "all"
+  [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
+  [string[]]$Targets = @("all")
 )
 
 Set-StrictMode -Version Latest
@@ -126,19 +127,32 @@ switch ($Action) {
   }
 
   "reload" {
-    if ($Target -eq "all") {
+    if ($Targets.Count -eq 0 -or ($Targets -contains "all")) {
       foreach ($name in ($NodeServices.Keys + $PythonServices.Keys)) {
         Build-ServiceImage $name
       }
       Write-Host ">>> Rolling restart all deployments..." -ForegroundColor Cyan
-      Invoke-Checked { kubectl -n $Namespace rollout restart deployment --all } "Failed to restart deployments"
+      Invoke-Checked { kubectl -n $Namespace rollout restart deployment } "Failed to restart deployments"
       kubectl -n $Namespace rollout status deployment/api-gateway --timeout=180s
       kubectl -n $Namespace rollout status deployment/order-service --timeout=180s
     } else {
-      Build-ServiceImage $Target
-      Write-Host ">>> Rolling restart deployment/$Target..." -ForegroundColor Cyan
-      Invoke-Checked { kubectl -n $Namespace rollout restart "deployment/$Target" } "Failed to restart $Target"
-      Invoke-Checked { kubectl -n $Namespace rollout status "deployment/$Target" --timeout=180s } "Rollout failed for $Target"
+      $uniqueTargets = @($Targets | Select-Object -Unique)
+      $allNames = ($NodeServices.Keys + $PythonServices.Keys) | Sort-Object
+      foreach ($svc in $uniqueTargets) {
+        if (-not $NodeServices.ContainsKey($svc) -and -not $PythonServices.ContainsKey($svc)) {
+          throw "Unknown service '$svc'. Valid services: $($allNames -join ', '), or 'all'."
+        }
+      }
+      foreach ($svc in $uniqueTargets) {
+        Build-ServiceImage $svc
+      }
+      foreach ($svc in $uniqueTargets) {
+        Write-Host ">>> Rolling restart deployment/$svc..." -ForegroundColor Cyan
+        Invoke-Checked { kubectl -n $Namespace rollout restart "deployment/$svc" } "Failed to restart $svc"
+      }
+      foreach ($svc in $uniqueTargets) {
+        Invoke-Checked { kubectl -n $Namespace rollout status "deployment/$svc" --timeout=180s } "Rollout failed for $svc"
+      }
     }
     Write-Host ">>> Reload complete!" -ForegroundColor Green
   }
