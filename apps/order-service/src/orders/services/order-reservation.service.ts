@@ -265,9 +265,9 @@ export class OrderReservationService {
     items: ReservationShortage[],
     detectedAt: Date,
   ): Promise<void> {
-    const hashes: string[] = [];
-    for (const item of items) {
-      const shortageHash = createHash('sha256')
+    const entries = items.map((item) => ({
+      item,
+      shortageHash: createHash('sha256')
         .update(
           JSON.stringify([
             order.id,
@@ -277,8 +277,24 @@ export class OrderReservationService {
             item.available,
           ]),
         )
-        .digest('hex');
-      hashes.push(shortageHash);
+        .digest('hex'),
+    }));
+    const hashes = entries.map((entry) => entry.shortageHash);
+
+    // Resolve stale open shortages BEFORE inserting updated ones so partial unique
+    // index `ux_open_order_shortage` never conflicts when available/required changes.
+    await tx.orderShortage.updateMany({
+      where: {
+        tenantId: order.tenantId,
+        orderId: order.id,
+        resolvedAt: null,
+        deletedAt: null,
+        shortageHash: { notIn: hashes },
+      },
+      data: { resolvedAt: detectedAt, version: { increment: 1 } },
+    });
+
+    for (const { item, shortageHash } of entries) {
       const existing = await tx.orderShortage.findFirst({
         where: {
           tenantId: order.tenantId,
@@ -314,16 +330,6 @@ export class OrderReservationService {
         });
       }
     }
-    await tx.orderShortage.updateMany({
-      where: {
-        tenantId: order.tenantId,
-        orderId: order.id,
-        resolvedAt: null,
-        deletedAt: null,
-        shortageHash: { notIn: hashes },
-      },
-      data: { resolvedAt: detectedAt, version: { increment: 1 } },
-    });
   }
 
   private request(order: SalesOrderWithLines): ReserveRequest {

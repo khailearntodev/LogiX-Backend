@@ -266,6 +266,29 @@ describe('OrderReservationService', () => {
     expect(tx.orderShortage.create).not.toHaveBeenCalled();
   });
 
+  it('resolves stale open shortages before creating a new shortage when available quantity changes', async () => {
+    const { service, inventory, tx } = await setup('PENDING_STOCK');
+    inventory.reserve.mockResolvedValue({
+      outcome: 'INSUFFICIENT',
+      shortages: [
+        { productId: PRODUCT_A_ID, required: '25.000', available: '13.000' },
+      ],
+    });
+    const order: string[] = [];
+    tx.orderShortage.updateMany.mockImplementation(async () => {
+      order.push('resolve-stale');
+      return { count: 1 };
+    });
+    tx.orderShortage.create.mockImplementation(async () => {
+      order.push('create-new');
+      return { id: 'new-shortage' };
+    });
+
+    await service.confirm(ORDER_ID, 1, commandContext, true);
+
+    expect(order).toEqual(['resolve-stale', 'create-new']);
+  });
+
   it('rejects a stale version before calling inventory', async () => {
     const { service, inventory } = await setup();
     await expect(

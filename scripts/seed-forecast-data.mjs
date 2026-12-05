@@ -150,7 +150,7 @@ async function seedForecastAndBalances() {
           const onHandQty = isTightStock
             ? 360 + ((wIdx * 35 + pIdx * 15) % 140)
             : 850 + ((wIdx * 50 + pIdx * 25) % 350);
-          const reservedQty = isTightStock ? 40 : 30;
+          const reservedQty = 0;
           const lowStockThreshold = 150;
 
           const balanceId = deterministicUuid(`balance:${tenant.id}:${wh.id}:${prod.id}`);
@@ -165,6 +165,13 @@ async function seedForecastAndBalances() {
                   WHEN inventory.inventory_balances.on_hand_quantity = 0 THEN EXCLUDED.on_hand_quantity
                   ELSE inventory.inventory_balances.on_hand_quantity
                 END,
+                reserved_quantity = COALESCE((
+                  SELECT SUM(r.quantity)
+                  FROM inventory.inventory_reservations r
+                  WHERE r.balance_id = inventory.inventory_balances.id
+                    AND r.status = 'ACTIVE'
+                    AND r.deleted_at IS NULL
+                ), 0),
                 deleted_at = NULL;
             `,
             [balanceId, tenant.id, wh.id, prod.id, onHandQty, reservedQty, lowStockThreshold]

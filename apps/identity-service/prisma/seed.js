@@ -540,7 +540,7 @@ async function main() {
     },
   });
 
-  await prisma.role.upsert({
+  const adminRole = await prisma.role.upsert({
     where: { tenantId_code: { tenantId: defaultTenant.id, code: 'ADMIN' } },
     update: { name: 'Quản trị viên', isSystem: true, deletedAt: null },
     create: {
@@ -552,7 +552,7 @@ async function main() {
     },
   });
 
-  await prisma.role.upsert({
+  const memberRole = await prisma.role.upsert({
     where: { tenantId_code: { tenantId: defaultTenant.id, code: 'MEMBER' } },
     update: { name: 'Thành viên', isSystem: true, deletedAt: null },
     create: {
@@ -565,13 +565,46 @@ async function main() {
   });
 
   if (allPermissions.length > 0) {
+    const ownerOnlyCodes = new Set([
+      'notification:inbox:read',
+      'agent:conversation:read',
+      'agent:conversation:manage',
+      'agent:schedule:read',
+      'agent:schedule:manage',
+      'audit:log:read',
+    ]);
+    const memberRestrictedCodes = new Set([
+      'master-data:driver:read',
+      'transport:driver:read',
+      ...ownerOnlyCodes,
+    ]);
+
+    const adminPermissions = allPermissions.filter((p) => !ownerOnlyCodes.has(p.code));
+    const memberPermissions = allPermissions.filter(
+      (p) => p.action === 'read' && !memberRestrictedCodes.has(p.code),
+    );
+
     await prisma.rolePermission.createMany({
-      data: allPermissions.map((p) => ({
-        tenantId: defaultTenant.id,
-        roleId: ownerRole.id,
-        permissionId: p.id,
-        grantedBy: superAdminUser.id,
-      })),
+      data: [
+        ...allPermissions.map((p) => ({
+          tenantId: defaultTenant.id,
+          roleId: ownerRole.id,
+          permissionId: p.id,
+          grantedBy: superAdminUser.id,
+        })),
+        ...adminPermissions.map((p) => ({
+          tenantId: defaultTenant.id,
+          roleId: adminRole.id,
+          permissionId: p.id,
+          grantedBy: superAdminUser.id,
+        })),
+        ...memberPermissions.map((p) => ({
+          tenantId: defaultTenant.id,
+          roleId: memberRole.id,
+          permissionId: p.id,
+          grantedBy: superAdminUser.id,
+        })),
+      ],
       skipDuplicates: true,
     });
   }
