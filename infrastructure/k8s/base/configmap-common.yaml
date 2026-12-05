@@ -49,12 +49,12 @@ data:
   KAFKA_PRODUCER_SEND_TIMEOUT_MS: "3000"
 
   # --- AI & Optimization Defaults ---
-  AGENT_ENVIRONMENT: "development"
+  AGENT_ENVIRONMENT: "production"
   LLM_GATEWAY_BACKEND: "gemini"
-  PLANNER_DEFAULT_MODEL: "gemini-2.5-flash"
-  AGENT_MODEL: "google_genai:gemini-2.5-flash"
+  PLANNER_DEFAULT_MODEL: "gemini-3.5-flash-lite"
+  AGENT_MODEL: "google_genai:gemini-3.5-flash-lite"
   DEFAULT_MODEL_PROVIDER: "gemini"
-  DEFAULT_MODEL_NAME: "gemini-2.5-flash"
+  DEFAULT_MODEL_NAME: "gemini-3.5-flash-lite"
   DEFAULT_TIMEZONE: "Asia/Ho_Chi_Minh"
   SCHEDULER_ENABLED: "true"
   OSRM_URL: "https://router.project-osrm.org"

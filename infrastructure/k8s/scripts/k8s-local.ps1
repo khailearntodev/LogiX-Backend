@@ -55,14 +55,15 @@ function Invoke-Checked([scriptblock]$Cmd, [string]$ErrMsg) {
 }
 
 function Sync-ImageToCluster([string]$ImageTag) {
-  # Docker Desktop kind-based K8s caches images inside desktop-control-plane's containerd.
-  $hasKindNode = docker ps --filter "name=^desktop-control-plane$" --format "{{.Names}}" 2>$null
-  if ($hasKindNode -eq "desktop-control-plane") {
+  # Docker Desktop kind-based K8s caches images inside desktop-control-plane's containerd
+  # and hides that control-plane container from `docker ps`, so probe it via `docker inspect`.
+  $kindRunning = docker inspect desktop-control-plane --format "{{.State.Running}}" 2>$null
+  if ($LASTEXITCODE -eq 0 -and $kindRunning -eq "true") {
     Write-Host ">>> Importing $ImageTag into desktop-control-plane containerd..." -ForegroundColor Cyan
     $tmpTar = Join-Path $env:TEMP ("logix-img-" + [Guid]::NewGuid().ToString("N") + ".tar")
     try {
       Invoke-Checked { docker save -o $tmpTar $ImageTag } "Failed to save $ImageTag"
-      cmd /c "docker exec -i desktop-control-plane ctr -n k8s.io images import - < `"$tmpTar`"" | Out-Null
+      cmd /c "docker exec -i desktop-control-plane ctr -n k8s.io images import --platform linux/amd64 - < `"$tmpTar`"" | Out-Null
       if ($LASTEXITCODE -ne 0) { throw "Failed to import $ImageTag into desktop-control-plane" }
     } finally {
       Remove-Item $tmpTar -ErrorAction SilentlyContinue
@@ -131,7 +132,7 @@ switch ($Action) {
         Build-ServiceImage $name
       }
       Write-Host ">>> Rolling restart all deployments..." -ForegroundColor Cyan
-      Invoke-Checked { kubectl -n $Namespace rollout restart deployment --all } "Failed to restart deployments"
+      Invoke-Checked { kubectl -n $Namespace rollout restart deployment } "Failed to restart deployments"
       kubectl -n $Namespace rollout status deployment/api-gateway --timeout=180s
       kubectl -n $Namespace rollout status deployment/order-service --timeout=180s
     } else {
