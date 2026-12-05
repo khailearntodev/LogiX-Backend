@@ -707,29 +707,31 @@ export class OrganizationService {
       throw new BadRequestException('Bạn không được phép tự thay đổi vai trò của chính mình');
     }
 
-    // Không ai được phép thay đổi vai trò của Chủ sở hữu
+    // Chỉ SUPER_ADMIN mới được thay đổi vai trò của Chủ sở hữu, và tổ chức phải luôn còn ít nhất 1 OWNER
     if (targetMembership.role === 'OWNER') {
-      throw new ForbiddenException('Không thể thay đổi vai trò của Chủ sở hữu (OWNER)');
+      if (!platformTenant) {
+        throw new ForbiddenException('Không thể thay đổi vai trò của Chủ sở hữu (OWNER)');
+      }
+      if (dto.role !== 'OWNER') {
+        const ownerCount = await this.prisma.userTenant.count({
+          where: {
+            tenantId,
+            role: 'OWNER',
+            status: 'ACTIVE',
+            deletedAt: null,
+          },
+        });
+        if (ownerCount <= 1) {
+          throw new BadRequestException(
+            'Tổ chức cần có ít nhất một Chủ sở hữu. Hãy bổ nhiệm Chủ sở hữu khác trước khi hạ vai trò.',
+          );
+        }
+      }
     }
 
     // Chỉ OWNER hoặc SUPER_ADMIN mới được quyền bổ nhiệm OWNER khác
     if (!platformTenant && caller?.role !== 'OWNER' && dto.role === 'OWNER') {
       throw new ForbiddenException('Chỉ Chủ sở hữu mới có quyền bổ nhiệm Chủ sở hữu khác');
-    }
-
-    // Nếu hạ quyền của chính mình khi là OWNER duy nhất
-    if (caller?.role === 'OWNER' && targetMembership.userId === callerUserId && dto.role !== 'OWNER') {
-      const ownerCount = await this.prisma.userTenant.count({
-        where: {
-          tenantId,
-          role: 'OWNER',
-          status: 'ACTIVE',
-          deletedAt: null,
-        },
-      });
-      if (ownerCount <= 1) {
-        throw new BadRequestException('Tổ chức cần có ít nhất một Chủ sở hữu. Hãy bổ nhiệm Chủ sở hữu khác trước khi hạ vai trò.');
-      }
     }
 
     const updated = await this.prisma.userTenant.update({
@@ -810,9 +812,24 @@ export class OrganizationService {
       throw new BadRequestException('Bạn không thể tự khai trừ chính mình khỏi tổ chức');
     }
 
-    // Không ai được phép khai trừ Chủ sở hữu
+    // Chỉ SUPER_ADMIN mới được khai trừ Chủ sở hữu, và tổ chức phải luôn còn ít nhất 1 OWNER
     if (targetMembership.role === 'OWNER') {
-      throw new ForbiddenException('Không thể khai trừ Chủ sở hữu (OWNER) khỏi tổ chức');
+      if (!platformTenant) {
+        throw new ForbiddenException('Không thể khai trừ Chủ sở hữu (OWNER) khỏi tổ chức');
+      }
+      const ownerCount = await this.prisma.userTenant.count({
+        where: {
+          tenantId,
+          role: 'OWNER',
+          status: 'ACTIVE',
+          deletedAt: null,
+        },
+      });
+      if (ownerCount <= 1) {
+        throw new BadRequestException(
+          'Tổ chức cần có ít nhất một Chủ sở hữu. Hãy bổ nhiệm Chủ sở hữu khác trước khi khai trừ.',
+        );
+      }
     }
 
     // Thực hiện soft-delete thành viên khỏi tổ chức

@@ -7,10 +7,16 @@ import { AdminController } from './admin.controller.js';
 import { PublicContactLeadsController } from './public-contact-leads.controller.js';
 import { AdminContactLeadsService } from './services/admin-contact-leads.service.js';
 import { AdminQueryService } from './services/admin-query.service.js';
+import { AdminUsersService } from './services/admin-users.service.js';
 
 @Module({
   imports: [AuthModule, DatabaseModule, MailModule],
   controllers: [AdminController, PublicContactLeadsController],
-  providers: [AdminQueryService, AdminContactLeadsService, SuperAdminGuard],
+  providers: [
+    AdminQueryService,
+    AdminUsersService,
+    AdminContactLeadsService,
+    SuperAdminGuard,
+  ],
 })
 export class AdminModule {}

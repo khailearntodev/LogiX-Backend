@@ -371,6 +371,14 @@ export const SYSTEM_PERMISSIONS = [
 
   // --- Phân hệ Thông báo (NOTIFICATION) ---
   {
+    code: 'notification:inbox:read',
+    module: 'NOTIFICATION',
+    resource: 'inbox',
+    action: 'read',
+    name: 'Xem hộp thư thông báo',
+    description: 'Cho phép xem danh sách thông báo cá nhân, đánh dấu đã đọc và lưu trữ thông báo',
+  },
+  {
     code: 'notification:broadcast:send',
     module: 'NOTIFICATION',
     resource: 'broadcast',
@@ -401,6 +409,22 @@ export const SYSTEM_PERMISSIONS = [
     action: 'manage',
     name: 'Quản lý hội thoại AI của tổ chức',
     description: 'Cho phép đổi tiêu đề, lưu trữ và xóa mềm các cuộc hội thoại AI thuộc tổ chức',
+  },
+  {
+    code: 'agent:schedule:read',
+    module: 'AGENT',
+    resource: 'schedule',
+    action: 'read',
+    name: 'Xem lịch tự động AI',
+    description: 'Cho phép xem danh sách lịch chạy tự động AI và lịch sử thực thi',
+  },
+  {
+    code: 'agent:schedule:manage',
+    module: 'AGENT',
+    resource: 'schedule',
+    action: 'manage',
+    name: 'Quản lý lịch tự động AI',
+    description: 'Cho phép tạo mới, tạm dừng, kích hoạt lại và hủy lịch chạy tự động AI',
   },
 
   // --- Phân hệ Nhật ký Kiểm toán (AUDIT) ---

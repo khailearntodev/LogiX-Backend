@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AGENT_CONVERSATION_PERMISSIONS,
   AGENT_MODEL_CONFIG_PERMISSIONS,
+  AGENT_SCHEDULE_PERMISSIONS,
   AUDIT_PERMISSIONS,
   FORECAST_PERMISSIONS,
   FULFILLMENT_PERMISSIONS,
@@ -9,6 +10,7 @@ import {
   INVENTORY_PERMISSIONS,
   MASTER_DATA_DRIVER_PERMISSIONS,
   NOTIFICATION_BROADCAST_PERMISSIONS,
+  NOTIFICATION_PERMISSIONS,
   MASTER_DATA_PERMISSIONS,
   MEMBER_RESTRICTED_PERMISSIONS,
   ORDER_PERMISSIONS,
@@ -96,6 +98,10 @@ describe('shared permission codes (@logix/auth)', () => {
       READ: 'agent:model-config:read',
       MANAGE: 'agent:model-config:manage',
     });
+    expect(NOTIFICATION_PERMISSIONS).toEqual({
+      READ: 'notification:inbox:read',
+    });
+
     expect(NOTIFICATION_BROADCAST_PERMISSIONS).toEqual({
       SEND: 'notification:broadcast:send',
       READ: 'notification:broadcast:read',
@@ -106,20 +112,30 @@ describe('shared permission codes (@logix/auth)', () => {
       MANAGE: 'agent:conversation:manage',
     });
 
+    expect(AGENT_SCHEDULE_PERMISSIONS).toEqual({
+      READ: 'agent:schedule:read',
+      MANAGE: 'agent:schedule:manage',
+    });
+
     expect(AUDIT_PERMISSIONS).toEqual({
       LOG_READ: 'audit:log:read',
     });
 
     expect(OWNER_ONLY_DEFAULT_PERMISSIONS).toEqual([
+      'notification:inbox:read',
       'agent:conversation:read',
       'agent:conversation:manage',
+      'agent:schedule:read',
+      'agent:schedule:manage',
       'audit:log:read',
     ]);
 
     expect(MEMBER_RESTRICTED_PERMISSIONS).toEqual([
       'master-data:driver:read',
       'transport:driver:read',
+      'notification:inbox:read',
       'agent:conversation:read',
+      'agent:schedule:read',
       'audit:log:read',
     ]);
   });

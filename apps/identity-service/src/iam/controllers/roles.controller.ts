@@ -121,6 +121,12 @@ export class RolesController {
     @Headers('x-tenant-id') headerTenantId?: string,
   ) {
     const tenantId = await this.rolesService.resolveTenantId(user, headerTenantId);
-    return this.rolesService.assignMemberRoles(tenantId, targetUserId, dto.roleIds, user.id);
+    return this.rolesService.assignMemberRoles(
+      tenantId,
+      targetUserId,
+      dto.roleIds,
+      user.id,
+      user.isSuperAdmin === true,
+    );
   }
 }

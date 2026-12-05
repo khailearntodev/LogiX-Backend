@@ -18,9 +18,26 @@ from logix_agent.modules.schedules.service import InMemoryScheduleStore, Schedul
 SECRET = "test-secret-for-schedules-api-32b"
 
 
-def _token(*, user: str = "user-1", tenant: str = "tenant-1") -> str:
+def _token(
+    *,
+    user: str = "user-1",
+    tenant: str = "tenant-1",
+    role: str = "MEMBER",
+    permissions: list[str] | None = None,
+    is_super_admin: bool = False,
+) -> str:
+    effective_permissions = (
+        ["agent:schedule:read", "agent:schedule:manage"] if permissions is None else permissions
+    )
     return jwt.encode(
-        {"sub": user, "tenantId": tenant, "exp": int(time.time()) + 300},
+        {
+            "sub": user,
+            "tenantId": tenant,
+            "role": role,
+            "permissions": effective_permissions,
+            "isSuperAdmin": is_super_admin,
+            "exp": int(time.time()) + 300,
+        },
         SECRET,
         algorithm="HS256",
     )
@@ -44,6 +61,38 @@ async def test_schedules_api_requires_auth() -> None:
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         resp = await client.get("/api/v1/agent/schedules")
     assert resp.status_code == 401
+
+
+async def test_schedules_api_enforces_rbac_and_super_admin() -> None:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        no_perm_headers = {"Authorization": f"Bearer {_token(permissions=[])}"}
+        resp_list_denied = await client.get("/api/v1/agent/schedules", headers=no_perm_headers)
+        assert resp_list_denied.status_code == 403
+
+        read_only_headers = {
+            "Authorization": f"Bearer {_token(permissions=['agent:schedule:read'])}"
+        }
+        resp_list_ok = await client.get("/api/v1/agent/schedules", headers=read_only_headers)
+        assert resp_list_ok.status_code == 200
+        resp_create_denied = await client.post(
+            "/api/v1/agent/schedules",
+            headers=read_only_headers,
+            json={
+                "name": "Blocked",
+                "taskMode": "REMINDER",
+                "prompt": "Nhắc tôi",
+                "scheduleType": "ONCE",
+                "delaySeconds": 60,
+            },
+        )
+        assert resp_create_denied.status_code == 403
+
+        sa_headers = {
+            "Authorization": f"Bearer {_token(permissions=[], is_super_admin=True)}"
+        }
+        resp_sa_ok = await client.get("/api/v1/agent/schedules", headers=sa_headers)
+        assert resp_sa_ok.status_code == 200
 
 
 async def test_schedules_api_crud_lifecycle_and_runs(

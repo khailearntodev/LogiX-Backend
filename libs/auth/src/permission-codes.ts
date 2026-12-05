@@ -76,6 +76,10 @@ export const AGENT_MODEL_CONFIG_PERMISSIONS = {
   MANAGE: 'agent:model-config:manage',
 } as const;
 
+export const NOTIFICATION_PERMISSIONS = {
+  READ: 'notification:inbox:read',
+} as const;
+
 export const NOTIFICATION_BROADCAST_PERMISSIONS = {
   SEND: 'notification:broadcast:send',
   READ: 'notification:broadcast:read',
@@ -86,19 +90,29 @@ export const AGENT_CONVERSATION_PERMISSIONS = {
   MANAGE: 'agent:conversation:manage',
 } as const;
 
+export const AGENT_SCHEDULE_PERMISSIONS = {
+  READ: 'agent:schedule:read',
+  MANAGE: 'agent:schedule:manage',
+} as const;
+
 export const AUDIT_PERMISSIONS = {
   LOG_READ: 'audit:log:read',
 } as const;
 
 export const OWNER_ONLY_DEFAULT_PERMISSIONS = [
+  NOTIFICATION_PERMISSIONS.READ,
   AGENT_CONVERSATION_PERMISSIONS.READ,
   AGENT_CONVERSATION_PERMISSIONS.MANAGE,
+  AGENT_SCHEDULE_PERMISSIONS.READ,
+  AGENT_SCHEDULE_PERMISSIONS.MANAGE,
   AUDIT_PERMISSIONS.LOG_READ,
 ] as const;
 
 export const MEMBER_RESTRICTED_PERMISSIONS = [
   MASTER_DATA_DRIVER_PERMISSIONS.READ,
   TRANSPORT_PERMISSIONS.DRIVER_READ,
+  NOTIFICATION_PERMISSIONS.READ,
   AGENT_CONVERSATION_PERMISSIONS.READ,
+  AGENT_SCHEDULE_PERMISSIONS.READ,
   AUDIT_PERMISSIONS.LOG_READ,
 ] as const;

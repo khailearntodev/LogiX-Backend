@@ -22,6 +22,7 @@ RESERVED_ARGUMENT_NAMES = frozenset({"config", "runtime"})
 def has_permission(actor: Actor, permission: str | None) -> bool:
     return (
         permission is None
+        or actor.is_super_admin
         or actor.role == "OWNER"
         or WILDCARD in actor.permissions
         or permission in actor.permissions

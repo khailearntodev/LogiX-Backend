@@ -50,12 +50,13 @@ def _config(
     tenant_id: str = "tenant-1",
     user_id: str = "user-1",
     execution_mode: str = "interactive",
+    permissions: tuple[str, ...] = ("agent:schedule:read", "agent:schedule:manage"),
 ) -> dict[str, object]:
     actor = Actor(
         user_id=user_id,
         tenant_id=tenant_id,
         role="MEMBER",
-        permissions=frozenset(),
+        permissions=frozenset(permissions),
         access_token="tok",
     )
     return {
@@ -64,7 +65,7 @@ def _config(
             "tenant_id": tenant_id,
             "user_id": user_id,
             "role": "MEMBER",
-            "permissions": [],
+            "permissions": list(permissions),
             "access_token": "tok",
             "actor": actor,
             "correlation_id": f"corr-{uuid.uuid4().hex[:8]}",

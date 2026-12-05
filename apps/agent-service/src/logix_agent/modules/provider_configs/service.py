@@ -135,7 +135,8 @@ def has_model_config_permission(actor: Actor, permission: str) -> bool:
     """Mirror the identity-service permission guard for the agent boundary."""
 
     return (
-        actor.role == "OWNER"
+        actor.is_super_admin
+        or actor.role == "OWNER"
         or "*" in actor.permissions
         or permission in actor.permissions
     )

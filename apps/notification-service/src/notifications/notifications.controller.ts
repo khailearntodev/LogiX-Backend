@@ -10,13 +10,21 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { CurrentUser, JwtAuthGuard, type AuthenticatedUser } from '@logix/auth';
+import {
+  CurrentUser,
+  JwtAuthGuard,
+  NOTIFICATION_PERMISSIONS,
+  PermissionsGuard,
+  RequirePermissions,
+  type AuthenticatedUser,
+} from '@logix/auth';
 import { ValidationError } from '@logix/errors';
 import { ListNotificationsQueryDto } from './dto/list-notifications.dto.js';
 import { NotificationInboxService } from './notification-inbox.service.js';
 
 @Controller('notifications')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequirePermissions(NOTIFICATION_PERMISSIONS.READ)
 export class NotificationsController {
   constructor(private readonly inbox: NotificationInboxService) {}
 
