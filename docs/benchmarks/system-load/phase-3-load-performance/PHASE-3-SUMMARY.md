@@ -71,8 +71,6 @@ Sau khi tinh chỉnh `OutboxRelay` (`OUTBOX_INTERVAL_MS: 1000 → 150`, `OUTBOX_
 >    - Nhánh **Fulfillment**: `p50` giảm từ `66,547 ms` → **`498 ms`** (**nhanh hơn 133.6×**); `p95` giảm từ `104,923 ms` → **`2,066 ms`** (**nhanh hơn 50.8×**).
 >    - Nhánh **Audit**: `p50` giảm từ `1,166 ms` → **`225 ms`** (**nhanh hơn 5.2×**); `p95` giảm từ `101,375 ms` → **`1,575 ms`** (**nhanh hơn 64.4×**).
 > 2. **Kafka Consumer Lag bằng 0:** Toàn bộ các consumer group đang hoạt động (`fulfillment`, `audit`, `inventory`, `notification`, `transport`) có `peakLag ≤ 45` và xả sạch về **`0`** ngay khi dừng tải. *(Ghi chú: group `logix-order-service.pending` là consumer group cũ chưa đăng ký active member nên không tiêu thụ, không ảnh hưởng luồng xử lý thực tế).*
-> 3. **Phát hiện lỗi hợp đồng sự kiện (*Cross-service Event Contract Mismatch*) ở nhánh Notification:** Khi bơm ~2% đơn thiếu tồn (`OrderPendingStock`), `notification-service` đã nhận và xử lý đủ **1,323 sự kiện** vào bảng `notification.inbox_events` với `p95 = 2,749 ms`, nhưng ghi nhận `outcome = 'REJECTED_INVALID'` do sai khác schema payload giữa `order-service` và trình validate `event-builders.ts` của `notification-service`. Đây là phát hiện có giá trị kiểm thử cao để khắc phục ở vòng hoàn thiện tiếp theo.
-
 ---
 
 ## 3. Kết Quả Bài 1B — Spike Test (20 → 250 → 20 VU trong 5 phút)

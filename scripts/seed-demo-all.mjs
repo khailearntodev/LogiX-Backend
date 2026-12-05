@@ -90,15 +90,50 @@ async function seedIdentityExtras() {
     );
     const roleMap = new Map(rolesRes.rows.map((r) => [r.code, r.id]));
 
+    // Ensure dedicated DRIVER role exists with exact driver execution + inbox permissions
+    let driverRoleId = roleMap.get('DRIVER');
+    if (!driverRoleId) {
+      const drvRoleRes = await db.query(
+        `INSERT INTO identity.roles (id, tenant_id, code, name, description, is_system)
+         VALUES ($1, $2, 'DRIVER', 'Tài xế giao hàng', 'Xem chuyến giao được phân công và cập nhật kết quả giao hàng', false)
+         ON CONFLICT (tenant_id, code) DO UPDATE SET deleted_at = NULL, name = EXCLUDED.name
+         RETURNING id`,
+        [detUuid(`role:${tenant.id}:DRIVER`), tenant.id],
+      );
+      driverRoleId = drvRoleRes.rows[0].id;
+      roleMap.set('DRIVER', driverRoleId);
+    }
+
+    const driverPermCodes = [
+      'transport:driver:read',
+      'transport:driver:update',
+      'notification:inbox:read',
+    ];
+    const driverPermsRes = await db.query(
+      `SELECT id, code FROM identity.permissions WHERE code = ANY($1::text[]) AND deleted_at IS NULL`,
+      [driverPermCodes],
+    );
+    for (const p of driverPermsRes.rows) {
+      await db.query(
+        `INSERT INTO identity.role_permissions (id, tenant_id, role_id, permission_id, granted_by)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (role_id, permission_id) DO NOTHING`,
+        [detUuid(`rp:${tenant.id}:DRIVER:${p.code}`), tenant.id, driverRoleId, p.id, superAdmin?.id ?? null],
+      );
+    }
+
     const demoPassword = process.env.DEMO_USER_PASSWORD || 'LogiX@123456';
     const passwordHash = await bcrypt.hash(demoPassword, 10);
 
     const demoUsers = [
-      { key: 'admin', email: 'admin@logix.vn', name: 'Nguyễn Minh Quản Trị', role: 'ADMIN' },
-      { key: 'staff', email: 'staff@logix.vn', name: 'Trần Văn Vận Hành', role: 'MEMBER' },
-      { key: 'driver', email: 'driver@logix.vn', name: 'Lê Hoàng Tài Xế', role: 'MEMBER' },
-      { key: 'driver2', email: 'driver2@logix.vn', name: 'Phạm Minh Tài Xế', role: 'MEMBER' },
-      { key: 'driver3', email: 'driver3@logix.vn', name: 'Ngô Quang Tài Xế', role: 'MEMBER' },
+      { key: 'admin', email: 'admin@logix.vn', name: 'Nguyễn Minh Quản Trị', role: 'ADMIN', rbacRole: 'ADMIN' },
+      { key: 'staff', email: 'staff@logix.vn', name: 'Trần Văn Vận Hành', role: 'MEMBER', rbacRole: 'MEMBER' },
+      { key: 'driver', email: 'driver@logix.vn', name: 'Lê Hoàng Tài Xế', role: 'MEMBER', rbacRole: 'DRIVER' },
+      { key: 'driver2', email: 'driver2@logix.vn', name: 'Phạm Minh Tài Xế', role: 'MEMBER', rbacRole: 'DRIVER' },
+      { key: 'driver3', email: 'driver3@logix.vn', name: 'Ngô Quang Tài Xế', role: 'MEMBER', rbacRole: 'DRIVER' },
+      { key: 'driver4', email: 'driver4@logix.vn', name: 'Võ Thành Tài Xế', role: 'MEMBER', rbacRole: 'DRIVER' },
+      { key: 'driver5', email: 'driver5@logix.vn', name: 'Bùi Đức Tài Xế', role: 'MEMBER', rbacRole: 'DRIVER' },
+      { key: 'driver6', email: 'driver6@logix.vn', name: 'Đặng Minh Tài Xế', role: 'MEMBER', rbacRole: 'DRIVER' },
     ];
 
     const seededUsers = [];
@@ -112,7 +147,7 @@ async function seedIdentityExtras() {
         [uid, u.email, passwordHash, u.name],
       );
       const userId = res.rows[0].id;
-      seededUsers.push({ id: userId, email: u.email, role: u.role });
+      seededUsers.push({ id: userId, email: u.email, name: u.name, role: u.rbacRole });
 
       await db.query(
         `INSERT INTO identity.user_tenants (id, user_id, tenant_id, role, is_default, status)
@@ -121,13 +156,22 @@ async function seedIdentityExtras() {
         [detUuid(`ut:${u.key}`), userId, tenant.id, u.role],
       );
 
-      const roleId = roleMap.get(u.role);
+      const roleId = roleMap.get(u.rbacRole);
       if (roleId) {
+        if (u.rbacRole === 'DRIVER') {
+          const memberRoleId = roleMap.get('MEMBER');
+          if (memberRoleId) {
+            await db.query(
+              `DELETE FROM identity.user_roles WHERE tenant_id = $1 AND user_id = $2 AND role_id = $3`,
+              [tenant.id, userId, memberRoleId],
+            );
+          }
+        }
         await db.query(
           `INSERT INTO identity.user_roles (id, tenant_id, user_id, role_id, granted_by)
            VALUES ($1, $2, $3, $4, $5)
            ON CONFLICT (tenant_id, user_id, role_id) DO NOTHING`,
-          [detUuid(`ur:${u.key}`), tenant.id, userId, roleId, superAdmin?.id ?? null],
+          [detUuid(`ur:${u.key}:${u.rbacRole}`), tenant.id, userId, roleId, superAdmin?.id ?? null],
         );
       }
     }
@@ -219,6 +263,54 @@ async function seedAndLoadMasterData(tenantId, driverUsers = []) {
         lat: 10.7412,
         lng: 106.7019,
       },
+      {
+        key: 'cust-4',
+        code: 'KH-HN-003',
+        name: 'Siêu thị GO! Thăng Long',
+        taxCode: '0108899112',
+        phone: '02437848596',
+        email: 'receiving@go-thanglong.vn',
+        recipient: 'Hoàng Minh Đức',
+        addressLine: '222 Trần Duy Hưng',
+        ward: 'Trung Hòa',
+        district: 'Cầu Giấy',
+        province: 'Hà Nội',
+        postalCode: '100000',
+        lat: 21.0073,
+        lng: 105.7928,
+      },
+      {
+        key: 'cust-5',
+        code: 'KH-HCM-002',
+        name: 'Siêu thị Co.opmart Lý Thường Kiệt',
+        taxCode: '0304455661',
+        phone: '02838685566',
+        email: 'kho@coopmart-ltk.vn',
+        recipient: 'Nguyễn Hải Yến',
+        addressLine: '497 Hòa Hảo',
+        ward: 'Phường 7',
+        district: 'Quận 10',
+        province: 'TP. Hồ Chí Minh',
+        postalCode: '700000',
+        lat: 10.7689,
+        lng: 106.6602,
+      },
+      {
+        key: 'cust-6',
+        code: 'KH-HCM-003',
+        name: 'Kho Phân phối Thủ Đức Retail',
+        taxCode: '0307711223',
+        phone: '02837221199',
+        email: 'inbound@thuducretail.vn',
+        recipient: 'Đoàn Văn Khang',
+        addressLine: '240 Võ Văn Ngân',
+        ward: 'Bình Thọ',
+        district: 'TP. Thủ Đức',
+        province: 'TP. Hồ Chí Minh',
+        postalCode: '700000',
+        lat: 10.8497,
+        lng: 106.7717,
+      },
     ];
 
     for (const c of customerSpecs) {
@@ -247,11 +339,15 @@ async function seedAndLoadMasterData(tenantId, driverUsers = []) {
       [detUuid(`sup:${tenantId}:1`), tenantId],
     );
 
-    // Seed vehicles
+    // Seed vehicles (3 busy on active trips + 4 free for manual demo)
     const vehicleSpecs = [
       { key: 'veh-1', code: 'XE-HN-01', plate: '29C-886.12', weight: 2500, volume: 12.5 },
       { key: 'veh-2', code: 'XE-HN-02', plate: '29H-512.88', weight: 5000, volume: 24.0 },
       { key: 'veh-3', code: 'XE-HCM-01', plate: '51D-409.33', weight: 3500, volume: 16.0 },
+      { key: 'veh-4', code: 'XE-HN-03', plate: '29C-774.25', weight: 3000, volume: 15.0 },
+      { key: 'veh-5', code: 'XE-HN-04', plate: '29H-903.41', weight: 4500, volume: 20.0 },
+      { key: 'veh-6', code: 'XE-HN-05', plate: '29C-618.90', weight: 2000, volume: 10.5 },
+      { key: 'veh-7', code: 'XE-HCM-02', plate: '51C-821.64', weight: 5000, volume: 22.0 },
     ];
     for (const v of vehicleSpecs) {
       await db.query(
@@ -262,11 +358,14 @@ async function seedAndLoadMasterData(tenantId, driverUsers = []) {
       );
     }
 
-    // Seed drivers linked to demo driver accounts
+    // Seed drivers linked to demo driver accounts (3 busy on active trips + 3 free for manual demo)
     const driverSeeds = [
       { idx: 1, code: 'TX-001', email: 'driver@logix.vn', license: 'B2-012345678', phone: '0987654321' },
       { idx: 2, code: 'TX-002', email: 'driver2@logix.vn', license: 'C-023456789', phone: '0987654322' },
       { idx: 3, code: 'TX-003', email: 'driver3@logix.vn', license: 'C-034567890', phone: '0987654323' },
+      { idx: 4, code: 'TX-004', email: 'driver4@logix.vn', license: 'C-045678901', phone: '0987654324' },
+      { idx: 5, code: 'TX-005', email: 'driver5@logix.vn', license: 'B2-056789012', phone: '0987654325' },
+      { idx: 6, code: 'TX-006', email: 'driver6@logix.vn', license: 'FC-067890123', phone: '0987654326' },
     ];
     let seededDrivers = 0;
     for (const ds of driverSeeds) {
@@ -330,7 +429,8 @@ async function seedInventory(tenantId, actorId, master) {
   return withDb('logix_inventory', async (db) => {
     let balancesCount = 0;
     const receiptId = detUuid(`receipt:${tenantId}:initial`);
-    const primaryWh = master.warehouses[0];
+    const primaryWh =
+      master.warehouses.find((w) => w.code === 'KHO-HN-01') ?? master.warehouses[0];
     if (!primaryWh || master.products.length === 0) return;
 
     const corrId = detUuid(`corr:inventory:init:${tenantId}`);
@@ -338,33 +438,37 @@ async function seedInventory(tenantId, actorId, master) {
       `INSERT INTO inventory.stock_receipts
          (id, tenant_id, receipt_number, warehouse_id, idempotency_key, status, received_at, actor_id, correlation_id)
        VALUES ($1, $2, 'GR-DEMO-0001', $3, $4, 'POSTED', now() - interval '3 days', $5, $6)
-       ON CONFLICT (id) DO NOTHING`,
+       ON CONFLICT (id) DO UPDATE SET warehouse_id = EXCLUDED.warehouse_id`,
       [receiptId, tenantId, primaryWh.id, `demo-receipt-${tenantId}`, actorId, corrId],
     );
 
     for (let wIdx = 0; wIdx < master.warehouses.length; wIdx++) {
       const wh = master.warehouses[wIdx];
+      const isPrimaryWh = wh.id === primaryWh.id;
       for (let pIdx = 0; pIdx < master.products.length; pIdx++) {
         const prod = master.products[pIdx];
         const balanceId = detUuid(`bal:${tenantId}:${wh.id}:${prod.id}`);
-        // Make last product low-stock so low-stock alerts/UI look realistic
-        const isLowStock = wIdx === 0 && pIdx === master.products.length - 1;
+        // Make last product at primary warehouse low-stock (onHand=8 < threshold=25) for low-stock alert & PENDING_STOCK FIFO demo
+        const isLowStock = isPrimaryWh && pIdx === master.products.length - 1;
         const onHand = isLowStock ? 8 : 500 + pIdx * 50;
-        const reserved = wIdx === 0 && pIdx < 2 ? 20 : 0;
         const threshold = isLowStock ? 25 : 50;
 
         const balRes = await db.query(
           `INSERT INTO inventory.inventory_balances
              (id, tenant_id, warehouse_id, product_id, on_hand_quantity, reserved_quantity, low_stock_threshold)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
-           ON CONFLICT (tenant_id, warehouse_id, product_id) DO UPDATE SET updated_at = now()
+           VALUES ($1, $2, $3, $4, $5, 0, $6)
+           ON CONFLICT (tenant_id, warehouse_id, product_id) DO UPDATE SET
+             on_hand_quantity = EXCLUDED.on_hand_quantity,
+             reserved_quantity = 0,
+             low_stock_threshold = EXCLUDED.low_stock_threshold,
+             updated_at = now()
            RETURNING id`,
-          [balanceId, tenantId, wh.id, prod.id, onHand, reserved, threshold],
+          [balanceId, tenantId, wh.id, prod.id, onHand, threshold],
         );
         const actualBalanceId = balRes.rows[0].id;
         balancesCount++;
 
-        if (wIdx === 0) {
+        if (isPrimaryWh) {
           const moveId = detUuid(`move:${tenantId}:${wh.id}:${prod.id}`);
           await db.query(
             `INSERT INTO inventory.stock_movements
@@ -390,38 +494,59 @@ async function seedInventory(tenantId, actorId, master) {
 
 async function seedOrders(tenantId, actorId, master) {
   return withDb('logix_order', async (db) => {
-    const wh = master.warehouses[0];
-    if (!wh || master.customers.length === 0 || master.products.length < 2) return [];
+    const wh =
+      master.warehouses.find((w) => w.code === 'KHO-HN-01') ?? master.warehouses[0];
+    const hanoiCustomers = master.customers.filter((c) => c.code.startsWith('KH-HN-'));
+    const demoCustomers = hanoiCustomers.length >= 3 ? hanoiCustomers : master.customers;
+    if (!wh || demoCustomers.length === 0 || master.products.length < 3) return [];
+
+    // Keep the last product (onHand=8) exclusively for the PENDING_STOCK demo order
+    const normalProducts = master.products.slice(0, master.products.length - 1);
+    const lowStockProduct = master.products[master.products.length - 1];
 
     const today = new Date();
     const period = `${today.getUTCFullYear()}${String(today.getUTCMonth() + 1).padStart(2, '0')}${String(today.getUTCDate()).padStart(2, '0')}`;
 
     const specs = [
+      // TRP-DEMO-0001 (COMPLETED: ord-1, ord-7, ord-8 -> all DELIVERED)
       { key: 'ord-1', num: `SO-${period}-000001`, status: 'COMPLETED', qty: 10, daysAgo: 4 },
-      { key: 'ord-2', num: `SO-${period}-000002`, status: 'IN_DELIVERY', qty: 12, daysAgo: 2 },
+      // TRP-DEMO-0002 (IN_PROGRESS: ord-2 DELIVERED, ord-9 PENDING, ord-10 PENDING)
+      { key: 'ord-2', num: `SO-${period}-000002`, status: 'COMPLETED', qty: 12, daysAgo: 2 },
+      // Unassigned READY_TO_SHIP in Shipment Pool (ready for manual trip creation)
       { key: 'ord-3', num: `SO-${period}-000003`, status: 'READY_TO_SHIP', qty: 8, daysAgo: 1 },
+      // Warehouse workflow orders (PICKING, CONFIRMED, DRAFT)
       { key: 'ord-4', num: `SO-${period}-000004`, status: 'PICKING', qty: 6, daysAgo: 1 },
       { key: 'ord-5', num: `SO-${period}-000005`, status: 'CONFIRMED', qty: 15, daysAgo: 0 },
       { key: 'ord-6', num: `SO-${period}-000006`, status: 'DRAFT', qty: 5, daysAgo: 0 },
-      // Additional multi-stop trip orders (distributed across all 3 customers/addresses)
+      // Remaining stops for TRP-DEMO-0001 (COMPLETED)
       { key: 'ord-7', num: `SO-${period}-000007`, status: 'COMPLETED', qty: 9, daysAgo: 4 },
       { key: 'ord-8', num: `SO-${period}-000008`, status: 'COMPLETED', qty: 7, daysAgo: 4 },
+      // Remaining stops for TRP-DEMO-0002 (IN_PROGRESS)
       { key: 'ord-9', num: `SO-${period}-000009`, status: 'IN_DELIVERY', qty: 11, daysAgo: 1 },
       { key: 'ord-10', num: `SO-${period}-000010`, status: 'IN_DELIVERY', qty: 14, daysAgo: 1 },
+      // TRP-DEMO-0003 (IN_PROGRESS: all 3 PENDING)
       { key: 'ord-11', num: `SO-${period}-000011`, status: 'IN_DELIVERY', qty: 8, daysAgo: 0 },
       { key: 'ord-12', num: `SO-${period}-000012`, status: 'IN_DELIVERY', qty: 10, daysAgo: 0 },
       { key: 'ord-13', num: `SO-${period}-000013`, status: 'IN_DELIVERY', qty: 6, daysAgo: 0 },
+      // TRP-DEMO-0004 (COMPLETED: ord-14 DELIVERED, ord-15 FAILED, ord-16 DELIVERED)
       { key: 'ord-14', num: `SO-${period}-000014`, status: 'COMPLETED', qty: 13, daysAgo: 3 },
-      { key: 'ord-15', num: `SO-${period}-000015`, status: 'COMPLETED', qty: 9, daysAgo: 3 },
+      { key: 'ord-15', num: `SO-${period}-000015`, status: 'DELIVERY_FAILED', qty: 9, daysAgo: 3 },
       { key: 'ord-16', num: `SO-${period}-000016`, status: 'COMPLETED', qty: 11, daysAgo: 3 },
-      { key: 'ord-17', num: `SO-${period}-000017`, status: 'IN_DELIVERY', qty: 7, daysAgo: 0 },
+      // TRP-DEMO-0005 (IN_PROGRESS: ord-17 DELIVERED, ord-18 PENDING, ord-19 PENDING)
+      { key: 'ord-17', num: `SO-${period}-000017`, status: 'COMPLETED', qty: 7, daysAgo: 0 },
       { key: 'ord-18', num: `SO-${period}-000018`, status: 'IN_DELIVERY', qty: 12, daysAgo: 0 },
       { key: 'ord-19', num: `SO-${period}-000019`, status: 'IN_DELIVERY', qty: 8, daysAgo: 0 },
+      // PENDING_STOCK demo order (requests 25 units of low-stock SKU while only 8 available)
+      { key: 'ord-20', num: `SO-${period}-000020`, status: 'PENDING_STOCK', qty: 25, daysAgo: 0, isPendingStock: true },
+      // TRP-DEMO-0006 (DRAFT trip ready for Optimize -> Approve -> Dispatch demo)
+      { key: 'ord-21', num: `SO-${period}-000021`, status: 'READY_TO_SHIP', qty: 6, daysAgo: 0 },
+      { key: 'ord-22', num: `SO-${period}-000022`, status: 'READY_TO_SHIP', qty: 8, daysAgo: 0 },
+      // Second unassigned READY_TO_SHIP in Shipment Pool (for manual multi-stop trip creation)
+      { key: 'ord-23', num: `SO-${period}-000023`, status: 'READY_TO_SHIP', qty: 7, daysAgo: 0 },
     ];
 
     const createdOrders = [];
     const whSnap = {
-      id: wh.id,
       warehouseId: wh.id,
       warehouseVersion: 1,
       code: wh.code,
@@ -437,21 +562,22 @@ async function seedOrders(tenantId, actorId, master) {
 
     for (let i = 0; i < specs.length; i++) {
       const s = specs[i];
-      const cust = master.customers[i % master.customers.length];
-      const prod1 = master.products[i % master.products.length];
-      const prod2 = master.products[(i + 1) % master.products.length];
+      const cust = demoCustomers[i % demoCustomers.length];
+      const prod1 = s.isPendingStock
+        ? lowStockProduct
+        : normalProducts[i % normalProducts.length];
+      const prod2 = normalProducts[(i + 1) % normalProducts.length];
       const orderId = detUuid(`order:${tenantId}:${s.key}`);
       const resGroupId = detUuid(`resgrp:${tenantId}:${s.key}`);
       const corrId = detUuid(`corr:order:${s.key}`);
 
       const qty1 = s.qty;
-      const qty2 = Math.max(2, Math.floor(s.qty / 2));
+      const qty2 = s.isPendingStock ? 5 : Math.max(2, Math.floor(s.qty / 2));
       const totalQty = qty1 + qty2;
       const totalWeight = Number(prod1.weight) * qty1 + Number(prod2.weight) * qty2;
       const totalVolume = Number(prod1.volume) * qty1 + Number(prod2.volume) * qty2;
 
       const custSnap = {
-        id: cust.id,
         customerId: cust.id,
         customerVersion: 1,
         code: cust.code,
@@ -461,7 +587,6 @@ async function seedOrders(tenantId, actorId, master) {
         phone: cust.phone ?? null,
       };
       const addrSnap = {
-        id: cust.address_id,
         addressId: cust.address_id,
         addressVersion: 1,
         addressType: 'SHIPPING',
@@ -478,35 +603,64 @@ async function seedOrders(tenantId, actorId, master) {
         deliveryNote: null,
       };
 
-      const isConfirmed = s.status !== 'DRAFT';
+      const isConfirmed = s.status !== 'DRAFT' && s.status !== 'PENDING_STOCK';
+      const isPendingStock = s.status === 'PENDING_STOCK';
       const isCompleted = s.status === 'COMPLETED';
+      const orderVersion = s.status === 'DRAFT' ? 1 : 2;
 
       await db.query(
         `INSERT INTO orders.sales_orders
            (id, tenant_id, order_number, customer_id, delivery_address_id, warehouse_id,
             customer_snapshot, delivery_address_snapshot, warehouse_snapshot,
             currency, status, order_source, idempotency_key, total_quantity, total_weight, total_volume,
-            confirmed_at, completed_at, reservation_group_id, version, created_at)
+            pending_since, confirmed_at, completed_at, reservation_group_id, version, created_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb,
                  'VND', $10, 'MANUAL', $11, $12, $13, $14,
-                 CASE WHEN $15 THEN now() - ($17 || ' days')::interval ELSE NULL END,
-                 CASE WHEN $16 THEN now() - interval '1 day' ELSE NULL END,
-                 CASE WHEN $15 THEN $18::uuid ELSE NULL END,
-                 2, now() - ($17 || ' days')::interval)
+                 CASE WHEN $19::bool THEN now() - interval '2 hours' ELSE NULL END,
+                 CASE WHEN $15::bool THEN now() - ($17 || ' days')::interval ELSE NULL END,
+                 CASE WHEN $16::bool THEN now() - interval '1 day' ELSE NULL END,
+                 CASE WHEN $15::bool THEN $18::uuid ELSE NULL END,
+                 $20, now() - ($17 || ' days')::interval)
          ON CONFLICT (id) DO UPDATE SET
+           customer_id = EXCLUDED.customer_id,
+           delivery_address_id = EXCLUDED.delivery_address_id,
+           warehouse_id = EXCLUDED.warehouse_id,
            customer_snapshot = EXCLUDED.customer_snapshot,
            delivery_address_snapshot = EXCLUDED.delivery_address_snapshot,
-           warehouse_snapshot = EXCLUDED.warehouse_snapshot`,
+           warehouse_snapshot = EXCLUDED.warehouse_snapshot,
+           status = EXCLUDED.status,
+           total_quantity = EXCLUDED.total_quantity,
+           total_weight = EXCLUDED.total_weight,
+           total_volume = EXCLUDED.total_volume,
+           pending_since = EXCLUDED.pending_since,
+           confirmed_at = EXCLUDED.confirmed_at,
+           completed_at = EXCLUDED.completed_at,
+           reservation_group_id = EXCLUDED.reservation_group_id,
+           dispatch_request_id = NULL,
+           dispatch_shipment_id = NULL,
+           dispatch_order_version = NULL,
+           dispatch_granted_at = NULL,
+           dispatch_actor_id = NULL,
+           dispatch_correlation_id = NULL,
+           cancellation_requested_at = NULL,
+           cancellation_reason = NULL,
+           cancellation_actor_id = NULL,
+           cancellation_correlation_id = NULL,
+           canceled_at = NULL,
+           cancel_reason = NULL,
+           deleted_at = NULL,
+           version = EXCLUDED.version`,
         [
           orderId, tenantId, s.num, cust.id, cust.address_id, wh.id,
           JSON.stringify(custSnap), JSON.stringify(addrSnap), JSON.stringify(whSnap),
           s.status, `demo-ord-${s.key}`, totalQty, totalWeight.toFixed(3), totalVolume.toFixed(6),
-          isConfirmed, isCompleted, String(s.daysAgo), resGroupId,
+          isConfirmed, isCompleted, String(s.daysAgo), resGroupId, isPendingStock, orderVersion,
         ],
       );
 
       const line1Id = detUuid(`oline:${tenantId}:${s.key}:1`);
       const line2Id = detUuid(`oline:${tenantId}:${s.key}:2`);
+      await db.query(`DELETE FROM orders.order_lines WHERE tenant_id = $1 AND order_id = $2`, [tenantId, orderId]);
       for (const [lineNo, lid, prod, qty] of [
         [1, line1Id, prod1, qty1],
         [2, line2Id, prod2, qty2],
@@ -514,26 +668,49 @@ async function seedOrders(tenantId, actorId, master) {
         await db.query(
           `INSERT INTO orders.order_lines
              (id, tenant_id, order_id, line_number, product_id, sku_snapshot, product_name_snapshot, unit_snapshot, quantity, unit_weight, unit_volume)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-           ON CONFLICT (id) DO NOTHING`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
           [lid, tenantId, orderId, lineNo, prod.id, prod.sku, prod.name, prod.unit, qty, prod.weight, prod.volume],
         );
       }
 
+      await db.query(`DELETE FROM orders.order_shortages WHERE tenant_id = $1 AND order_id = $2`, [tenantId, orderId]);
+      if (isPendingStock) {
+        const shortageHash = crypto
+          .createHash('sha256')
+          .update(
+            JSON.stringify([
+              orderId,
+              wh.id,
+              prod1.id,
+              Number(qty1).toFixed(3),
+              '8.000',
+            ]),
+          )
+          .digest('hex');
+        await db.query(
+          `INSERT INTO orders.order_shortages
+             (id, tenant_id, order_id, product_id, warehouse_id, required_quantity, available_quantity, shortage_hash, detected_at)
+           VALUES ($1, $2, $3, $4, $5, $6, 8, $7, now() - interval '2 hours')`,
+          [detUuid(`oshort:${tenantId}:${s.key}:${prod1.id}`), tenantId, orderId, prod1.id, wh.id, qty1, shortageHash],
+        );
+      }
+
+      await db.query(`DELETE FROM orders.order_status_history WHERE tenant_id = $1 AND order_id = $2`, [tenantId, orderId]);
       await db.query(
         `INSERT INTO orders.order_status_history
            (id, tenant_id, order_id, from_status, to_status, reason, actor_id, correlation_id, order_version)
-         VALUES ($1, $2, $3, NULL, 'DRAFT', 'Tạo đơn hàng demo', $4, $5, 1)
-         ON CONFLICT (tenant_id, order_id, order_version) DO NOTHING`,
+         VALUES ($1, $2, $3, NULL, 'DRAFT', 'Tạo đơn hàng demo', $4, $5, 1)`,
         [detUuid(`ohist:${s.key}:1`), tenantId, orderId, actorId, corrId],
       );
-      if (isConfirmed) {
+      if (isConfirmed || isPendingStock) {
+        const reasonText = isPendingStock
+          ? 'Thiếu tồn kho tại Kho Phân Phối Hà Nội, chờ nhập hàng tự động giữ lại theo FIFO'
+          : 'Cập nhật trạng thái đơn demo';
         await db.query(
           `INSERT INTO orders.order_status_history
              (id, tenant_id, order_id, from_status, to_status, reason, actor_id, correlation_id, order_version)
-           VALUES ($1, $2, $3, 'DRAFT', $4, 'Cập nhật trạng thái đơn demo', $5, $6, 2)
-           ON CONFLICT (tenant_id, order_id, order_version) DO NOTHING`,
-          [detUuid(`ohist:${s.key}:2`), tenantId, orderId, s.status, actorId, corrId],
+           VALUES ($1, $2, $3, 'DRAFT', $4, $5, $6, $7, 2)`,
+          [detUuid(`ohist:${s.key}:2`), tenantId, orderId, s.status, reasonText, actorId, corrId],
         );
       }
 
@@ -542,12 +719,13 @@ async function seedOrders(tenantId, actorId, master) {
         key: s.key,
         orderNumber: s.num,
         status: s.status,
+        version: orderVersion,
         warehouseId: wh.id,
         warehouseSnapshot: whSnap,
         customerSnapshot: custSnap,
         deliveryAddressId: cust.address_id,
         deliveryAddressSnapshot: addrSnap,
-        reservationGroupId: resGroupId,
+        reservationGroupId: isConfirmed ? resGroupId : null,
         totalWeight,
         totalVolume,
         lines: [
@@ -557,6 +735,13 @@ async function seedOrders(tenantId, actorId, master) {
       });
     }
 
+    // Clear stale inbox_events for deterministic demo orders/shipments so re-seeding after a rehearsal is 100% repeatable
+    const demoOrderIds = createdOrders.map((o) => o.id);
+    await db.query(
+      `DELETE FROM orders.inbox_events WHERE tenant_id = $1 AND aggregate_id = ANY($2::uuid[])`,
+      [tenantId, demoOrderIds],
+    );
+
     await db.query(
       `INSERT INTO orders.order_number_sequences (tenant_id, period, last_value)
        VALUES ($1, $2, $3)
@@ -564,7 +749,7 @@ async function seedOrders(tenantId, actorId, master) {
       [tenantId, period, specs.length],
     );
 
-    console.log(`✅ [Orders] Đã seed ${createdOrders.length} sales_orders + order_lines + status_history.`);
+    console.log(`✅ [Orders] Đã seed ${createdOrders.length} sales_orders (gồm PENDING_STOCK + shortage) + order_lines + status_history.`);
     return createdOrders;
   });
 }
@@ -573,6 +758,7 @@ async function seedFulfillment(tenantId, actorId, orders) {
   return withDb('logix_fulfillment', async (db) => {
     const statusMap = {
       COMPLETED: 'DELIVERED',
+      DELIVERY_FAILED: 'FAILED',
       IN_DELIVERY: 'DISPATCHED',
       READY_TO_SHIP: 'READY_TO_SHIP',
       PICKING: 'PICKING',
@@ -583,45 +769,83 @@ async function seedFulfillment(tenantId, actorId, orders) {
     let seq = 1;
     for (const ord of orders) {
       const shipStatus = statusMap[ord.status];
-      if (!shipStatus) continue;
+      if (!shipStatus) {
+        // Clean any leftover shipment created during previous demo runs for DRAFT / PENDING_STOCK orders
+        const staleShips = await db.query(
+          `SELECT id FROM fulfillment.shipments WHERE tenant_id = $1 AND order_id = $2`,
+          [tenantId, ord.id],
+        );
+        for (const row of staleShips.rows) {
+          await db.query(`DELETE FROM fulfillment.shipment_dispatch_intents WHERE tenant_id = $1 AND shipment_id = $2`, [tenantId, row.id]);
+          await db.query(`DELETE FROM fulfillment.shipment_trip_receipts WHERE tenant_id = $1 AND shipment_id = $2`, [tenantId, row.id]);
+          await db.query(`DELETE FROM fulfillment.shipment_status_history WHERE tenant_id = $1 AND shipment_id = $2`, [tenantId, row.id]);
+          await db.query(`DELETE FROM fulfillment.shipment_items WHERE tenant_id = $1 AND shipment_id = $2`, [tenantId, row.id]);
+          await db.query(`DELETE FROM fulfillment.shipments WHERE tenant_id = $1 AND id = $2`, [tenantId, row.id]);
+        }
+        await db.query(`DELETE FROM fulfillment.shipment_order_cursors WHERE tenant_id = $1 AND order_id = $2`, [tenantId, ord.id]);
+        continue;
+      }
 
       const shipmentId = detUuid(`ship:${tenantId}:${ord.key}`);
       const shipNumber = `SHP-DEMO-${String(seq++).padStart(4, '0')}`;
       const corrId = detUuid(`corr:ship:${ord.key}`);
 
-      const isReady = ['READY_TO_SHIP', 'DISPATCHED', 'DELIVERED'].includes(shipStatus);
-      const isDispatched = ['DISPATCHED', 'DELIVERED'].includes(shipStatus);
+      const isReady = ['READY_TO_SHIP', 'DISPATCHED', 'DELIVERED', 'FAILED'].includes(shipStatus);
+      const isDispatched = ['DISPATCHED', 'DELIVERED', 'FAILED'].includes(shipStatus);
       const isDelivered = shipStatus === 'DELIVERED';
+      const isFailed = shipStatus === 'FAILED';
 
       await db.query(
         `INSERT INTO fulfillment.shipments
            (id, tenant_id, shipment_number, order_id, order_number, warehouse_id, delivery_address_id,
             status, total_weight, total_volume, reservation_group_id, confirmed_order_version,
             customer_snapshot, delivery_address_snapshot, warehouse_snapshot,
-            ready_at, dispatch_issued_at, delivered_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 2,
-                 $12::jsonb, $13::jsonb, $14::jsonb,
-                 CASE WHEN $15::bool THEN now() - interval '1 day' ELSE NULL END,
-                 CASE WHEN $16::bool THEN now() - interval '12 hours' ELSE NULL END,
-                 CASE WHEN $17::bool THEN now() - interval '2 hours' ELSE NULL END)
+            assigned_trip_id, trip_claim_id,
+            ready_at, dispatch_issued_at, delivered_at, failed_at, failure_reason, version)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+                 $13::jsonb, $14::jsonb, $15::jsonb,
+                 NULL, NULL,
+                 CASE WHEN $16::bool THEN now() - interval '1 day' ELSE NULL END,
+                 CASE WHEN $17::bool THEN now() - interval '12 hours' ELSE NULL END,
+                 CASE WHEN $18::bool THEN now() - interval '2 hours' ELSE NULL END,
+                 CASE WHEN $19::bool THEN now() - interval '1 hour' ELSE NULL END,
+                 CASE WHEN $19::bool THEN 'Khách hàng vắng mặt tại địa chỉ giao hàng' ELSE NULL END,
+                 1)
          ON CONFLICT (id) DO UPDATE SET
+           order_number = EXCLUDED.order_number,
+           warehouse_id = EXCLUDED.warehouse_id,
+           delivery_address_id = EXCLUDED.delivery_address_id,
+           status = EXCLUDED.status,
+           total_weight = EXCLUDED.total_weight,
+           total_volume = EXCLUDED.total_volume,
+           reservation_group_id = EXCLUDED.reservation_group_id,
            customer_snapshot = EXCLUDED.customer_snapshot,
            delivery_address_snapshot = EXCLUDED.delivery_address_snapshot,
-           warehouse_snapshot = EXCLUDED.warehouse_snapshot`,
+           warehouse_snapshot = EXCLUDED.warehouse_snapshot,
+           assigned_trip_id = NULL,
+           trip_claim_id = NULL,
+           ready_at = EXCLUDED.ready_at,
+           dispatch_issued_at = EXCLUDED.dispatch_issued_at,
+           delivered_at = EXCLUDED.delivered_at,
+           failed_at = EXCLUDED.failed_at,
+           failure_reason = EXCLUDED.failure_reason,
+           version = 1`,
         [
           shipmentId, tenantId, shipNumber, ord.id, ord.orderNumber, ord.warehouseId, ord.deliveryAddressId,
-          shipStatus, ord.totalWeight.toFixed(3), ord.totalVolume.toFixed(6), ord.reservationGroupId,
+          shipStatus, ord.totalWeight.toFixed(3), ord.totalVolume.toFixed(6), ord.reservationGroupId, ord.version,
           JSON.stringify(ord.customerSnapshot), JSON.stringify(ord.deliveryAddressSnapshot), JSON.stringify(ord.warehouseSnapshot),
-          isReady, isDispatched, isDelivered,
+          isReady, isDispatched, isDelivered, isFailed,
         ],
       );
 
+      await db.query(`DELETE FROM fulfillment.shipment_dispatch_intents WHERE tenant_id = $1 AND shipment_id = $2`, [tenantId, shipmentId]);
+      await db.query(`DELETE FROM fulfillment.shipment_trip_receipts WHERE tenant_id = $1 AND shipment_id = $2`, [tenantId, shipmentId]);
+      await db.query(`DELETE FROM fulfillment.shipment_items WHERE tenant_id = $1 AND shipment_id = $2`, [tenantId, shipmentId]);
       for (const l of ord.lines) {
         await db.query(
           `INSERT INTO fulfillment.shipment_items
              (id, tenant_id, shipment_id, order_line_id, product_id, sku_snapshot, product_name_snapshot, unit_snapshot, quantity, weight, volume)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-           ON CONFLICT (id) DO NOTHING`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
           [
             detUuid(`sitem:${ord.key}:${l.id}`), tenantId, shipmentId, l.id, l.product.id,
             l.product.sku, l.product.name, l.product.unit, l.qty,
@@ -631,19 +855,19 @@ async function seedFulfillment(tenantId, actorId, orders) {
         );
       }
 
+      await db.query(`DELETE FROM fulfillment.shipment_status_history WHERE tenant_id = $1 AND shipment_id = $2`, [tenantId, shipmentId]);
       await db.query(
         `INSERT INTO fulfillment.shipment_status_history
            (id, tenant_id, shipment_id, from_status, to_status, reason, actor_id, correlation_id, shipment_version)
-         VALUES ($1, $2, $3, NULL, $4, 'Khởi tạo lô giao hàng demo', $5, $6, 1)
-         ON CONFLICT (id) DO NOTHING`,
+         VALUES ($1, $2, $3, NULL, $4, 'Khởi tạo lô giao hàng demo', $5, $6, 1)`,
         [detUuid(`shist:${ord.key}`), tenantId, shipmentId, shipStatus, actorId, corrId],
       );
 
       await db.query(
         `INSERT INTO fulfillment.shipment_order_cursors (tenant_id, order_id, order_version, canceled)
-         VALUES ($1, $2, 2, false)
-         ON CONFLICT (tenant_id, order_id) DO NOTHING`,
-        [tenantId, ord.id],
+         VALUES ($1, $2, $3, false)
+         ON CONFLICT (tenant_id, order_id) DO UPDATE SET order_version = EXCLUDED.order_version, canceled = false`,
+        [tenantId, ord.id, ord.version],
       );
 
       shipments.push({
@@ -654,14 +878,155 @@ async function seedFulfillment(tenantId, actorId, orders) {
       });
     }
 
+    // Clear stale inbox_events for deterministic demo orders/shipments so re-seeding after a rehearsal is 100% repeatable
+    const demoFulfillmentAggIds = [
+      ...orders.map((o) => o.id),
+      ...shipments.map((s) => s.id),
+    ];
+    await db.query(
+      `DELETE FROM fulfillment.inbox_events WHERE tenant_id = $1 AND aggregate_id = ANY($2::uuid[])`,
+      [tenantId, demoFulfillmentAggIds],
+    );
+
     console.log(`✅ [Fulfillment] Đã seed ${shipments.length} shipments + shipment_items + status_history.`);
     return shipments;
   });
 }
 
-async function seedTransport(tenantId, master, shipments) {
-  return withDb('logix_transport', async (db) => {
-    const wh = master.warehouses[0];
+async function seedInventoryReservations(tenantId, orders, shipments) {
+  return withDb('logix_inventory', async (db) => {
+    const shipByOrderId = new Map(shipments.map((s) => [s.order.id, s]));
+    let activeGroups = 0;
+    let issuedGroups = 0;
+
+    for (const ord of orders) {
+      if (!ord.reservationGroupId) {
+        // Remove any reservations left over from previous demo runs on DRAFT / PENDING_STOCK orders
+        await db.query(`DELETE FROM inventory.inventory_reservations WHERE tenant_id = $1 AND order_id = $2`, [tenantId, ord.id]);
+        await db.query(`DELETE FROM inventory.reservation_groups WHERE tenant_id = $1 AND order_id = $2`, [tenantId, ord.id]);
+        continue;
+      }
+      // Clean any non-deterministic extra reservation groups from previous demo runs on this order
+      await db.query(`DELETE FROM inventory.inventory_reservations WHERE tenant_id = $1 AND order_id = $2 AND reservation_group_id <> $3`, [tenantId, ord.id, ord.reservationGroupId]);
+      await db.query(`DELETE FROM inventory.reservation_groups WHERE tenant_id = $1 AND order_id = $2 AND id <> $3`, [tenantId, ord.id, ord.reservationGroupId]);
+      const isIssued = ['IN_DELIVERY', 'COMPLETED', 'DELIVERY_FAILED'].includes(ord.status);
+      const status = isIssued ? 'ISSUED' : 'ACTIVE';
+      const ship = shipByOrderId.get(ord.id);
+
+      await db.query(
+        `INSERT INTO inventory.reservation_groups
+           (id, tenant_id, order_id, warehouse_id, status, idempotency_key, order_version,
+            reserved_at, acknowledged_at, issued_at, issue_shipment_id, issue_request_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7,
+                 now() - interval '1 day', now() - interval '1 day',
+                 CASE WHEN $8::bool THEN now() - interval '12 hours' ELSE NULL END,
+                 CASE WHEN $8::bool THEN $9::uuid ELSE NULL END,
+                 CASE WHEN $8::bool THEN $10::uuid ELSE NULL END)
+         ON CONFLICT (id) DO UPDATE SET
+           warehouse_id = EXCLUDED.warehouse_id,
+           status = EXCLUDED.status,
+           order_version = EXCLUDED.order_version,
+           acknowledged_at = EXCLUDED.acknowledged_at,
+           issued_at = EXCLUDED.issued_at,
+           issue_shipment_id = EXCLUDED.issue_shipment_id,
+           issue_request_id = EXCLUDED.issue_request_id,
+           released_at = NULL,
+           deleted_at = NULL`,
+        [
+          ord.reservationGroupId,
+          tenantId,
+          ord.id,
+          ord.warehouseId,
+          status,
+          `demo-resgrp-${ord.key}`,
+          ord.version,
+          isIssued,
+          ship?.id ?? null,
+          detUuid(`issreq:${tenantId}:${ord.key}`),
+        ],
+      );
+
+      if (isIssued) issuedGroups++;
+      else activeGroups++;
+
+      for (const l of ord.lines) {
+        const balRes = await db.query(
+          `SELECT id FROM inventory.inventory_balances
+           WHERE tenant_id = $1 AND warehouse_id = $2 AND product_id = $3 AND deleted_at IS NULL
+           LIMIT 1`,
+          [tenantId, ord.warehouseId, l.product.id],
+        );
+        if (balRes.rows.length === 0) continue;
+        const balanceId = balRes.rows[0].id;
+
+        await db.query(
+          `INSERT INTO inventory.inventory_reservations
+             (id, tenant_id, reservation_group_id, order_id, order_line_id, balance_id, warehouse_id, product_id, quantity, status, issued_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+                   CASE WHEN $11::bool THEN now() - interval '12 hours' ELSE NULL END)
+           ON CONFLICT (tenant_id, reservation_group_id, order_line_id) DO UPDATE SET
+             balance_id = EXCLUDED.balance_id,
+             warehouse_id = EXCLUDED.warehouse_id,
+             product_id = EXCLUDED.product_id,
+             quantity = EXCLUDED.quantity,
+             status = EXCLUDED.status,
+             issued_at = EXCLUDED.issued_at,
+             released_at = NULL,
+             deleted_at = NULL`,
+          [
+            detUuid(`ires:${ord.key}:${l.id}`),
+            tenantId,
+            ord.reservationGroupId,
+            ord.id,
+            l.id,
+            balanceId,
+            ord.warehouseId,
+            l.product.id,
+            l.qty,
+            status,
+            isIssued,
+          ],
+        );
+      }
+    }
+
+    // Recompute exact reserved_quantity per balance from ACTIVE reservations (guarantees zero drift)
+    await db.query(
+      `UPDATE inventory.inventory_balances b
+       SET reserved_quantity = COALESCE(sub.total_reserved, 0),
+           updated_at = now()
+       FROM (
+         SELECT b2.id AS balance_id,
+                SUM(CASE WHEN r.status = 'ACTIVE' AND r.deleted_at IS NULL THEN r.quantity ELSE 0 END) AS total_reserved
+         FROM inventory.inventory_balances b2
+         LEFT JOIN inventory.inventory_reservations r ON r.balance_id = b2.id
+         WHERE b2.tenant_id = $1
+         GROUP BY b2.id
+       ) sub
+       WHERE b.id = sub.balance_id`,
+      [tenantId],
+    );
+
+    console.log(`✅ [Inventory] Đã đồng bộ ${activeGroups} ACTIVE + ${issuedGroups} ISSUED reservation_groups và tính lại chính xác reserved_quantity.`);
+  });
+}
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+async function seedTransport(tenantId, actorId, master, shipments) {
+  const shipmentAssignments = [];
+  await withDb('logix_transport', async (db) => {
+    const wh =
+      master.warehouses.find((w) => w.code === 'KHO-HN-01') ?? master.warehouses[0];
     if (!wh || master.vehicles.length === 0 || master.drivers.length === 0 || shipments.length < 2) return;
 
     const shipByOrderKey = new Map(shipments.map((s) => [s.order.key, s]));
@@ -669,9 +1034,14 @@ async function seedTransport(tenantId, master, shipments) {
       'TX-001': 'Lê Hoàng Tài Xế',
       'TX-002': 'Phạm Minh Tài Xế',
       'TX-003': 'Ngô Quang Tài Xế',
+      'TX-004': 'Võ Thành Tài Xế',
+      'TX-005': 'Bùi Đức Tài Xế',
+      'TX-006': 'Đặng Minh Tài Xế',
     };
 
     const nowIso = new Date().toISOString();
+    const depotLat = wh.latitude ? Number(wh.latitude) : 21.036237;
+    const depotLng = wh.longitude ? Number(wh.longitude) : 105.908456;
     const depotSnap = {
       id: wh.id,
       code: wh.code,
@@ -681,20 +1051,24 @@ async function seedTransport(tenantId, master, shipments) {
       district: wh.district ?? null,
       province: wh.province,
       postalCode: wh.postal_code ?? null,
-      latitude: wh.latitude ? String(wh.latitude) : '21.036237',
-      longitude: wh.longitude ? String(wh.longitude) : '105.908456',
+      latitude: String(depotLat),
+      longitude: String(depotLng),
       status: 'ACTIVE',
       createdAt: nowIso,
       updatedAt: nowIso,
       version: 1,
     };
 
-    const drv0 = master.drivers[0];
-    const drv1 = master.drivers[1] ?? drv0;
-    const drv2 = master.drivers[2] ?? drv0;
-    const veh0 = master.vehicles[0];
-    const veh1 = master.vehicles[1] ?? veh0;
-    const veh2 = master.vehicles[2] ?? veh0;
+    const drvByCode = new Map(master.drivers.map((d) => [d.code, d]));
+    const vehByCode = new Map(master.vehicles.map((v) => [v.code, v]));
+    const drv0 = drvByCode.get('TX-001') ?? master.drivers[0];
+    const drv1 = drvByCode.get('TX-002') ?? drv0;
+    const drv2 = drvByCode.get('TX-003') ?? drv0;
+    const drv3 = drvByCode.get('TX-004') ?? drv0;
+    const veh0 = vehByCode.get('XE-HN-01') ?? master.vehicles[0];
+    const veh1 = vehByCode.get('XE-HN-02') ?? veh0;
+    const veh2 = vehByCode.get('XE-HCM-01') ?? veh0;
+    const veh3 = vehByCode.get('XE-HN-03') ?? veh0;
 
     const tripConfigs = [
       {
@@ -757,9 +1131,34 @@ async function seedTransport(tenantId, master, shipments) {
           { orderKey: 'ord-19', stopStatus: 'PENDING' },
         ],
       },
+      {
+        key: 'trip-draft-demo',
+        num: 'TRP-DEMO-0006',
+        status: 'DRAFT',
+        driver: drv3,
+        vehicle: veh3,
+        stops: [
+          { orderKey: 'ord-21', stopStatus: 'PENDING' },
+          { orderKey: 'ord-22', stopStatus: 'PENDING' },
+        ],
+      },
     ];
 
+    // Reset deterministic demo trips' active vehicle/driver locks before upserting to prevent swap collisions on ux_trips_vehicle_active / ux_trips_driver_active
+    const demoTripIds = tripConfigs.map((tc) => detUuid(`trip:${tenantId}:${tc.key}`));
+    await db.query(
+      `UPDATE transport.delivery_trips
+       SET approved_route_plan_id = NULL,
+           vehicle_id = NULL,
+           driver_id = NULL,
+           driver_user_id = NULL,
+           status = 'DRAFT'
+       WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+      [tenantId, demoTripIds],
+    );
+
     let totalStops = 0;
+    let totalRoutePlans = 0;
     for (const tc of tripConfigs) {
       const tripId = detUuid(`trip:${tenantId}:${tc.key}`);
       const resolvedStops = tc.stops
@@ -770,12 +1169,17 @@ async function seedTransport(tenantId, master, shipments) {
       const totalWeight = resolvedStops.reduce((sum, s) => sum + s.ship.order.totalWeight, 0);
       const totalVolume = resolvedStops.reduce((sum, s) => sum + s.ship.order.totalVolume, 0);
 
+      const isDraft = tc.status === 'DRAFT';
+      const tripCompleted = tc.status === 'COMPLETED';
+      const tripStarted = tc.status === 'COMPLETED' || tc.status === 'IN_PROGRESS';
+
       const vehSnap = {
         id: tc.vehicle.id,
         code: tc.vehicle.code,
         licensePlate: tc.vehicle.license_plate,
-        capacityWeight: Number(tc.vehicle.capacity_weight),
-        capacityVolume: Number(tc.vehicle.capacity_volume),
+        capacityWeight: Number(tc.vehicle.capacity_weight).toFixed(3),
+        capacityVolume: Number(tc.vehicle.capacity_volume).toFixed(6),
+        version: 1,
       };
       const drvSnap = {
         id: tc.driver.id,
@@ -785,65 +1189,78 @@ async function seedTransport(tenantId, master, shipments) {
         fullName: driverNames[tc.driver.code] ?? 'Tài xế LogiX',
         phone: tc.driver.phone,
         licenseNumber: tc.driver.license_number,
+        version: 1,
       };
 
-      const tripCompleted = tc.status === 'COMPLETED';
-      const tripStarted = tc.status === 'COMPLETED' || tc.status === 'IN_PROGRESS';
+      // Clear approved_route_plan_id first so deleting old route_plans never hits FK violation
+      await db.query(
+        `UPDATE transport.delivery_trips SET approved_route_plan_id = NULL WHERE tenant_id = $1 AND id = $2`,
+        [tenantId, tripId],
+      );
+
       await db.query(
         `INSERT INTO transport.delivery_trips
-           (id, tenant_id, trip_number, warehouse_id, vehicle_id, driver_id, status,
+           (id, tenant_id, trip_number, warehouse_id, vehicle_id, driver_id, driver_user_id, driver_version, status,
             planned_start_at, actual_start_at, completed_at, total_weight, total_volume,
-            dispatch_version, dispatched_at, depot_snapshot, driver_snapshot, vehicle_snapshot)
-         VALUES ($1, $2, $3, $4, $5, $6, $7,
-                 now() - interval '1 day',
+            dispatch_version, dispatched_at, depot_snapshot, driver_snapshot, vehicle_snapshot, version)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8,
+                 CASE WHEN $15::bool THEN now() + interval '2 hours' ELSE now() - interval '1 day' END,
                  CASE WHEN $14::bool THEN now() - interval '2 hours' ELSE NULL END,
                  CASE WHEN $13::bool THEN now() - interval '1 hour' ELSE NULL END,
-                 $8, $9, 1,
+                 $9, $10,
+                 CASE WHEN $14::bool THEN 1 ELSE 0 END,
                  CASE WHEN $14::bool THEN now() - interval '2 hours' ELSE NULL END,
-                 $10::jsonb, $11::jsonb, $12::jsonb)
+                 $11::jsonb,
+                 CASE WHEN $15::bool THEN NULL ELSE $12::jsonb END,
+                 CASE WHEN $15::bool THEN NULL ELSE $16::jsonb END,
+                 1)
          ON CONFLICT (id) DO UPDATE SET
+           warehouse_id = EXCLUDED.warehouse_id,
            driver_id = EXCLUDED.driver_id,
+           driver_user_id = EXCLUDED.driver_user_id,
+           driver_version = EXCLUDED.driver_version,
            vehicle_id = EXCLUDED.vehicle_id,
            status = EXCLUDED.status,
+           planned_start_at = EXCLUDED.planned_start_at,
            total_weight = EXCLUDED.total_weight,
            total_volume = EXCLUDED.total_volume,
            actual_start_at = EXCLUDED.actual_start_at,
            completed_at = EXCLUDED.completed_at,
+           dispatch_version = EXCLUDED.dispatch_version,
            dispatched_at = EXCLUDED.dispatched_at,
            depot_snapshot = EXCLUDED.depot_snapshot,
            driver_snapshot = EXCLUDED.driver_snapshot,
-           vehicle_snapshot = EXCLUDED.vehicle_snapshot`,
+           vehicle_snapshot = EXCLUDED.vehicle_snapshot,
+           approved_route_plan_id = NULL,
+           canceled_at = NULL,
+           cancel_reason = NULL,
+           deleted_at = NULL,
+           version = 1`,
         [
-          tripId, tenantId, tc.num, wh.id, tc.vehicle.id, tc.driver.id, tc.status,
+          tripId, tenantId, tc.num, wh.id, tc.vehicle.id, tc.driver.id, tc.driver.user_id, tc.status,
           totalWeight.toFixed(3), totalVolume.toFixed(6),
-          JSON.stringify(depotSnap), JSON.stringify(drvSnap), JSON.stringify(vehSnap),
-          tripCompleted, tripStarted,
+          JSON.stringify(depotSnap), JSON.stringify(drvSnap),
+          tripCompleted, tripStarted, isDraft, JSON.stringify(vehSnap),
         ],
       );
 
-      // Clean old demo stops/shipments for this deterministic trip so re-seeding always produces exact 3 stops
+      // Clean old demo route plans, dispatches, stops, shipments for this deterministic trip so re-seeding is 100% clean
+      await db.query(`DELETE FROM transport.trip_dispatches WHERE tenant_id = $1 AND trip_id = $2`, [tenantId, tripId]);
+      await db.query(`DELETE FROM transport.route_plan_stops WHERE tenant_id = $1 AND route_plan_id IN (SELECT id FROM transport.route_plans WHERE trip_id = $2)`, [tenantId, tripId]);
+      await db.query(`DELETE FROM transport.route_plans WHERE tenant_id = $1 AND trip_id = $2`, [tenantId, tripId]);
       await db.query(`DELETE FROM transport.delivery_attempts WHERE tenant_id = $1 AND trip_stop_id IN (SELECT id FROM transport.trip_stops WHERE trip_id = $2)`, [tenantId, tripId]);
       await db.query(`DELETE FROM transport.trip_stops WHERE tenant_id = $1 AND trip_id = $2`, [tenantId, tripId]);
       await db.query(`DELETE FROM transport.trip_shipments WHERE tenant_id = $1 AND trip_id = $2`, [tenantId, tripId]);
 
+      const seededStops = [];
       for (let idx = 0; idx < resolvedStops.length; idx++) {
         const st = resolvedStops[idx];
         const ord = st.ship.order;
         const seq = idx + 1;
         const isTerminal = st.stopStatus === 'DELIVERED' || st.stopStatus === 'FAILED';
+        const claimId = detUuid(`tclaim:${tc.key}:${seq}`);
+        const claimRequestId = detUuid(`tclaimreq:${tc.key}:${seq}`);
 
-        await db.query(
-          `INSERT INTO transport.trip_shipments
-             (id, tenant_id, trip_id, shipment_id, warehouse_id, weight, volume, order_id, shipment_version, order_version, state)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 1, 2, 'ACTIVE')
-           ON CONFLICT (id) DO NOTHING`,
-          [
-            detUuid(`tship:${tc.key}:${seq}`), tenantId, tripId, st.ship.id, wh.id,
-            ord.totalWeight.toFixed(3), ord.totalVolume.toFixed(6), ord.id,
-          ],
-        );
-
-        const stopId = detUuid(`tstop:${tc.key}:${seq}`);
         const stopAddrSnap = {
           addressId: ord.deliveryAddressSnapshot.addressId,
           addressVersion: ord.deliveryAddressSnapshot.addressVersion,
@@ -860,22 +1277,110 @@ async function seedTransport(tenantId, master, shipments) {
           longitude: ord.deliveryAddressSnapshot.longitude,
           deliveryNote: ord.deliveryAddressSnapshot.deliveryNote,
         };
+
+        const shipmentSnap = {
+          tenantId,
+          shipmentId: st.ship.id,
+          shipmentNumber: st.ship.shipmentNumber,
+          orderId: ord.id,
+          warehouseId: wh.id,
+          shipmentVersion: 1,
+          orderVersion: ord.version,
+          status: 'READY_TO_SHIP',
+          deliveryAddressSnapshot: stopAddrSnap,
+          totalWeight: ord.totalWeight.toFixed(3),
+          totalVolume: ord.totalVolume.toFixed(6),
+          items: ord.lines.map((l) => ({
+            orderLineId: l.id,
+            productId: l.product.id,
+            skuSnapshot: l.product.sku,
+            productNameSnapshot: l.product.name,
+            unitSnapshot: l.product.unit,
+            quantity: Number(l.qty).toFixed(3),
+            weight: (Number(l.product.weight) * l.qty).toFixed(3),
+            volume: (Number(l.product.volume) * l.qty).toFixed(6),
+          })),
+        };
+
+        const claimRequest = {
+          contractVersion: 1,
+          tenantId,
+          requestId: claimRequestId,
+          tripId,
+          shipmentId: st.ship.id,
+          actorId,
+          expectedTripVersion: 1,
+          expectedShipmentVersion: 1,
+        };
+        const claimReceipt = {
+          contractVersion: 1,
+          tenantId,
+          requestId: claimRequestId,
+          tripId,
+          shipmentId: st.ship.id,
+          claimId,
+          tripVersion: 1,
+          shipmentVersion: 1,
+          claimedAt: nowIso,
+          status: 'CLAIMED',
+        };
+
+        await db.query(
+          `INSERT INTO transport.trip_shipments
+             (id, tenant_id, trip_id, shipment_id, warehouse_id, weight, volume, order_id,
+              shipment_version, order_version, state, claim_request, claim_receipt, shipment_snapshot)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 1, $9, 'ACTIVE', $10::jsonb, $11::jsonb, $12::jsonb)`,
+          [
+            detUuid(`tship:${tc.key}:${seq}`), tenantId, tripId, st.ship.id, wh.id,
+            ord.totalWeight.toFixed(3), ord.totalVolume.toFixed(6), ord.id,
+            ord.version,
+            JSON.stringify(claimRequest),
+            JSON.stringify(claimReceipt),
+            JSON.stringify(shipmentSnap),
+          ],
+        );
+
+        shipmentAssignments.push({
+          shipmentId: st.ship.id,
+          tripId,
+          claimId,
+          claimRequestId,
+          claimRequest,
+          claimResponse: { receipt: claimReceipt, snapshot: shipmentSnap },
+        });
+
+        const stopId = detUuid(`tstop:${tc.key}:${seq}`);
+        const stopLat = ord.deliveryAddressSnapshot.latitude ? Number(ord.deliveryAddressSnapshot.latitude) : depotLat;
+        const stopLng = ord.deliveryAddressSnapshot.longitude ? Number(ord.deliveryAddressSnapshot.longitude) : depotLng;
+
         await db.query(
           `INSERT INTO transport.trip_stops
              (id, tenant_id, trip_id, shipment_id, delivery_address_id, address_snapshot,
-              latitude, longitude, planned_sequence, approved_sequence, status, current_attempt, completed_at)
-           VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $9, $10,
+              latitude, longitude, planned_sequence, approved_sequence, status, current_attempt, completed_at, version)
+           VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9::int,
+                   CASE WHEN $12::bool THEN NULL::int ELSE $9::int END,
+                   $10,
                    CASE WHEN $11::bool THEN 1 ELSE 0 END,
-                   CASE WHEN $11::bool THEN now() - interval '1 hour' ELSE NULL END)`,
+                   CASE WHEN $11::bool THEN now() - interval '1 hour' ELSE NULL END,
+                   1)`,
           [
             stopId, tenantId, tripId, st.ship.id, ord.deliveryAddressId,
             JSON.stringify(stopAddrSnap),
-            ord.deliveryAddressSnapshot.latitude ? Number(ord.deliveryAddressSnapshot.latitude) : null,
-            ord.deliveryAddressSnapshot.longitude ? Number(ord.deliveryAddressSnapshot.longitude) : null,
-            seq, st.stopStatus, isTerminal,
+            stopLat, stopLng, seq, st.stopStatus, isTerminal, isDraft,
           ],
         );
         totalStops++;
+
+        seededStops.push({
+          stopId,
+          shipmentId: st.ship.id,
+          sequence: seq,
+          lat: stopLat,
+          lng: stopLng,
+          demandWeight: ord.totalWeight.toFixed(3),
+          demandVolume: ord.totalVolume.toFixed(6),
+          addressSnapshot: stopAddrSnap,
+        });
 
         if (isTerminal) {
           const reason =
@@ -884,19 +1389,186 @@ async function seedTransport(tenantId, master, shipments) {
               : 'Khách hàng vắng mặt tại địa chỉ giao hàng';
           await db.query(
             `INSERT INTO transport.delivery_attempts
-               (id, tenant_id, trip_stop_id, shipment_id, attempt_number, status, reason, actor_driver_id, occurred_at, correlation_id)
-             VALUES ($1, $2, $3, $4, 1, $5, $6, $7, now() - interval '1 hour', $8)`,
+               (id, tenant_id, trip_stop_id, shipment_id, attempt_number, status, reason,
+                actor_driver_id, actor_user_id, assignee_user_id, actor_mode, occurred_at, correlation_id)
+             VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $8, $8, 'DRIVER', now() - interval '1 hour', $9)`,
             [
               detUuid(`datt:${tc.key}:${seq}`), tenantId, stopId, st.ship.id,
-              st.stopStatus, reason, tc.driver.id, detUuid(`corr:datt:${tc.key}:${seq}`),
+              st.stopStatus, reason, tc.driver.id, tc.driver.user_id, detUuid(`corr:datt:${tc.key}:${seq}`),
             ],
           );
         }
       }
+
+      // Seed approved RoutePlan + RoutePlanStops for all dispatched/completed trips (not DRAFT)
+      if (!isDraft && seededStops.length > 0) {
+        const planId = detUuid(`rplan:${tenantId}:${tc.key}:v1`);
+        const routeRequestId = detUuid(`rreq:${tenantId}:${tc.key}:v1`);
+        const inputSnapshot = {
+          depot: {
+            name: wh.name,
+            address: [wh.address_line, wh.ward, wh.district, wh.province].filter(Boolean).join(', '),
+            latitude: String(depotLat),
+            longitude: String(depotLng),
+          },
+          stops: seededStops.map((s) => ({
+            stopId: s.stopId,
+            shipmentId: s.shipmentId,
+            sequence: s.sequence,
+            demandWeight: s.demandWeight,
+            demandVolume: s.demandVolume,
+            addressSnapshot: s.addressSnapshot,
+          })),
+        };
+        const inputHash = crypto
+          .createHash('sha256')
+          .update(JSON.stringify(inputSnapshot))
+          .digest('hex');
+
+        const polyline = [[depotLng, depotLat]];
+        let prevLat = depotLat;
+        let prevLng = depotLng;
+        let cumulativeKm = 0;
+        let totalDurationSec = 0;
+        const planStops = [];
+
+        for (const s of seededStops) {
+          const legKm = Math.max(1.2, haversineKm(prevLat, prevLng, s.lat, s.lng) * 1.25);
+          const legSec = Math.round((legKm / 28) * 3600) + 600;
+          cumulativeKm += legKm;
+          totalDurationSec += legSec;
+          polyline.push([s.lng, s.lat]);
+          planStops.push({
+            tripStopId: s.stopId,
+            sequence: s.sequence,
+            legKm,
+            cumulativeKm,
+            legSec,
+          });
+          prevLat = s.lat;
+          prevLng = s.lng;
+        }
+        // Return leg back to depot
+        const returnKm = Math.max(1.2, haversineKm(prevLat, prevLng, depotLat, depotLng) * 1.25);
+        const returnSec = Math.round((returnKm / 28) * 3600);
+        cumulativeKm += returnKm;
+        totalDurationSec += returnSec;
+        polyline.push([depotLng, depotLat]);
+
+        const estimatedCost = cumulativeKm * 12000;
+        const metrics = {
+          total_duration_minutes: Math.round(totalDurationSec / 60),
+          distance_provider: 'haversine',
+          polyline,
+        };
+
+        await db.query(
+          `INSERT INTO transport.route_plans
+             (id, tenant_id, trip_id, plan_version, route_request_id, source, input_hash, input_snapshot,
+              solver_name, solver_version, objective, total_distance, estimated_cost, metrics,
+              request_actor_id, vehicle_snapshot, driver_snapshot, approved_by, approved_at, version)
+           VALUES ($1, $2, $3, 1, $4, 'OPTIMIZED', $5, $6::jsonb,
+                   'ortools_cvrp', '9.11', 'MINIMIZE_DISTANCE', $7, $8, $9::jsonb,
+                   $10, $11::jsonb, $12::jsonb, $10, now() - interval '3 hours', 1)`,
+          [
+            planId, tenantId, tripId, routeRequestId, inputHash, JSON.stringify(inputSnapshot),
+            (cumulativeKm * 1000).toFixed(3), estimatedCost.toFixed(2), JSON.stringify(metrics),
+            actorId, JSON.stringify(vehSnap), JSON.stringify(drvSnap),
+          ],
+        );
+
+        let etaOffsetSec = 0;
+        for (const ps of planStops) {
+          etaOffsetSec += ps.legSec;
+          await db.query(
+            `INSERT INTO transport.route_plan_stops
+               (id, route_plan_id, tenant_id, trip_stop_id, sequence,
+                distance_from_previous, cumulative_distance, leg_duration_seconds, estimated_arrival_at, version)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() - interval '2 hours' + ($9 || ' seconds')::interval, 1)`,
+            [
+              detUuid(`rpstop:${tc.key}:${ps.sequence}`), planId, tenantId, ps.tripStopId, ps.sequence,
+              (ps.legKm * 1000).toFixed(3), (ps.cumulativeKm * 1000).toFixed(3), ps.legSec, String(etaOffsetSec),
+            ],
+          );
+        }
+
+        await db.query(
+          `UPDATE transport.delivery_trips
+           SET approved_route_plan_id = $1
+           WHERE tenant_id = $2 AND id = $3`,
+          [planId, tenantId, tripId],
+        );
+        totalRoutePlans++;
+      }
     }
 
-    console.log(`✅ [Transport] Đã seed ${tripConfigs.length} delivery_trips + ${totalStops} trip_stops (mỗi chuyến 3 điểm dừng).`);
+    const allDemoStopIds = [];
+    for (const tc of tripConfigs) {
+      for (let idx = 0; idx < tc.stops.length; idx++) {
+        allDemoStopIds.push(detUuid(`tstop:${tc.key}:${idx + 1}`));
+      }
+    }
+
+    console.log(`✅ [Transport] Đã seed ${tripConfigs.length} delivery_trips (gồm 1 DRAFT sẵn sàng tối ưu), ${totalStops} trip_stops, ${totalRoutePlans} approved route_plans.`);
+    return allDemoStopIds;
   });
+
+  // Also clear stale delivery inbox_events keyed by deterministic demo trip/stop IDs in fulfillment & orders
+  const demoTripAndStopIds = [];
+  for (const tcKey of ['trip-completed', 'trip-planned', 'trip-active-2', 'trip-history-2', 'trip-active-3', 'trip-draft-demo']) {
+    demoTripAndStopIds.push(detUuid(`trip:${tenantId}:${tcKey}`));
+    for (let s = 1; s <= 3; s++) demoTripAndStopIds.push(detUuid(`tstop:${tcKey}:${s}`));
+  }
+  await withDb('logix_fulfillment', async (db) => {
+    await db.query(
+      `DELETE FROM fulfillment.inbox_events WHERE tenant_id = $1 AND aggregate_id = ANY($2::uuid[])`,
+      [tenantId, demoTripAndStopIds],
+    );
+  });
+  await withDb('logix_order', async (db) => {
+    await db.query(
+      `DELETE FROM orders.inbox_events WHERE tenant_id = $1 AND aggregate_id = ANY($2::uuid[])`,
+      [tenantId, [...shipments.map((s) => s.id), ...demoTripAndStopIds]],
+    );
+  });
+
+  // Back-link assigned_trip_id, trip_claim_id & CLAIM receipts onto fulfillment.shipments for 100% cross-service integrity
+  if (shipmentAssignments.length > 0) {
+    await withDb('logix_fulfillment', async (db) => {
+      for (const a of shipmentAssignments) {
+        await db.query(
+          `UPDATE fulfillment.shipments
+           SET assigned_trip_id = $1,
+               trip_claim_id = $2
+           WHERE tenant_id = $3 AND id = $4`,
+          [a.tripId, a.claimId, tenantId, a.shipmentId],
+        );
+        await db.query(
+          `INSERT INTO fulfillment.shipment_trip_receipts
+             (id, tenant_id, request_id, shipment_id, trip_id, claim_id, actor_id, operation, request_payload, response_payload)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 'CLAIM', $8::jsonb, $9::jsonb)
+           ON CONFLICT (tenant_id, request_id) DO UPDATE SET
+             shipment_id = EXCLUDED.shipment_id,
+             trip_id = EXCLUDED.trip_id,
+             claim_id = EXCLUDED.claim_id,
+             request_payload = EXCLUDED.request_payload,
+             response_payload = EXCLUDED.response_payload`,
+          [
+            detUuid(`strec:${a.claimId}`),
+            tenantId,
+            a.claimRequestId,
+            a.shipmentId,
+            a.tripId,
+            a.claimId,
+            actorId,
+            JSON.stringify(a.claimRequest),
+            JSON.stringify(a.claimResponse),
+          ],
+        );
+      }
+      console.log(`✅ [Fulfillment] Đã liên kết assigned_trip_id, trip_claim_id & CLAIM receipts cho ${shipmentAssignments.length} shipments.`);
+    });
+  }
 }
 
 async function seedNotifications(tenantId, recipientIds, orders) {
@@ -1090,14 +1762,17 @@ async function main() {
   // 3. Inventory: balances, stock receipts & movements
   await seedInventory(tenant.id, superAdmin.id, master);
 
-  // 4. Orders: 6 sales orders across full lifecycle
+  // 4. Orders: 23 sales orders across full lifecycle (including PENDING_STOCK + shortage)
   const orders = await seedOrders(tenant.id, superAdmin.id, master);
 
   // 5. Fulfillment: shipments + items + status history
   const shipments = await seedFulfillment(tenant.id, superAdmin.id, orders);
 
-  // 6. Transport: delivery trips + trip shipments + stops + delivery attempts
-  await seedTransport(tenant.id, master, shipments);
+  // 5b. Inventory reservations: exact ACTIVE/ISSUED reservation_groups & reserved_quantity sync
+  await seedInventoryReservations(tenant.id, orders, shipments);
+
+  // 6. Transport: delivery trips (5 active/completed + 1 DRAFT) + stops + approved route_plans + shipment trip links
+  await seedTransport(tenant.id, superAdmin.id, master, shipments);
 
   // 7. Notification: notifications + recipients + deliveries
   const allRecipientIds = [superAdmin.id, ...demoUsers.map((u) => u.id)];
@@ -1115,7 +1790,7 @@ async function main() {
 
   console.log('\n🎉 HOÀN TẤT SEED TOÀN BỘ DỮ LIỆU MẪU CHO LOGIX!');
   console.log('   👑 Super Admin : superadmin@logix.vn / SuperAdmin@123456');
-  console.log('   👤 Demo Users  : admin@logix.vn | staff@logix.vn | driver@logix.vn (Pass: LogiX@123456)\n');
+  console.log('   👤 Demo Users  : admin@logix.vn | staff@logix.vn | driver@logix.vn .. driver6@logix.vn (Pass: LogiX@123456)\n');
 }
 
 main().catch((err) => {
