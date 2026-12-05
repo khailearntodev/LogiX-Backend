@@ -61,8 +61,8 @@ RUN if [ -f "apps/${SERVICE}/prisma/schema.prisma" ]; then \
       pnpm --filter "${SERVICE}" db:generate; \
     fi
 
-# 3) Build the service itself
-RUN pnpm --filter "${SERVICE}" build
+# 3) Build the service itself (ensure optional assets dir exists for runtime COPY)
+RUN pnpm --filter "${SERVICE}" build && mkdir -p "apps/${SERVICE}/assets"
 
 # ------------------------------------------------------------- runtime
 FROM base AS runtime
@@ -80,6 +80,7 @@ COPY --from=deps --chown=node:node /repo/libs ./libs
 COPY --from=build --chown=node:node /repo/libs ./libs
 COPY --from=deps --chown=node:node /repo/apps/${SERVICE} ./apps/${SERVICE}
 COPY --from=build --chown=node:node /repo/apps/${SERVICE}/dist ./apps/${SERVICE}/dist
+COPY --from=build --chown=node:node /repo/apps/${SERVICE}/assets ./apps/${SERVICE}/assets
 
 WORKDIR /app/apps/${SERVICE}
 USER node
