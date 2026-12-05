@@ -58,3 +58,9 @@ data:
   DEFAULT_TIMEZONE: "Asia/Ho_Chi_Minh"
   SCHEDULER_ENABLED: "true"
   OSRM_URL: "https://router.project-osrm.org"
+
+  # --- Mail (SMTP non-sensitive defaults) ---
+  SMTP_HOST: "smtp.gmail.com"
+  SMTP_PORT: "465"
+  SMTP_SECURE: "true"
+  MAIL_FROM_NAME: "LogiX Platform"
