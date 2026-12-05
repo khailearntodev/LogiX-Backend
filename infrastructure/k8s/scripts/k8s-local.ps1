@@ -15,7 +15,7 @@
 #>
 param(
   [Parameter(Mandatory = $true, Position = 0)]
-  [ValidateSet("up", "reload", "migrate", "seed", "stop", "start", "status", "hpa-on", "hpa-off")]
+  [ValidateSet("up", "reload", "migrate", "seed", "stop", "start", "status", "hpa-on", "hpa-off", "monitoring-on", "monitoring-off")]
   [string]$Action,
 
   [Parameter(Position = 1)]
@@ -220,5 +220,27 @@ switch ($Action) {
   "hpa-off" {
     kubectl -n $Namespace delete -f (Join-Path $OverlayDir "hpa-scaleout.yaml") --ignore-not-found
     kubectl -n $Namespace get hpa
+  }
+
+  "monitoring-on" {
+    $monDir = Join-Path $RepoRoot "infrastructure\monitoring"
+    Write-Host ">>> Applying Prometheus + Blackbox + kube-state-metrics + Grafana to namespace $Namespace..." -ForegroundColor Cyan
+    $secretFile = Join-Path $OverlayDir "secret.local.yaml"
+    if (Test-Path $secretFile) {
+      Invoke-Checked { kubectl apply -f $secretFile } "Failed to apply secret.local.yaml"
+    }
+    Invoke-Checked { kubectl apply -k $monDir } "Failed to deploy monitoring stack"
+    kubectl -n $Namespace rollout status deployment/prometheus --timeout=120s
+    kubectl -n $Namespace rollout status deployment/grafana --timeout=120s
+    kubectl -n $Namespace rollout status deployment/blackbox-exporter --timeout=120s
+    kubectl -n $Namespace rollout status deployment/kube-state-metrics --timeout=120s
+    Write-Host ">>> Monitoring stack ready! Grafana: http://localhost:3030 | Prometheus: http://localhost:9090" -ForegroundColor Green
+  }
+
+  "monitoring-off" {
+    $monDir = Join-Path $RepoRoot "infrastructure\monitoring"
+    Write-Host ">>> Removing monitoring stack from namespace $Namespace..." -ForegroundColor Yellow
+    kubectl delete -k $monDir --ignore-not-found
+    Write-Host ">>> Monitoring stack removed." -ForegroundColor Green
   }
 }

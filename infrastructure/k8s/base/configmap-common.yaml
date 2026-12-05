@@ -50,7 +50,17 @@ data:
 
   # --- AI & Optimization Defaults ---
   AGENT_ENVIRONMENT: "development"
-  LLM_GATEWAY_BACKEND: "fake"
-  PLANNER_DEFAULT_MODEL: "gemini-3.8-flash"
-  AGENT_MODEL: "google_genai:gemini-3.8-flash"
+  LLM_GATEWAY_BACKEND: "gemini"
+  PLANNER_DEFAULT_MODEL: "gemini-2.5-flash"
+  AGENT_MODEL: "google_genai:gemini-2.5-flash"
+  DEFAULT_MODEL_PROVIDER: "gemini"
+  DEFAULT_MODEL_NAME: "gemini-2.5-flash"
+  DEFAULT_TIMEZONE: "Asia/Ho_Chi_Minh"
+  SCHEDULER_ENABLED: "true"
   OSRM_URL: "https://router.project-osrm.org"
+
+  # --- Mail (SMTP non-sensitive defaults) ---
+  SMTP_HOST: "smtp.gmail.com"
+  SMTP_PORT: "465"
+  SMTP_SECURE: "true"
+  MAIL_FROM_NAME: "LogiX Platform"

@@ -1,0 +1,30 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: logix
+
+resources:
+  - k8s/blackbox-exporter.yaml
+  - k8s/kube-state-metrics.yaml
+  - k8s/prometheus.yaml
+  - k8s/grafana.yaml
+
+configMapGenerator:
+  - name: blackbox-exporter-config
+    files:
+      - config.yml=blackbox/blackbox.yml
+  - name: prometheus-config
+    files:
+      - prometheus.yml=prometheus/prometheus.k8s.yml
+  - name: grafana-datasources
+    files:
+      - prometheus.yml=grafana/provisioning/datasources/prometheus.yml
+  - name: grafana-dashboard-providers
+    files:
+      - dashboards.yml=grafana/provisioning/dashboards/dashboards.yml
+  - name: grafana-dashboards
+    files:
+      - logix-overview.json=grafana/dashboards/logix-overview.json
+
+generatorOptions:
+  disableNameSuffixHash: true

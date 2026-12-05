@@ -88,10 +88,12 @@ export class LogixLoggerModule {
                   tenantId: req.headers?.['x-tenant-id'] ?? undefined,
                 }),
 
-                // Suppress logging for health check endpoints
+                // Suppress logging for health check and Prometheus scrape endpoints
                 autoLogging: {
                   ignore: (req: any) =>
-                    req.url === '/health' || req.url === '/ready',
+                    req.url === '/health' ||
+                    req.url === '/ready' ||
+                    req.url === '/metrics',
                 },
               },
             };
