@@ -9,11 +9,18 @@ const __dirname = dirname(__filename);
 const require = createRequire(resolve(__dirname, '../apps/master-data-service/package.json'));
 const { Client } = require('pg');
 
+const PGHOST = process.env.PGHOST || 'localhost';
+const PGPORT = parseInt(process.env.PGPORT || '5433', 10);
+const PGUSER = process.env.PGUSER || 'postgres';
+const PGPASSWORD = process.env.PGPASSWORD || 'postgres';
+const PGSSLMODE = process.env.PGSSLMODE || 'disable';
+
 const DB_CONFIG = {
-  host: process.env.PGHOST || 'localhost',
-  port: parseInt(process.env.PGPORT || '5433', 10),
-  user: process.env.PGUSER || 'postgres',
-  password: process.env.PGPASSWORD,
+  host: PGHOST,
+  port: PGPORT,
+  user: PGUSER,
+  password: PGPASSWORD,
+  ssl: PGSSLMODE && PGSSLMODE !== 'disable' ? { rejectUnauthorized: false } : undefined,
 };
 
 function deterministicUuid(namespaceKey) {
@@ -34,22 +41,121 @@ function formatDate(dateObj) {
   return `${y}-${m}-${d}`;
 }
 
+function getDefaultEndDateStr() {
+  if (process.env.FORECAST_END_DATE) {
+    return process.env.FORECAST_END_DATE;
+  }
+  // Yesterday in UTC so today's 7d/14d forecast always starts cleanly from today
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - 1);
+  return formatDate(d);
+}
+
 /**
- * Generates realistic daily B2B demand observations ending on 2026-11-14
- * with weekly seasonality, positive trend, and deterministic pseudo-noise.
+ * Per-warehouse demand scale multipliers so every warehouse displays realistic,
+ * distinct demand volumes and forecast curves.
  */
-function buildDemandSeries({ days, baseDemand, dailyTrend, seedOffset, endDateStr = '2026-11-14' }) {
-  const weeklyFactors = [0.85, 0.95, 1.02, 1.08, 1.18, 1.28, 0.72];
+const WAREHOUSE_MULTIPLIERS = {
+  'KHO-HN-01': 1.15,
+  'KHO-HCM-01': 1.25,
+  'KHO-BD-01': 1.05,
+  'KHO-HP-01': 0.95,
+  'KHO-DN-01': 0.85,
+  'KHO-CT-01': 0.80,
+};
+
+/**
+ * Distinct time-series & stock profiles across all 18 Master Data SKUs:
+ * - SEVERE: 90 days Meta Prophet, high demand, ~22% stock -> massive RED shortfall at both 7d & 14d
+ * - CRITICAL: 90 days Meta Prophet, high demand, ~40% stock -> clear RED shortfall at both 7d & 14d
+ * - LOW_HN_ELSE_CRITICAL: keeps low-stock alert active at KHO-HN-01 (18), CRITICAL shortfall at other 5 warehouses
+ * - BORDERLINE: 90 days Meta Prophet -> sufficient at 7d, RED shortfall at 14d (great for toggling 7d <-> 14d)
+ * - HEALTHY: 90 days Meta Prophet -> comfortable buffer at both 7d and 14d
+ * - FALLBACK_SHORT: SP-TV-55IN (10 days < 14, stockMode CRITICAL) -> triggers MA-7 fallback AND shows shortfall
+ * - FALLBACK_SPARSE: SP-GAY-A4 (30 days with ~87% zeros > 85%) -> triggers EXTREME_ZERO_SPARSITY MA-7 fallback
+ */
+const SKU_PROFILES = {
+  // 6 SEVERE shortfall SKUs (90 days, Meta Prophet)
+  'SP-XM-50K': { days: 90, baseDemand: 95, dailyTrend: 0.45, weeklyAmp: 1.00, stockMode: 'SEVERE' },
+  'SP-BIA-24L': { days: 90, baseDemand: 88, dailyTrend: 0.40, weeklyAmp: 1.35, stockMode: 'SEVERE' },
+  'SP-NUOC-24C': { days: 90, baseDemand: 82, dailyTrend: 0.35, weeklyAmp: 1.15, stockMode: 'SEVERE' },
+  'SP-PP-25K': { days: 90, baseDemand: 68, dailyTrend: 0.38, weeklyAmp: 1.00, stockMode: 'SEVERE' },
+  'SP-MY-30G': { days: 90, baseDemand: 76, dailyTrend: 0.25, weeklyAmp: 1.20, stockMode: 'SEVERE' },
+  'SP-CF-24H': { days: 90, baseDemand: 66, dailyTrend: 0.30, weeklyAmp: 1.15, stockMode: 'SEVERE' },
+
+  // 7 CRITICAL shortfall SKUs (90 days, Meta Prophet)
+  'SP-SN-18L': { days: 90, baseDemand: 54, dailyTrend: 0.28, weeklyAmp: 1.00, stockMode: 'CRITICAL' },
+  'SP-GAO-25K': { days: 90, baseDemand: 52, dailyTrend: 0.26, weeklyAmp: 1.00, stockMode: 'CRITICAL' },
+  'SP-NN-24L': { days: 90, baseDemand: 60, dailyTrend: 0.24, weeklyAmp: 1.10, stockMode: 'CRITICAL' },
+  'SP-DAU-20L': { days: 90, baseDemand: 48, dailyTrend: 0.22, weeklyAmp: 1.00, stockMode: 'CRITICAL' },
+  'SP-DUONG-50K': { days: 90, baseDemand: 56, dailyTrend: 0.25, weeklyAmp: 1.00, stockMode: 'CRITICAL' },
+  'SP-GIAT-10K': { days: 90, baseDemand: 45, dailyTrend: 0.20, weeklyAmp: 0.95, stockMode: 'CRITICAL' },
+  'SP-ST-24H': { days: 90, baseDemand: 50, dailyTrend: 0.22, weeklyAmp: 1.05, stockMode: 'LOW_HN_ELSE_CRITICAL' },
+
+  // 2 BORDERLINE SKUs (Safe at 7d -> RED shortfall at 14d, 90 days, Meta Prophet)
+  'SP-BL-40K': { days: 90, baseDemand: 40, dailyTrend: 0.18, weeklyAmp: 0.90, stockMode: 'BORDERLINE' },
+  'SP-DH-18L': { days: 90, baseDemand: 34, dailyTrend: 0.15, weeklyAmp: 0.85, stockMode: 'BORDERLINE' },
+
+  // 1 HEALTHY SKU (Safe green at both 7d & 14d, 90 days, Meta Prophet)
+  'SP-SN-05L': { days: 90, baseDemand: 28, dailyTrend: 0.10, weeklyAmp: 0.85, stockMode: 'HEALTHY' },
+
+  // 2 MA-7 Fallback SKUs
+  'SP-TV-55IN': { days: 10, baseDemand: 24, dailyTrend: 0.10, weeklyAmp: 0.90, stockMode: 'CRITICAL' },
+  'SP-GAY-A4': { days: 30, baseDemand: 22, dailyTrend: 0.00, weeklyAmp: 1.00, sparse: true, stockMode: 'BORDERLINE' },
+
+  // Legacy demo SKU codes (if present)
+  'DEMO-NHUA': { days: 90, baseDemand: 54, dailyTrend: 0.30, weeklyAmp: 1.00, stockMode: 'SEVERE' },
+  'DEMO-AMDIEN': { days: 90, baseDemand: 36, dailyTrend: 0.18, weeklyAmp: 1.00, stockMode: 'CRITICAL' },
+  'DEMO-GAO25': { days: 90, baseDemand: 44, dailyTrend: 0.22, weeklyAmp: 1.00, stockMode: 'CRITICAL' },
+};
+
+/**
+ * Generates realistic daily B2B demand observations with weekly seasonality,
+ * upward trend, subtle bi-weekly cycle, and deterministic pseudo-noise.
+ * Also supports sparse intermittent-demand series (zero_ratio > 0.85).
+ */
+function buildDemandSeries({
+  days,
+  baseDemand,
+  dailyTrend,
+  weeklyAmp = 1.0,
+  sparse = false,
+  seedOffset,
+  endDateStr,
+}) {
+  // 0=Sun..6=Sat: dip on Sun/Sat, steady ramp Mon->Fri peak
+  const baseWeeklyFactors = [0.68, 0.92, 1.00, 1.06, 1.16, 1.28, 0.78];
   const endDate = new Date(`${endDateStr}T00:00:00Z`);
   const observations = [];
+
+  if (sparse) {
+    // 30 days with only 4 non-zero days (~86.7% zeros -> triggers EXTREME_ZERO_SPARSITY)
+    const activeDayIndices = new Set([4, 12, 20, 27]);
+    for (let idx = 0; idx < days; idx++) {
+      const currDate = new Date(endDate);
+      currDate.setUTCDate(endDate.getUTCDate() - (days - 1 - idx));
+      const qty = activeDayIndices.has(idx)
+        ? Math.round((baseDemand * (0.85 + ((idx + seedOffset) % 4) * 0.12)) * 10) / 10
+        : 0;
+      observations.push({
+        demandDate: formatDate(currDate),
+        fulfilledQuantity: qty,
+      });
+    }
+    return observations;
+  }
 
   for (let idx = 0; idx < days; idx++) {
     const currDate = new Date(endDate);
     currDate.setUTCDate(endDate.getUTCDate() - (days - 1 - idx));
-    const dayOfWeek = currDate.getUTCDay(); // 0=Sun..6=Sat
-    const factor = weeklyFactors[dayOfWeek];
-    const wave = Math.sin((idx + seedOffset) * 0.65) * (baseDemand * 0.06);
-    const rawQty = (baseDemand + dailyTrend * idx) * factor + wave;
+    const dayOfWeek = currDate.getUTCDay();
+    const rawFactor = baseWeeklyFactors[dayOfWeek];
+    const factor = 1 + (rawFactor - 1) * weeklyAmp;
+
+    // Gentle bi-weekly cycle + deterministic small noise so Meta Prophet outperforms MA-7/Naive
+    const biWeekly = Math.sin((idx + seedOffset) * ((2 * Math.PI) / 14)) * (baseDemand * 0.04);
+    const noise = Math.cos((idx * 3 + seedOffset) * 1.7) * (baseDemand * 0.025);
+    const rawQty = (baseDemand + dailyTrend * idx) * factor + biWeekly + noise;
     const qty = Math.max(4, Math.round(rawQty * 10) / 10);
 
     observations.push({
@@ -61,17 +167,50 @@ function buildDemandSeries({ days, baseDemand, dailyTrend, seedOffset, endDateSt
   return observations;
 }
 
-const PRIORITY_PROPHET_SKUS = new Set([
-  'DEMO-NHUA',
-  'DEMO-AMDIEN',
-  'DEMO-GAO25',
-  'SP-PP-25K',
-  'SP-GAO-25K',
-  'SP-SN-18L',
-]);
+function computeTargetStock(profile, recentAvgDaily, warehouseCode, wIdx, pIdx) {
+  // Estimate 7-day demand from recent daily average
+  const est7d = recentAvgDaily * 7;
+  const jitter = ((wIdx * 13 + pIdx * 7) % 25);
+
+  if (profile.stockMode === 'LOW_HN_ELSE_CRITICAL' && warehouseCode === 'KHO-HN-01') {
+    return { onHand: 18, threshold: 50 };
+  }
+
+  switch (profile.stockMode) {
+    case 'SEVERE': {
+      // Roughly 18%-28% of 7d demand -> massive RED shortfall at both 7d and 14d
+      const onHand = Math.max(40, Math.round(est7d * 0.22) + jitter);
+      const threshold = Math.max(100, Math.round(est7d * 0.45));
+      return { onHand, threshold };
+    }
+    case 'CRITICAL':
+    case 'LOW_HN_ELSE_CRITICAL': {
+      // Roughly 35%-48% of 7d demand -> clear RED shortfall at both 7d and 14d
+      const onHand = Math.max(50, Math.round(est7d * 0.40) + jitter);
+      const threshold = Math.max(80, Math.round(est7d * 0.45));
+      return { onHand, threshold };
+    }
+    case 'BORDERLINE': {
+      // Roughly 120%-130% of 7d demand -> safe at 7d, RED shortfall when switched to 14d
+      const onHand = Math.max(120, Math.round(est7d * 1.25) + jitter);
+      const threshold = Math.max(80, Math.round(est7d * 0.40));
+      return { onHand, threshold };
+    }
+    case 'HEALTHY':
+    default: {
+      // Roughly 240%+ of 7d demand -> safe at both 7d and 14d
+      const onHand = Math.max(450, Math.round(est7d * 2.5) + jitter * 2);
+      const threshold = Math.max(100, Math.round(est7d * 0.40));
+      return { onHand, threshold };
+    }
+  }
+}
 
 async function seedForecastAndBalances() {
-  console.log('🚀 Kết nối PostgreSQL (port 5433) để seed dữ liệu Forecast & Inventory Balances...');
+  const endDateStr = getDefaultEndDateStr();
+  console.log(
+    `🚀 Kết nối PostgreSQL (${PGHOST}:${PGPORT}) để seed dữ liệu Forecast & Inventory (endDate=${endDateStr})...`
+  );
 
   const identityClient = new Client({ ...DB_CONFIG, database: 'logix_identity' });
   const masterClient = new Client({ ...DB_CONFIG, database: 'logix_master_data' });
@@ -104,7 +243,7 @@ async function seedForecastAndBalances() {
           SELECT id, code, name
           FROM master_data.warehouses
           WHERE tenant_id = $1 AND deleted_at IS NULL
-          ORDER BY created_at DESC;
+          ORDER BY code ASC;
         `,
         [tenant.id]
       );
@@ -114,7 +253,7 @@ async function seedForecastAndBalances() {
           SELECT id, sku, name
           FROM master_data.products
           WHERE tenant_id = $1 AND deleted_at IS NULL
-          ORDER BY created_at DESC;
+          ORDER BY sku ASC;
         `,
         [tenant.id]
       );
@@ -128,7 +267,23 @@ async function seedForecastAndBalances() {
         `\n📦 Tenant "${tenant.name}" (${tenant.code}): ${whRes.rows.length} kho, ${prodRes.rows.length} sản phẩm`
       );
 
-      // Clear old seeded demand_observations for this tenant to avoid duplicates
+      // Clear old seeded demand_observations and stale cached forecast runs (child-to-parent order for RESTRICT FKs)
+      await forecastClient.query(
+        `DELETE FROM forecast.forecast_metrics WHERE tenant_id = $1;`,
+        [tenant.id]
+      );
+      await forecastClient.query(
+        `DELETE FROM forecast.forecast_results WHERE tenant_id = $1;`,
+        [tenant.id]
+      );
+      await forecastClient.query(
+        `DELETE FROM forecast.forecast_series WHERE tenant_id = $1;`,
+        [tenant.id]
+      );
+      await forecastClient.query(
+        `DELETE FROM forecast.forecast_runs WHERE tenant_id = $1;`,
+        [tenant.id]
+      );
       await forecastClient.query(
         `DELETE FROM forecast.demand_observations WHERE tenant_id = $1;`,
         [tenant.id]
@@ -139,19 +294,39 @@ async function seedForecastAndBalances() {
 
       for (let wIdx = 0; wIdx < whRes.rows.length; wIdx++) {
         const wh = whRes.rows[wIdx];
+        const whScale = WAREHOUSE_MULTIPLIERS[wh.code] ?? (0.90 + (wIdx % 4) * 0.1);
 
         for (let pIdx = 0; pIdx < prodRes.rows.length; pIdx++) {
           const prod = prodRes.rows[pIdx];
+          const profile = SKU_PROFILES[prod.sku] ?? {
+            days: 90,
+            baseDemand: 32 + (pIdx % 5) * 6,
+            dailyTrend: 0.16,
+            weeklyAmp: 1.0,
+            stockMode: pIdx % 3 === 0 ? 'CRITICAL' : pIdx % 3 === 1 ? 'BORDERLINE' : 'HEALTHY',
+          };
 
-          // Determine realistic stock level:
-          // Make DEMO-NHUA and every 3rd product have tight stock (~340-460 units) so stockout risk is demonstrated,
-          // and other products have comfortable stock (~820-1150 units).
-          const isTightStock = prod.sku === 'DEMO-NHUA' || pIdx % 3 === 0;
-          const onHandQty = isTightStock
-            ? 360 + ((wIdx * 35 + pIdx * 15) % 140)
-            : 850 + ((wIdx * 50 + pIdx * 25) % 350);
-          const reservedQty = 0;
-          const lowStockThreshold = 150;
+          const series = buildDemandSeries({
+            days: profile.days,
+            baseDemand: profile.baseDemand * whScale,
+            dailyTrend: profile.dailyTrend * whScale,
+            weeklyAmp: profile.weeklyAmp ?? 1.0,
+            sparse: Boolean(profile.sparse),
+            seedOffset: wIdx * 19 + pIdx * 11,
+            endDateStr,
+          });
+
+          const tail = series.slice(-7);
+          const recentAvgDaily =
+            tail.reduce((sum, pt) => sum + pt.fulfilledQuantity, 0) / Math.max(1, tail.length);
+
+          const { onHand, threshold } = computeTargetStock(
+            profile,
+            recentAvgDaily,
+            wh.code,
+            wIdx,
+            pIdx
+          );
 
           const balanceId = deterministicUuid(`balance:${tenant.id}:${wh.id}:${prod.id}`);
           await inventoryClient.query(
@@ -159,46 +334,19 @@ async function seedForecastAndBalances() {
               INSERT INTO inventory.inventory_balances (
                 id, tenant_id, warehouse_id, product_id,
                 on_hand_quantity, reserved_quantity, low_stock_threshold, version
-              ) VALUES ($1, $2, $3, $4, $5, $6, $7, 1)
+              ) VALUES ($1, $2, $3, $4, $5, 0, $6, 1)
               ON CONFLICT (tenant_id, warehouse_id, product_id) DO UPDATE SET
-                on_hand_quantity = CASE
-                  WHEN inventory.inventory_balances.on_hand_quantity = 0 THEN EXCLUDED.on_hand_quantity
-                  ELSE inventory.inventory_balances.on_hand_quantity
-                END,
-                reserved_quantity = COALESCE((
-                  SELECT SUM(r.quantity)
-                  FROM inventory.inventory_reservations r
-                  WHERE r.balance_id = inventory.inventory_balances.id
-                    AND r.status = 'ACTIVE'
-                    AND r.deleted_at IS NULL
-                ), 0),
+                on_hand_quantity = GREATEST(
+                  EXCLUDED.on_hand_quantity,
+                  inventory.inventory_balances.reserved_quantity + 10
+                ),
+                low_stock_threshold = EXCLUDED.low_stock_threshold,
                 deleted_at = NULL;
             `,
-            [balanceId, tenant.id, wh.id, prod.id, onHandQty, reservedQty, lowStockThreshold]
+            [balanceId, tenant.id, wh.id, prod.id, onHand, threshold]
           );
           balanceUpsertCount++;
 
-          // Decide observation window length:
-          // - Top default product (pIdx === 0) + PRIORITY_PROPHET_SKUS get 56 days (runs official Meta Prophet)
-          // - Other products get 12 days (runs ultra-fast Moving Average 7 in <1ms so stockout-risks endpoint stays fast while every SKU still has data)
-          const useFullProphetHistory = pIdx === 0 || PRIORITY_PROPHET_SKUS.has(prod.sku);
-          const days = useFullProphetHistory ? 56 : 12;
-          const baseDemand = prod.sku === 'DEMO-NHUA'
-            ? 38 + (wIdx % 4) * 3
-            : 26 + ((pIdx * 5 + wIdx * 3) % 24);
-          const dailyTrend = prod.sku === 'DEMO-NHUA'
-            ? 0.28
-            : 0.12 + ((pIdx % 5) * 0.04);
-
-          const series = buildDemandSeries({
-            days,
-            baseDemand,
-            dailyTrend,
-            seedOffset: wIdx * 17 + pIdx * 7,
-            endDateStr: '2026-11-14',
-          });
-
-          // Batch insert demand observations for this (warehouse, product)
           const valuesSql = [];
           const params = [];
           let paramIdx = 1;

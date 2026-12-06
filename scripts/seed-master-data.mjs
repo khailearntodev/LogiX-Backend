@@ -170,6 +170,48 @@ const SAMPLE_PRODUCTS = [
     weight: 25.000,
     volume: 0.026000,
   },
+  {
+    sku: 'SP-DAU-20L',
+    name: 'Dầu ăn thực vật Neptune Gold can 20L',
+    baseUnit: 'Can',
+    weight: 18.500,
+    volume: 0.022000,
+  },
+  {
+    sku: 'SP-DUONG-50K',
+    name: 'Đường tinh luyện Biên Hòa bao 50kg',
+    baseUnit: 'Bao',
+    weight: 50.000,
+    volume: 0.048000,
+  },
+  {
+    sku: 'SP-XM-50K',
+    name: 'Xi măng PCB40 Hà Tiên bao 50kg',
+    baseUnit: 'Bao',
+    weight: 50.000,
+    volume: 0.036000,
+  },
+  {
+    sku: 'SP-BIA-24L',
+    name: 'Thùng bia Tiger Crystal (24 lon x 330ml)',
+    baseUnit: 'Thùng',
+    weight: 8.600,
+    volume: 0.017000,
+  },
+  {
+    sku: 'SP-NUOC-24C',
+    name: 'Thùng nước khoáng LaVie 500ml (24 chai)',
+    baseUnit: 'Thùng',
+    weight: 12.600,
+    volume: 0.021000,
+  },
+  {
+    sku: 'SP-GIAT-10K',
+    name: 'Can nước giặt OMO Matic công nghiệp 10kg',
+    baseUnit: 'Can',
+    weight: 10.400,
+    volume: 0.014000,
+  },
 ];
 
 async function seed() {
