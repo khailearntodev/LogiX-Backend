@@ -107,6 +107,9 @@ temp/
 test-results/
 playwright-report/
 benchmark-results/
+scripts/benchmark/data/raw/*.csv
+scripts/benchmark/data/raw/*.zip
+scripts/benchmark/data/processed/*.csv
 
 # Generated local data
 *.sqlite

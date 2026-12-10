@@ -1,0 +1,10 @@
+{
+  "timestamp_utc": "2026-12-10T08:52:36.149300+00:00",
+  "os": "Windows 11",
+  "machine": "AMD64",
+  "python_version": "3.13.7",
+  "cpu_count": 12,
+  "prophet_version": "1.5.0",
+  "pandas_version": "3.1.2",
+  "numpy_version": "2.5.5"
+}
