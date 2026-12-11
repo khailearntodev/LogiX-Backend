@@ -1,0 +1,9 @@
+{
+  "timestamp_utc": "2026-12-11T07:59:25.553219+00:00",
+  "os": "Windows 11",
+  "machine": "AMD64",
+  "python_version": "3.13.7",
+  "cpu_count": 12,
+  "ortools_version": "9.15.6755",
+  "numpy_version": "2.5.5"
+}

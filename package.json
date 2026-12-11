@@ -35,7 +35,14 @@
         "bench:forecast:f1": "apps\\forecast-service\\.venv\\Scripts\\python.exe scripts/benchmark/forecast_benchmark.py --experiments f1",
         "bench:forecast:f2": "apps\\forecast-service\\.venv\\Scripts\\python.exe scripts/benchmark/forecast_benchmark.py --experiments f2",
         "bench:forecast:f3": "apps\\forecast-service\\.venv\\Scripts\\python.exe scripts/benchmark/forecast_benchmark.py --experiments f3",
-        "bench:forecast:f4": "apps\\forecast-service\\.venv\\Scripts\\python.exe scripts/benchmark/forecast_benchmark.py --experiments f4"
+        "bench:forecast:f4": "apps\\forecast-service\\.venv\\Scripts\\python.exe scripts/benchmark/forecast_benchmark.py --experiments f4",
+        "bench:route:prepare": "apps\\route-optimizer-service\\.venv\\Scripts\\python.exe scripts/benchmark/prepare_route_datasets.py",
+        "bench:route": "apps\\route-optimizer-service\\.venv\\Scripts\\python.exe scripts/benchmark/route_benchmark.py",
+        "bench:route:r1": "apps\\route-optimizer-service\\.venv\\Scripts\\python.exe scripts/benchmark/route_benchmark.py --experiments r1",
+        "bench:route:r2": "apps\\route-optimizer-service\\.venv\\Scripts\\python.exe scripts/benchmark/route_benchmark.py --experiments r2",
+        "bench:route:r3": "apps\\route-optimizer-service\\.venv\\Scripts\\python.exe scripts/benchmark/route_benchmark.py --experiments r3",
+        "bench:route:r4": "apps\\route-optimizer-service\\.venv\\Scripts\\python.exe scripts/benchmark/route_benchmark.py --experiments r4",
+        "bench:route:r5": "apps\\route-optimizer-service\\.venv\\Scripts\\python.exe scripts/benchmark/route_benchmark.py --experiments r5"
     },
     "devDependencies": {
         "@nestjs/cli": "^12.0.0",
