@@ -110,6 +110,8 @@ benchmark-results/
 scripts/benchmark/data/raw/*.csv
 scripts/benchmark/data/raw/*.zip
 scripts/benchmark/data/processed/*.csv
+scripts/benchmark/data/processed/manifest.json
+scripts/benchmark/data/processed/edge_cases.json
 
 # Generated local data
 *.sqlite
