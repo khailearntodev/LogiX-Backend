@@ -80,7 +80,7 @@ spec:
           startupProbe:
             tcpSocket:
               port: 3002
-            failureThreshold: 12
+            failureThreshold: 36
             periodSeconds: 5
           readinessProbe:
             tcpSocket:
