@@ -25,6 +25,7 @@ import { TripDispatchService } from '../dispatch/trip-dispatch.service.js';
 import { DriverTripController } from '../driver/driver-trip.controller.js';
 import { DriverTripService } from '../driver/driver-trip.service.js';
 import { DriverActionPreviewTokenService } from '../driver/driver-action-preview-token.service.js';
+import { PodStorageService } from '../pod/pod-storage.service.js';
 
 @Module({
   imports: [AuthModule, MessagingModule.forRoot()],
@@ -41,6 +42,7 @@ import { DriverActionPreviewTokenService } from '../driver/driver-action-preview
     TripDispatchService,
     DriverTripService,
     DriverActionPreviewTokenService,
+    PodStorageService,
     ShipmentCanceledConsumer,
     RouteInputService,
     RoutePlanService,

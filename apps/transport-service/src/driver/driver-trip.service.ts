@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { AuthenticatedUser } from '@logix/auth';
 import {
   BusinessRuleViolationError,
@@ -9,6 +9,7 @@ import {
 import { TRANSPORT_CONTRACT_VERSION } from '@logix/messaging';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { PodStorageService } from '../pod/pod-storage.service.js';
 import { lockTrip } from '../routes/route-domain.js';
 import { TripConflictError } from '../trips/trip-conflict.error.js';
 import { stableHash, toSafeVersion } from '../trips/trip-serialization.js';
@@ -16,6 +17,7 @@ import type {
   DriverActionCommandDto,
   DriverActionPreviewDto,
   DriverTripListQuery,
+  PodUploadSignatureDto,
 } from './driver-trip.dto.js';
 import { DriverActionPreviewTokenService } from './driver-action-preview-token.service.js';
 
@@ -27,6 +29,7 @@ export class DriverTripService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly previews: DriverActionPreviewTokenService,
+    @Optional() private readonly podStorage?: PodStorageService,
   ) {}
 
   async list(user: AuthenticatedUser, query: DriverTripListQuery) {
@@ -97,6 +100,13 @@ export class DriverTripService {
         stops: {
           where: { deletedAt: null },
           orderBy: [{ approvedSequence: 'asc' }, { id: 'asc' }],
+          include: {
+            deliveryAttempts: {
+              where: { deletedAt: null },
+              orderBy: { attemptNumber: 'desc' },
+              take: 1,
+            },
+          },
         },
         shipments: {
           where: { deletedAt: null },
@@ -134,6 +144,7 @@ export class DriverTripService {
           shipment && typeof shipment === 'object' && !Array.isArray(shipment)
             ? (shipment as Record<string, unknown>)
             : {};
+        const latestAttempt = stop.deliveryAttempts?.[0] ?? null;
         return {
           stopId: stop.id,
           shipmentId: stop.shipmentId,
@@ -144,6 +155,10 @@ export class DriverTripService {
           isNext: stop.id === next?.id,
           latitude: stop.latitude?.toFixed(6) ?? null,
           longitude: stop.longitude?.toFixed(6) ?? null,
+          podPhoto:
+            latestAttempt && this.podStorage
+              ? this.podStorage.toAssetView(latestAttempt)
+              : null,
           contact: {
             recipientName: address.recipientName ?? null,
             phone: address.phone ?? null,
@@ -208,6 +223,61 @@ export class DriverTripService {
         payloadHash,
       }),
     };
+  }
+
+  async requestPodUploadSignature(
+    user: AuthenticatedUser,
+    tripId: string,
+    stopId: string,
+    dto: PodUploadSignatureDto,
+  ) {
+    if (!this.podStorage) {
+      throw new BusinessRuleViolationError('POD_STORAGE_NOT_CONFIGURED');
+    }
+    const { trip, stop } = await this.loadActionable(
+      this.prisma,
+      user,
+      tripId,
+      stopId,
+      dto.expectedTripVersion,
+      dto.expectedStopVersion,
+    );
+    this.assertAssigned(user, trip.driverUserId);
+
+    const membership = await this.prisma.tripShipment.findFirst({
+      where: {
+        tenantId: user.tenantId,
+        tripId,
+        shipmentId: stop.shipmentId,
+        deletedAt: null,
+      },
+      select: { shipmentSnapshot: true },
+    });
+    const snapshot =
+      membership?.shipmentSnapshot &&
+      typeof membership.shipmentSnapshot === 'object' &&
+      !Array.isArray(membership.shipmentSnapshot)
+        ? (membership.shipmentSnapshot as Record<string, unknown>)
+        : {};
+    const shipmentNumber =
+      typeof snapshot.shipmentNumber === 'string'
+        ? snapshot.shipmentNumber
+        : null;
+
+    return this.podStorage.createSignedUploadParams({
+      tenantId: user.tenantId,
+      tripId: trip.id,
+      tripNumber: trip.tripNumber,
+      stopId: stop.id,
+      shipmentId: stop.shipmentId,
+      shipmentNumber,
+      driverId: trip.driverId!,
+      action: dto.action,
+      attemptNumber: 1,
+      requestId: dto.requestId,
+      mimeType: dto.mimeType,
+      fileSizeBytes: dto.fileSizeBytes,
+    });
   }
 
   async deliver(
@@ -290,6 +360,17 @@ export class DriverTripService {
         dto.expectedStopVersion,
       );
       this.assertAssigned(user, trip.driverUserId);
+      if (dto.podPhoto) {
+        if (!this.podStorage) {
+          throw new BusinessRuleViolationError('POD_STORAGE_NOT_CONFIGURED');
+        }
+        this.podStorage.assertValidPodPublicId({
+          publicId: dto.podPhoto.publicId,
+          tenantId: user.tenantId,
+          tripNumber: trip.tripNumber,
+          stopId,
+        });
+      }
       const requestHash = this.commandPayloadHash({
         user,
         tripId,
@@ -353,6 +434,23 @@ export class DriverTripService {
           version: { increment: 1 },
         },
       });
+      const podCapturedAt = dto.podPhoto
+        ? dto.podPhoto.capturedAt
+          ? new Date(dto.podPhoto.capturedAt)
+          : occurredAt
+        : null;
+      const podPhotoView =
+        dto.podPhoto && this.podStorage
+          ? this.podStorage.toAssetView({
+              podPublicId: dto.podPhoto.publicId,
+              podAssetVersion: dto.podPhoto.version ?? null,
+              podFormat: dto.podPhoto.format,
+              podBytes: dto.podPhoto.bytes,
+              podWidth: dto.podPhoto.width ?? null,
+              podHeight: dto.podPhoto.height ?? null,
+              podCapturedAt,
+            })
+          : null;
       const attemptId = randomUUID();
       const result = {
         requestId: dto.requestId,
@@ -370,6 +468,7 @@ export class DriverTripService {
         occurredAt: occurredAt.toISOString(),
         tripVersion: toSafeVersion(updatedTrip.version),
         stopVersion: toSafeVersion(updatedStop.version),
+        podPhoto: podPhotoView,
       };
       await tx.deliveryAttempt.create({
         data: {
@@ -388,6 +487,13 @@ export class DriverTripService {
           actingReason: dto.actingReason ?? null,
           payloadHash: requestHash,
           receipt: result,
+          podPublicId: dto.podPhoto?.publicId ?? null,
+          podAssetVersion: dto.podPhoto?.version ?? null,
+          podFormat: dto.podPhoto?.format ?? null,
+          podBytes: dto.podPhoto?.bytes ?? null,
+          podWidth: dto.podPhoto?.width ?? null,
+          podHeight: dto.podPhoto?.height ?? null,
+          podCapturedAt,
           occurredAt,
           correlationId: dto.requestId,
         },

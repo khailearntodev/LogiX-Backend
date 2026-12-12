@@ -23,6 +23,7 @@ import {
   driverActionCommandSchema,
   driverActionPreviewSchema,
   driverTripListSchema,
+  podUploadSignatureSchema,
 } from './driver-trip.dto.js';
 import { DriverTripService } from './driver-trip.service.js';
 
@@ -63,6 +64,23 @@ export class DriverTripController {
       tripId,
       stopId,
       parseDto(driverActionPreviewSchema, body),
+    );
+  }
+
+  @Post(':tripId/stops/:stopId/pod-upload-signature')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(TRANSPORT_PERMISSIONS.DRIVER_UPDATE)
+  podUploadSignature(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('tripId', ParseUUIDPipe) tripId: string,
+    @Param('stopId', ParseUUIDPipe) stopId: string,
+    @Body() body: unknown,
+  ) {
+    return this.trips.requestPodUploadSignature(
+      user,
+      tripId,
+      stopId,
+      parseDto(podUploadSignatureSchema, body),
     );
   }
 

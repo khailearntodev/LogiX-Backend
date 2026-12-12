@@ -154,6 +154,7 @@ describe('Transport trip queries', () => {
         'latitude',
         'longitude',
         'plannedSequence',
+        'podPhoto',
         'shipmentId',
         'status',
         'tenantId',

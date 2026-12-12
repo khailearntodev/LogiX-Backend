@@ -21,6 +21,12 @@ describe('Transport internal usage configuration', () => {
     OUTBOX_RETRY_BASE_MS: 1000,
     OUTBOX_RETRY_MAX_MS: 10000,
     OUTBOX_TRANSACTION_TIMEOUT_MS: 30000,
+    CLOUDINARY_CLOUD_NAME: 'test-cloud',
+    CLOUDINARY_API_KEY: '123456789012345',
+    CLOUDINARY_API_SECRET: 'test-cloudinary-api-secret',
+    CLOUDINARY_BASE_FOLDER: 'logix-image',
+    CLOUDINARY_POD_MAX_BYTES: 5242880,
+    CLOUDINARY_POD_URL_TTL_SECONDS: 900,
   };
   it('requires explicit valid internal signing secret', () => {
     expect(
@@ -51,5 +57,26 @@ describe('Transport internal usage configuration', () => {
       }).success,
     ).toBe(false);
     expect(transportConfigSchema.safeParse(database).success).toBe(true);
+  });
+
+  it('requires explicit Cloudinary credentials (fail-fast)', () => {
+    expect(
+      transportConfigSchema.safeParse({
+        ...database,
+        CLOUDINARY_CLOUD_NAME: '',
+      }).success,
+    ).toBe(false);
+    expect(
+      transportConfigSchema.safeParse({
+        ...database,
+        CLOUDINARY_API_KEY: undefined,
+      }).success,
+    ).toBe(false);
+    expect(
+      transportConfigSchema.safeParse({
+        ...database,
+        CLOUDINARY_API_SECRET: '',
+      }).success,
+    ).toBe(false);
   });
 });
