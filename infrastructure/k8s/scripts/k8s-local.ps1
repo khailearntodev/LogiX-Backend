@@ -55,6 +55,30 @@ function Invoke-Checked([scriptblock]$Cmd, [string]$ErrMsg) {
   if ($LASTEXITCODE -ne 0) { throw "$ErrMsg (exit code $LASTEXITCODE)" }
 }
 
+function Wait-InfraReady {
+  Write-Host ">>> Waiting for postgres-0, redis-0, and kafka-0 pods..." -ForegroundColor Cyan
+  foreach ($pod in @("postgres-0", "redis-0", "kafka-0")) {
+    Invoke-Checked { kubectl -n $Namespace wait --for=condition=ready "pod/$pod" --timeout=180s } "Timed out waiting for pod/$pod"
+  }
+  Write-Host ">>> Verifying Kafka broker protocol readiness..." -ForegroundColor Cyan
+  $maxAttempts = 20
+  $prevEap = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    for ($i = 1; $i -le $maxAttempts; $i++) {
+      kubectl -n $Namespace exec kafka-0 -c kafka -- /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 2>$null | Out-Null
+      if ($LASTEXITCODE -eq 0) {
+        Write-Host ">>> Kafka broker is accepting client connections." -ForegroundColor Green
+        return
+      }
+      Start-Sleep -Seconds 3
+    }
+    Write-Warning "Kafka broker probe did not respond within 60s; proceeding anyway."
+  } finally {
+    $ErrorActionPreference = $prevEap
+  }
+}
+
 function Sync-ImageToCluster([string]$ImageTag) {
   # Docker Desktop kind-based K8s caches images inside desktop-control-plane's containerd
   # and hides that control-plane container from `docker ps`, so probe it via `docker inspect`.
@@ -121,9 +145,10 @@ switch ($Action) {
     Invoke-Checked { kubectl -n $Namespace patch svc api-gateway --patch-file $patchFile } "Failed to expose api-gateway LoadBalancer"
     Remove-Item $patchFile -ErrorAction SilentlyContinue
 
-    Write-Host ">>> Waiting for api-gateway & order-service..." -ForegroundColor Cyan
-    kubectl -n $Namespace rollout status deployment/api-gateway --timeout=180s
-    kubectl -n $Namespace rollout status deployment/order-service --timeout=180s
+    Wait-InfraReady
+
+    Write-Host ">>> Waiting for all deployments to become available..." -ForegroundColor Cyan
+    kubectl -n $Namespace wait --for=condition=available deploy --all --timeout=240s
     kubectl -n $Namespace get pods
   }
 
@@ -207,11 +232,10 @@ switch ($Action) {
   "start" {
     Write-Host ">>> Starting all LogiX K8s workloads (1 replica)..." -ForegroundColor Cyan
     kubectl -n $Namespace scale sts --all --replicas=1
-    foreach ($pod in @("postgres-0", "redis-0", "kafka-0")) {
-      kubectl -n $Namespace wait --for=condition=ready "pod/$pod" --timeout=180s
-    }
+    Wait-InfraReady
     kubectl -n $Namespace scale deploy --all --replicas=1
-    kubectl -n $Namespace rollout status deployment/api-gateway --timeout=180s
+    Write-Host ">>> Waiting for all deployments to become available..." -ForegroundColor Cyan
+    kubectl -n $Namespace wait --for=condition=available deploy --all --timeout=240s
     kubectl -n $Namespace get pods
   }
 
