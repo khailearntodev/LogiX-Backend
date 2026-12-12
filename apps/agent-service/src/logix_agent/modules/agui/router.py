@@ -7,7 +7,7 @@ import re
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Literal
 
 from ag_ui.core import (
@@ -98,6 +98,13 @@ class ConversationMessageResponse(BaseModel):
     sequence: int
     modelMessageId: str | None = None
     createdAt: datetime
+
+
+class PendingInterruptResponse(BaseModel):
+    threadId: str
+    hasPendingInterrupt: bool
+    approvalId: str | None = None
+    interruptId: str | None = None
 
 
 @dataclass
@@ -406,6 +413,83 @@ async def list_thread_messages(
         )
         for m in messages
     ]
+
+
+@router.get(
+    "/threads/{thread_id}/pending-interrupt",
+    response_model=PendingInterruptResponse,
+)
+async def get_pending_interrupt(
+    thread_id: str,
+    actor: Actor = Depends(get_current_actor),
+    runtime: AguiRuntime = Depends(get_agui_runtime),
+) -> PendingInterruptResponse:
+    try:
+        await runtime.threads.list_messages(thread_id, actor)
+    except InvalidThreadIdError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Invalid threadId",
+        ) from None
+    except ThreadNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Thread not found"
+        ) from None
+
+    graph_state = await runtime.agent.graph.aget_state(
+        {"configurable": {"thread_id": thread_id}}
+    )
+    active_interrupt = None
+    if graph_state and getattr(graph_state, "tasks", None):
+        for task in graph_state.tasks:
+            if getattr(task, "interrupts", None):
+                active_interrupt = task.interrupts[0]
+                break
+
+    if active_interrupt is None:
+        return PendingInterruptResponse(
+            threadId=thread_id,
+            hasPendingInterrupt=False,
+        )
+
+    interrupt_id = getattr(active_interrupt, "id", None)
+    val = getattr(active_interrupt, "value", None)
+    approval_id: str | None = None
+    if isinstance(val, dict):
+        raw_approval = val.get("approval_id")
+        if raw_approval is None and isinstance(val.get("value"), dict):
+            raw_approval = val["value"].get("approval_id")
+        if raw_approval is not None:
+            approval_id = str(raw_approval)
+
+    if approval_id:
+        record = await runtime.confirmation_service.get_request(
+            actor.tenant_id, approval_id
+        )
+        if record is None or record.status != "PENDING":
+            return PendingInterruptResponse(
+                threadId=thread_id,
+                hasPendingInterrupt=False,
+                approvalId=approval_id,
+                interruptId=str(interrupt_id) if interrupt_id is not None else None,
+            )
+        expires_at = record.expires_at
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+        if datetime.now(UTC) > expires_at:
+            return PendingInterruptResponse(
+                threadId=thread_id,
+                hasPendingInterrupt=False,
+                approvalId=approval_id,
+                interruptId=str(interrupt_id) if interrupt_id is not None else None,
+            )
+
+    return PendingInterruptResponse(
+        threadId=thread_id,
+        hasPendingInterrupt=True,
+        approvalId=approval_id,
+        interruptId=str(interrupt_id) if interrupt_id is not None else None,
+    )
 
 
 @router.delete("/threads/{thread_id}")
