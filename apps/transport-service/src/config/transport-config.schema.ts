@@ -25,4 +25,25 @@ export const transportConfigSchema = databaseConfigSchema.extend({
     .min(1000)
     .max(60000)
     .default(5000),
+  CLOUDINARY_CLOUD_NAME: z.string().trim().min(1),
+  CLOUDINARY_API_KEY: z.string().trim().min(1),
+  CLOUDINARY_API_SECRET: z.string().trim().min(1),
+  CLOUDINARY_BASE_FOLDER: z
+    .string()
+    .trim()
+    .min(1)
+    .regex(/^[a-zA-Z0-9_-]+$/)
+    .default('logix-image'),
+  CLOUDINARY_POD_MAX_BYTES: z.coerce
+    .number()
+    .int()
+    .min(102400)
+    .max(20971520)
+    .default(5242880),
+  CLOUDINARY_POD_URL_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(60)
+    .max(86400)
+    .default(900),
 });

@@ -28,11 +28,17 @@ export type AggregateDeliveryAttempt = {
 
 export type DeliveryAttemptAvgAggregateOutputType = {
   attemptNumber: number | null
+  podBytes: number | null
+  podWidth: number | null
+  podHeight: number | null
   version: number | null
 }
 
 export type DeliveryAttemptSumAggregateOutputType = {
   attemptNumber: number | null
+  podBytes: number | null
+  podWidth: number | null
+  podHeight: number | null
   version: bigint | null
 }
 
@@ -51,6 +57,13 @@ export type DeliveryAttemptMinAggregateOutputType = {
   actorMode: string | null
   actingReason: string | null
   payloadHash: string | null
+  podPublicId: string | null
+  podAssetVersion: string | null
+  podFormat: string | null
+  podBytes: number | null
+  podWidth: number | null
+  podHeight: number | null
+  podCapturedAt: Date | null
   occurredAt: Date | null
   correlationId: string | null
   createdAt: Date | null
@@ -74,6 +87,13 @@ export type DeliveryAttemptMaxAggregateOutputType = {
   actorMode: string | null
   actingReason: string | null
   payloadHash: string | null
+  podPublicId: string | null
+  podAssetVersion: string | null
+  podFormat: string | null
+  podBytes: number | null
+  podWidth: number | null
+  podHeight: number | null
+  podCapturedAt: Date | null
   occurredAt: Date | null
   correlationId: string | null
   createdAt: Date | null
@@ -98,6 +118,13 @@ export type DeliveryAttemptCountAggregateOutputType = {
   actingReason: number
   payloadHash: number
   receipt: number
+  podPublicId: number
+  podAssetVersion: number
+  podFormat: number
+  podBytes: number
+  podWidth: number
+  podHeight: number
+  podCapturedAt: number
   occurredAt: number
   correlationId: number
   createdAt: number
@@ -110,11 +137,17 @@ export type DeliveryAttemptCountAggregateOutputType = {
 
 export type DeliveryAttemptAvgAggregateInputType = {
   attemptNumber?: true
+  podBytes?: true
+  podWidth?: true
+  podHeight?: true
   version?: true
 }
 
 export type DeliveryAttemptSumAggregateInputType = {
   attemptNumber?: true
+  podBytes?: true
+  podWidth?: true
+  podHeight?: true
   version?: true
 }
 
@@ -133,6 +166,13 @@ export type DeliveryAttemptMinAggregateInputType = {
   actorMode?: true
   actingReason?: true
   payloadHash?: true
+  podPublicId?: true
+  podAssetVersion?: true
+  podFormat?: true
+  podBytes?: true
+  podWidth?: true
+  podHeight?: true
+  podCapturedAt?: true
   occurredAt?: true
   correlationId?: true
   createdAt?: true
@@ -156,6 +196,13 @@ export type DeliveryAttemptMaxAggregateInputType = {
   actorMode?: true
   actingReason?: true
   payloadHash?: true
+  podPublicId?: true
+  podAssetVersion?: true
+  podFormat?: true
+  podBytes?: true
+  podWidth?: true
+  podHeight?: true
+  podCapturedAt?: true
   occurredAt?: true
   correlationId?: true
   createdAt?: true
@@ -180,6 +227,13 @@ export type DeliveryAttemptCountAggregateInputType = {
   actingReason?: true
   payloadHash?: true
   receipt?: true
+  podPublicId?: true
+  podAssetVersion?: true
+  podFormat?: true
+  podBytes?: true
+  podWidth?: true
+  podHeight?: true
+  podCapturedAt?: true
   occurredAt?: true
   correlationId?: true
   createdAt?: true
@@ -291,6 +345,13 @@ export type DeliveryAttemptGroupByOutputType = {
   actingReason: string | null
   payloadHash: string | null
   receipt: runtime.JsonValue | null
+  podPublicId: string | null
+  podAssetVersion: string | null
+  podFormat: string | null
+  podBytes: number | null
+  podWidth: number | null
+  podHeight: number | null
+  podCapturedAt: Date | null
   occurredAt: Date
   correlationId: string
   createdAt: Date
@@ -338,6 +399,13 @@ export type DeliveryAttemptWhereInput = {
   actingReason?: Prisma.StringNullableFilter<"DeliveryAttempt"> | string | null
   payloadHash?: Prisma.StringNullableFilter<"DeliveryAttempt"> | string | null
   receipt?: Prisma.JsonNullableFilter<"DeliveryAttempt">
+  podPublicId?: Prisma.StringNullableFilter<"DeliveryAttempt"> | string | null
+  podAssetVersion?: Prisma.StringNullableFilter<"DeliveryAttempt"> | string | null
+  podFormat?: Prisma.StringNullableFilter<"DeliveryAttempt"> | string | null
+  podBytes?: Prisma.IntNullableFilter<"DeliveryAttempt"> | number | null
+  podWidth?: Prisma.IntNullableFilter<"DeliveryAttempt"> | number | null
+  podHeight?: Prisma.IntNullableFilter<"DeliveryAttempt"> | number | null
+  podCapturedAt?: Prisma.DateTimeNullableFilter<"DeliveryAttempt"> | Date | string | null
   occurredAt?: Prisma.DateTimeFilter<"DeliveryAttempt"> | Date | string
   correlationId?: Prisma.UuidFilter<"DeliveryAttempt"> | string
   createdAt?: Prisma.DateTimeFilter<"DeliveryAttempt"> | Date | string
@@ -363,6 +431,13 @@ export type DeliveryAttemptOrderByWithRelationInput = {
   actingReason?: Prisma.SortOrderInput | Prisma.SortOrder
   payloadHash?: Prisma.SortOrderInput | Prisma.SortOrder
   receipt?: Prisma.SortOrderInput | Prisma.SortOrder
+  podPublicId?: Prisma.SortOrderInput | Prisma.SortOrder
+  podAssetVersion?: Prisma.SortOrderInput | Prisma.SortOrder
+  podFormat?: Prisma.SortOrderInput | Prisma.SortOrder
+  podBytes?: Prisma.SortOrderInput | Prisma.SortOrder
+  podWidth?: Prisma.SortOrderInput | Prisma.SortOrder
+  podHeight?: Prisma.SortOrderInput | Prisma.SortOrder
+  podCapturedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   occurredAt?: Prisma.SortOrder
   correlationId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -394,6 +469,13 @@ export type DeliveryAttemptWhereUniqueInput = Prisma.AtLeast<{
   actingReason?: Prisma.StringNullableFilter<"DeliveryAttempt"> | string | null
   payloadHash?: Prisma.StringNullableFilter<"DeliveryAttempt"> | string | null
   receipt?: Prisma.JsonNullableFilter<"DeliveryAttempt">
+  podPublicId?: Prisma.StringNullableFilter<"DeliveryAttempt"> | string | null
+  podAssetVersion?: Prisma.StringNullableFilter<"DeliveryAttempt"> | string | null
+  podFormat?: Prisma.StringNullableFilter<"DeliveryAttempt"> | string | null
+  podBytes?: Prisma.IntNullableFilter<"DeliveryAttempt"> | number | null
+  podWidth?: Prisma.IntNullableFilter<"DeliveryAttempt"> | number | null
+  podHeight?: Prisma.IntNullableFilter<"DeliveryAttempt"> | number | null
+  podCapturedAt?: Prisma.DateTimeNullableFilter<"DeliveryAttempt"> | Date | string | null
   occurredAt?: Prisma.DateTimeFilter<"DeliveryAttempt"> | Date | string
   correlationId?: Prisma.UuidFilter<"DeliveryAttempt"> | string
   createdAt?: Prisma.DateTimeFilter<"DeliveryAttempt"> | Date | string
@@ -419,6 +501,13 @@ export type DeliveryAttemptOrderByWithAggregationInput = {
   actingReason?: Prisma.SortOrderInput | Prisma.SortOrder
   payloadHash?: Prisma.SortOrderInput | Prisma.SortOrder
   receipt?: Prisma.SortOrderInput | Prisma.SortOrder
+  podPublicId?: Prisma.SortOrderInput | Prisma.SortOrder
+  podAssetVersion?: Prisma.SortOrderInput | Prisma.SortOrder
+  podFormat?: Prisma.SortOrderInput | Prisma.SortOrder
+  podBytes?: Prisma.SortOrderInput | Prisma.SortOrder
+  podWidth?: Prisma.SortOrderInput | Prisma.SortOrder
+  podHeight?: Prisma.SortOrderInput | Prisma.SortOrder
+  podCapturedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   occurredAt?: Prisma.SortOrder
   correlationId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -451,6 +540,13 @@ export type DeliveryAttemptScalarWhereWithAggregatesInput = {
   actingReason?: Prisma.StringNullableWithAggregatesFilter<"DeliveryAttempt"> | string | null
   payloadHash?: Prisma.StringNullableWithAggregatesFilter<"DeliveryAttempt"> | string | null
   receipt?: Prisma.JsonNullableWithAggregatesFilter<"DeliveryAttempt">
+  podPublicId?: Prisma.StringNullableWithAggregatesFilter<"DeliveryAttempt"> | string | null
+  podAssetVersion?: Prisma.StringNullableWithAggregatesFilter<"DeliveryAttempt"> | string | null
+  podFormat?: Prisma.StringNullableWithAggregatesFilter<"DeliveryAttempt"> | string | null
+  podBytes?: Prisma.IntNullableWithAggregatesFilter<"DeliveryAttempt"> | number | null
+  podWidth?: Prisma.IntNullableWithAggregatesFilter<"DeliveryAttempt"> | number | null
+  podHeight?: Prisma.IntNullableWithAggregatesFilter<"DeliveryAttempt"> | number | null
+  podCapturedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"DeliveryAttempt"> | Date | string | null
   occurredAt?: Prisma.DateTimeWithAggregatesFilter<"DeliveryAttempt"> | Date | string
   correlationId?: Prisma.UuidWithAggregatesFilter<"DeliveryAttempt"> | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"DeliveryAttempt"> | Date | string
@@ -474,6 +570,13 @@ export type DeliveryAttemptCreateInput = {
   actingReason?: string | null
   payloadHash?: string | null
   receipt?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  podPublicId?: string | null
+  podAssetVersion?: string | null
+  podFormat?: string | null
+  podBytes?: number | null
+  podWidth?: number | null
+  podHeight?: number | null
+  podCapturedAt?: Date | string | null
   occurredAt: Date | string
   correlationId: string
   createdAt?: Date | string
@@ -499,6 +602,13 @@ export type DeliveryAttemptUncheckedCreateInput = {
   actingReason?: string | null
   payloadHash?: string | null
   receipt?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  podPublicId?: string | null
+  podAssetVersion?: string | null
+  podFormat?: string | null
+  podBytes?: number | null
+  podWidth?: number | null
+  podHeight?: number | null
+  podCapturedAt?: Date | string | null
   occurredAt: Date | string
   correlationId: string
   createdAt?: Date | string
@@ -522,6 +632,13 @@ export type DeliveryAttemptUpdateInput = {
   actingReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   payloadHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receipt?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  podPublicId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podAssetVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podFormat?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podWidth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podHeight?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podCapturedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   correlationId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -547,6 +664,13 @@ export type DeliveryAttemptUncheckedUpdateInput = {
   actingReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   payloadHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receipt?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  podPublicId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podAssetVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podFormat?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podWidth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podHeight?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podCapturedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   correlationId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -571,6 +695,13 @@ export type DeliveryAttemptCreateManyInput = {
   actingReason?: string | null
   payloadHash?: string | null
   receipt?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  podPublicId?: string | null
+  podAssetVersion?: string | null
+  podFormat?: string | null
+  podBytes?: number | null
+  podWidth?: number | null
+  podHeight?: number | null
+  podCapturedAt?: Date | string | null
   occurredAt: Date | string
   correlationId: string
   createdAt?: Date | string
@@ -594,6 +725,13 @@ export type DeliveryAttemptUpdateManyMutationInput = {
   actingReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   payloadHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receipt?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  podPublicId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podAssetVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podFormat?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podWidth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podHeight?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podCapturedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   correlationId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -618,6 +756,13 @@ export type DeliveryAttemptUncheckedUpdateManyInput = {
   actingReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   payloadHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receipt?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  podPublicId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podAssetVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podFormat?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podWidth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podHeight?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podCapturedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   correlationId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -668,6 +813,13 @@ export type DeliveryAttemptCountOrderByAggregateInput = {
   actingReason?: Prisma.SortOrder
   payloadHash?: Prisma.SortOrder
   receipt?: Prisma.SortOrder
+  podPublicId?: Prisma.SortOrder
+  podAssetVersion?: Prisma.SortOrder
+  podFormat?: Prisma.SortOrder
+  podBytes?: Prisma.SortOrder
+  podWidth?: Prisma.SortOrder
+  podHeight?: Prisma.SortOrder
+  podCapturedAt?: Prisma.SortOrder
   occurredAt?: Prisma.SortOrder
   correlationId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -678,6 +830,9 @@ export type DeliveryAttemptCountOrderByAggregateInput = {
 
 export type DeliveryAttemptAvgOrderByAggregateInput = {
   attemptNumber?: Prisma.SortOrder
+  podBytes?: Prisma.SortOrder
+  podWidth?: Prisma.SortOrder
+  podHeight?: Prisma.SortOrder
   version?: Prisma.SortOrder
 }
 
@@ -696,6 +851,13 @@ export type DeliveryAttemptMaxOrderByAggregateInput = {
   actorMode?: Prisma.SortOrder
   actingReason?: Prisma.SortOrder
   payloadHash?: Prisma.SortOrder
+  podPublicId?: Prisma.SortOrder
+  podAssetVersion?: Prisma.SortOrder
+  podFormat?: Prisma.SortOrder
+  podBytes?: Prisma.SortOrder
+  podWidth?: Prisma.SortOrder
+  podHeight?: Prisma.SortOrder
+  podCapturedAt?: Prisma.SortOrder
   occurredAt?: Prisma.SortOrder
   correlationId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -719,6 +881,13 @@ export type DeliveryAttemptMinOrderByAggregateInput = {
   actorMode?: Prisma.SortOrder
   actingReason?: Prisma.SortOrder
   payloadHash?: Prisma.SortOrder
+  podPublicId?: Prisma.SortOrder
+  podAssetVersion?: Prisma.SortOrder
+  podFormat?: Prisma.SortOrder
+  podBytes?: Prisma.SortOrder
+  podWidth?: Prisma.SortOrder
+  podHeight?: Prisma.SortOrder
+  podCapturedAt?: Prisma.SortOrder
   occurredAt?: Prisma.SortOrder
   correlationId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -729,6 +898,9 @@ export type DeliveryAttemptMinOrderByAggregateInput = {
 
 export type DeliveryAttemptSumOrderByAggregateInput = {
   attemptNumber?: Prisma.SortOrder
+  podBytes?: Prisma.SortOrder
+  podWidth?: Prisma.SortOrder
+  podHeight?: Prisma.SortOrder
   version?: Prisma.SortOrder
 }
 
@@ -789,6 +961,13 @@ export type DeliveryAttemptCreateWithoutTripStopInput = {
   actingReason?: string | null
   payloadHash?: string | null
   receipt?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  podPublicId?: string | null
+  podAssetVersion?: string | null
+  podFormat?: string | null
+  podBytes?: number | null
+  podWidth?: number | null
+  podHeight?: number | null
+  podCapturedAt?: Date | string | null
   occurredAt: Date | string
   correlationId: string
   createdAt?: Date | string
@@ -812,6 +991,13 @@ export type DeliveryAttemptUncheckedCreateWithoutTripStopInput = {
   actingReason?: string | null
   payloadHash?: string | null
   receipt?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  podPublicId?: string | null
+  podAssetVersion?: string | null
+  podFormat?: string | null
+  podBytes?: number | null
+  podWidth?: number | null
+  podHeight?: number | null
+  podCapturedAt?: Date | string | null
   occurredAt: Date | string
   correlationId: string
   createdAt?: Date | string
@@ -865,6 +1051,13 @@ export type DeliveryAttemptScalarWhereInput = {
   actingReason?: Prisma.StringNullableFilter<"DeliveryAttempt"> | string | null
   payloadHash?: Prisma.StringNullableFilter<"DeliveryAttempt"> | string | null
   receipt?: Prisma.JsonNullableFilter<"DeliveryAttempt">
+  podPublicId?: Prisma.StringNullableFilter<"DeliveryAttempt"> | string | null
+  podAssetVersion?: Prisma.StringNullableFilter<"DeliveryAttempt"> | string | null
+  podFormat?: Prisma.StringNullableFilter<"DeliveryAttempt"> | string | null
+  podBytes?: Prisma.IntNullableFilter<"DeliveryAttempt"> | number | null
+  podWidth?: Prisma.IntNullableFilter<"DeliveryAttempt"> | number | null
+  podHeight?: Prisma.IntNullableFilter<"DeliveryAttempt"> | number | null
+  podCapturedAt?: Prisma.DateTimeNullableFilter<"DeliveryAttempt"> | Date | string | null
   occurredAt?: Prisma.DateTimeFilter<"DeliveryAttempt"> | Date | string
   correlationId?: Prisma.UuidFilter<"DeliveryAttempt"> | string
   createdAt?: Prisma.DateTimeFilter<"DeliveryAttempt"> | Date | string
@@ -888,6 +1081,13 @@ export type DeliveryAttemptCreateManyTripStopInput = {
   actingReason?: string | null
   payloadHash?: string | null
   receipt?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  podPublicId?: string | null
+  podAssetVersion?: string | null
+  podFormat?: string | null
+  podBytes?: number | null
+  podWidth?: number | null
+  podHeight?: number | null
+  podCapturedAt?: Date | string | null
   occurredAt: Date | string
   correlationId: string
   createdAt?: Date | string
@@ -911,6 +1111,13 @@ export type DeliveryAttemptUpdateWithoutTripStopInput = {
   actingReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   payloadHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receipt?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  podPublicId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podAssetVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podFormat?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podWidth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podHeight?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podCapturedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   correlationId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -934,6 +1141,13 @@ export type DeliveryAttemptUncheckedUpdateWithoutTripStopInput = {
   actingReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   payloadHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receipt?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  podPublicId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podAssetVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podFormat?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podWidth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podHeight?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podCapturedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   correlationId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -957,6 +1171,13 @@ export type DeliveryAttemptUncheckedUpdateManyWithoutTripStopInput = {
   actingReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   payloadHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   receipt?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  podPublicId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podAssetVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podFormat?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  podBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podWidth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podHeight?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  podCapturedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   correlationId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -983,6 +1204,13 @@ export type DeliveryAttemptSelect<ExtArgs extends runtime.Types.Extensions.Inter
   actingReason?: boolean
   payloadHash?: boolean
   receipt?: boolean
+  podPublicId?: boolean
+  podAssetVersion?: boolean
+  podFormat?: boolean
+  podBytes?: boolean
+  podWidth?: boolean
+  podHeight?: boolean
+  podCapturedAt?: boolean
   occurredAt?: boolean
   correlationId?: boolean
   createdAt?: boolean
@@ -1008,6 +1236,13 @@ export type DeliveryAttemptSelectCreateManyAndReturn<ExtArgs extends runtime.Typ
   actingReason?: boolean
   payloadHash?: boolean
   receipt?: boolean
+  podPublicId?: boolean
+  podAssetVersion?: boolean
+  podFormat?: boolean
+  podBytes?: boolean
+  podWidth?: boolean
+  podHeight?: boolean
+  podCapturedAt?: boolean
   occurredAt?: boolean
   correlationId?: boolean
   createdAt?: boolean
@@ -1033,6 +1268,13 @@ export type DeliveryAttemptSelectUpdateManyAndReturn<ExtArgs extends runtime.Typ
   actingReason?: boolean
   payloadHash?: boolean
   receipt?: boolean
+  podPublicId?: boolean
+  podAssetVersion?: boolean
+  podFormat?: boolean
+  podBytes?: boolean
+  podWidth?: boolean
+  podHeight?: boolean
+  podCapturedAt?: boolean
   occurredAt?: boolean
   correlationId?: boolean
   createdAt?: boolean
@@ -1058,6 +1300,13 @@ export type DeliveryAttemptSelectScalar = {
   actingReason?: boolean
   payloadHash?: boolean
   receipt?: boolean
+  podPublicId?: boolean
+  podAssetVersion?: boolean
+  podFormat?: boolean
+  podBytes?: boolean
+  podWidth?: boolean
+  podHeight?: boolean
+  podCapturedAt?: boolean
   occurredAt?: boolean
   correlationId?: boolean
   createdAt?: boolean
@@ -1066,7 +1315,7 @@ export type DeliveryAttemptSelectScalar = {
   deletedAt?: boolean
 }
 
-export type DeliveryAttemptOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenantId" | "tripStopId" | "shipmentId" | "attemptNumber" | "requestId" | "status" | "reason" | "actorDriverId" | "actorUserId" | "assigneeUserId" | "actorMode" | "actingReason" | "payloadHash" | "receipt" | "occurredAt" | "correlationId" | "createdAt" | "updatedAt" | "version" | "deletedAt", ExtArgs["result"]["deliveryAttempt"]>
+export type DeliveryAttemptOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenantId" | "tripStopId" | "shipmentId" | "attemptNumber" | "requestId" | "status" | "reason" | "actorDriverId" | "actorUserId" | "assigneeUserId" | "actorMode" | "actingReason" | "payloadHash" | "receipt" | "podPublicId" | "podAssetVersion" | "podFormat" | "podBytes" | "podWidth" | "podHeight" | "podCapturedAt" | "occurredAt" | "correlationId" | "createdAt" | "updatedAt" | "version" | "deletedAt", ExtArgs["result"]["deliveryAttempt"]>
 export type DeliveryAttemptInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   tripStop?: boolean | Prisma.TripStopDefaultArgs<ExtArgs>
 }
@@ -1101,6 +1350,13 @@ export type $DeliveryAttemptPayload<ExtArgs extends runtime.Types.Extensions.Int
     actingReason: string | null
     payloadHash: string | null
     receipt: runtime.JsonValue | null
+    podPublicId: string | null
+    podAssetVersion: string | null
+    podFormat: string | null
+    podBytes: number | null
+    podWidth: number | null
+    podHeight: number | null
+    podCapturedAt: Date | null
     occurredAt: Date
     correlationId: string
     createdAt: Date
@@ -1546,6 +1802,13 @@ export interface DeliveryAttemptFieldRefs {
   readonly actingReason: Prisma.FieldRef<"DeliveryAttempt", 'String'>
   readonly payloadHash: Prisma.FieldRef<"DeliveryAttempt", 'String'>
   readonly receipt: Prisma.FieldRef<"DeliveryAttempt", 'Json'>
+  readonly podPublicId: Prisma.FieldRef<"DeliveryAttempt", 'String'>
+  readonly podAssetVersion: Prisma.FieldRef<"DeliveryAttempt", 'String'>
+  readonly podFormat: Prisma.FieldRef<"DeliveryAttempt", 'String'>
+  readonly podBytes: Prisma.FieldRef<"DeliveryAttempt", 'Int'>
+  readonly podWidth: Prisma.FieldRef<"DeliveryAttempt", 'Int'>
+  readonly podHeight: Prisma.FieldRef<"DeliveryAttempt", 'Int'>
+  readonly podCapturedAt: Prisma.FieldRef<"DeliveryAttempt", 'DateTime'>
   readonly occurredAt: Prisma.FieldRef<"DeliveryAttempt", 'DateTime'>
   readonly correlationId: Prisma.FieldRef<"DeliveryAttempt", 'String'>
   readonly createdAt: Prisma.FieldRef<"DeliveryAttempt", 'DateTime'>

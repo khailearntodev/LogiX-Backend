@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { FulfillmentClient } from '../integrations/fulfillment.client.js';
 import { MasterDataClient } from '../integrations/master-data.client.js';
+import { PodStorageService } from '../pod/pod-storage.service.js';
 import { toSafeCounter, toSafeVersion } from './trip-serialization.js';
 import type { TripListQueryDto } from './trip.dto.js';
 import { tripStatusSchema, tripStopStatusSchema } from './trip-status.js';
@@ -54,6 +55,7 @@ export class TripQueryService {
     private readonly prisma: PrismaService,
     private readonly fulfillment: FulfillmentClient,
     private readonly masterData: MasterDataClient,
+    @Optional() private readonly podStorage?: PodStorageService,
   ) { }
 
   async list(tenantId: string, query: TripListQueryDto) {
@@ -109,7 +111,16 @@ export class TripQueryService {
       include: {
         dispatches: { orderBy: { createdAt: 'desc' }, take: 1 },
         shipments: { orderBy: [{ assignedAt: 'asc' }, { id: 'asc' }] },
-        stops: { orderBy: [{ plannedSequence: 'asc' }, { id: 'asc' }] },
+        stops: {
+          orderBy: [{ plannedSequence: 'asc' }, { id: 'asc' }],
+          include: {
+            deliveryAttempts: {
+              where: { deletedAt: null },
+              orderBy: { attemptNumber: 'desc' },
+              take: 1,
+            },
+          },
+        },
       },
     });
     if (!trip) return null;
@@ -158,27 +169,34 @@ export class TripQueryService {
         releaseReceipt: membership.releaseReceipt,
         shipmentSnapshot: membership.shipmentSnapshot,
       })),
-      stops: trip.stops.map((stop) => ({
-        id: stop.id,
-        tenantId: stop.tenantId,
-        tripId: stop.tripId,
-        shipmentId: stop.shipmentId,
-        deliveryAddressId: stop.deliveryAddressId,
-        addressSnapshot: stop.addressSnapshot,
-        latitude: stop.latitude?.toFixed(6) ?? null,
-        longitude: stop.longitude?.toFixed(6) ?? null,
-        ...stopDemand(stop, trip.shipments),
-        plannedSequence: stop.plannedSequence,
-        approvedSequence: stop.approvedSequence,
-        status: tripStopStatusSchema.parse(stop.status),
-        currentAttempt: stop.currentAttempt,
-        arrivedAt: stop.arrivedAt,
-        completedAt: stop.completedAt,
-        createdAt: stop.createdAt,
-        updatedAt: stop.updatedAt,
-        version: toSafeVersion(stop.version),
-        deletedAt: stop.deletedAt,
-      })),
+      stops: trip.stops.map((stop) => {
+        const latestAttempt = stop.deliveryAttempts?.[0] ?? null;
+        return {
+          id: stop.id,
+          tenantId: stop.tenantId,
+          tripId: stop.tripId,
+          shipmentId: stop.shipmentId,
+          deliveryAddressId: stop.deliveryAddressId,
+          addressSnapshot: stop.addressSnapshot,
+          latitude: stop.latitude?.toFixed(6) ?? null,
+          longitude: stop.longitude?.toFixed(6) ?? null,
+          ...stopDemand(stop, trip.shipments),
+          plannedSequence: stop.plannedSequence,
+          approvedSequence: stop.approvedSequence,
+          status: tripStopStatusSchema.parse(stop.status),
+          currentAttempt: stop.currentAttempt,
+          arrivedAt: stop.arrivedAt,
+          completedAt: stop.completedAt,
+          createdAt: stop.createdAt,
+          updatedAt: stop.updatedAt,
+          version: toSafeVersion(stop.version),
+          deletedAt: stop.deletedAt,
+          podPhoto:
+            latestAttempt && this.podStorage
+              ? this.podStorage.toAssetView(latestAttempt)
+              : null,
+        };
+      }),
     };
   }
 

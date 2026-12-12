@@ -3,9 +3,39 @@ import {
   TRANSPORT_MAX_PAGE_NUMBER,
   TRANSPORT_MAX_REASON_LENGTH,
 } from '@logix/messaging';
+import {
+  ALLOWED_POD_FORMATS,
+  ALLOWED_POD_MIME_TYPES,
+} from '../pod/pod-storage.service.js';
 
 const uuid = z.string().uuid();
 const version = z.number().int().positive().safe();
+
+export const podUploadSignatureSchema = z
+  .object({
+    action: z.enum(['DELIVER', 'FAIL']),
+    requestId: uuid,
+    expectedTripVersion: version,
+    expectedStopVersion: version,
+    mimeType: z.enum(ALLOWED_POD_MIME_TYPES),
+    fileSizeBytes: z.number().int().positive(),
+  })
+  .strict();
+
+export const podPhotoInputSchema = z
+  .object({
+    publicId: z.string().trim().min(1).max(255),
+    version: z
+      .union([z.string().trim().min(1).max(40), z.number().int().positive()])
+      .transform((value) => String(value))
+      .optional(),
+    format: z.enum(ALLOWED_POD_FORMATS).default('jpg'),
+    bytes: z.number().int().positive().max(20_971_520),
+    width: z.number().int().positive().max(10_000).optional(),
+    height: z.number().int().positive().max(10_000).optional(),
+    capturedAt: z.string().datetime().optional(),
+  })
+  .strict();
 
 export const driverTripListSchema = z
   .object({
@@ -51,9 +81,12 @@ export const driverActionCommandSchema = z
       .max(TRANSPORT_MAX_REASON_LENGTH)
       .optional(),
     reason: z.string().trim().min(1).max(TRANSPORT_MAX_REASON_LENGTH).optional(),
+    podPhoto: podPhotoInputSchema.optional(),
   })
   .strict();
 
 export type DriverTripListQuery = z.infer<typeof driverTripListSchema>;
 export type DriverActionPreviewDto = z.infer<typeof driverActionPreviewSchema>;
 export type DriverActionCommandDto = z.infer<typeof driverActionCommandSchema>;
+export type PodUploadSignatureDto = z.infer<typeof podUploadSignatureSchema>;
+export type PodPhotoInputDto = z.infer<typeof podPhotoInputSchema>;

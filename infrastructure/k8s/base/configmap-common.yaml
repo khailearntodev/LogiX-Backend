@@ -64,3 +64,8 @@ data:
   SMTP_PORT: "465"
   SMTP_SECURE: "true"
   MAIL_FROM_NAME: "LogiX Platform"
+
+  # --- Cloudinary POD Storage (non-sensitive defaults; credentials live in logix-secrets) ---
+  CLOUDINARY_BASE_FOLDER: "logix-image"
+  CLOUDINARY_POD_MAX_BYTES: "5242880"
+  CLOUDINARY_POD_URL_TTL_SECONDS: "900"

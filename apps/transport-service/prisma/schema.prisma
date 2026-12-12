@@ -205,6 +205,13 @@ model DeliveryAttempt {
   actingReason  String?   @map("acting_reason") @db.Text
   payloadHash   String?   @map("payload_hash") @db.VarChar(64)
   receipt       Json?     @db.JsonB
+  podPublicId     String?   @map("pod_public_id") @db.VarChar(255)
+  podAssetVersion String?   @map("pod_asset_version") @db.VarChar(40)
+  podFormat       String?   @map("pod_format") @db.VarChar(20)
+  podBytes        Int?      @map("pod_bytes")
+  podWidth        Int?      @map("pod_width")
+  podHeight       Int?      @map("pod_height")
+  podCapturedAt   DateTime? @map("pod_captured_at") @db.Timestamptz(6)
   occurredAt    DateTime  @map("occurred_at") @db.Timestamptz(6)
   correlationId String    @map("correlation_id") @db.Uuid
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
