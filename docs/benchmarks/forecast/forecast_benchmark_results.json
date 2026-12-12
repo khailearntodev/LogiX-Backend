@@ -1,0 +1,637 @@
+{
+  "f1": {
+    "status": "COMPLETED",
+    "series_count": 50,
+    "cutoffs_per_series": 4,
+    "horizons": {
+      "7": {
+        "methods": {
+          "Meta Prophet (Prod)": {
+            "count": 200,
+            "rmse_mean": 9.6508,
+            "rmse_median": 8.452,
+            "mae_mean": 8.3407,
+            "mae_median": 7.2555,
+            "mape_mean": 21.22,
+            "mape_median": 17.87,
+            "p80_coverage": 0.6343,
+            "latency_ms_mean": 147.68,
+            "latency_ms_p95": 157.88
+          },
+          "Meta Prophet (+Yearly)": {
+            "count": 200,
+            "rmse_mean": 10.1985,
+            "rmse_median": 8.455,
+            "mae_mean": 8.8205,
+            "mae_median": 6.9402,
+            "mape_mean": 21.6,
+            "mape_median": 18.19,
+            "p80_coverage": 0.605,
+            "latency_ms_mean": 160.32,
+            "latency_ms_p95": 176.53
+          },
+          "Seasonal Naive 7": {
+            "count": 200,
+            "rmse_mean": 12.193,
+            "rmse_median": 10.7171,
+            "mae_mean": 10.1821,
+            "mae_median": 8.7857,
+            "mape_mean": 25.65,
+            "mape_median": 21.77,
+            "p80_coverage": null,
+            "latency_ms_mean": 0.0,
+            "latency_ms_p95": 0.0
+          },
+          "Moving Average 7": {
+            "count": 200,
+            "rmse_mean": 11.7541,
+            "rmse_median": 10.319,
+            "mae_mean": 10.0028,
+            "mae_median": 8.8164,
+            "mape_mean": 25.13,
+            "mape_median": 20.72,
+            "p80_coverage": null,
+            "latency_ms_mean": 0.0,
+            "latency_ms_p95": 0.0
+          },
+          "Naive": {
+            "count": 200,
+            "rmse_mean": 12.8764,
+            "rmse_median": 11.7443,
+            "mae_mean": 10.9814,
+            "mae_median": 9.7857,
+            "mape_mean": 24.83,
+            "mape_median": 23.15,
+            "p80_coverage": null,
+            "latency_ms_mean": 0.0,
+            "latency_ms_p95": 0.0
+          }
+        },
+        "win_rate_prod_vs_snaive_pct": 83.5,
+        "win_rate_prod_vs_ma7_pct": 76.5
+      },
+      "14": {
+        "methods": {
+          "Meta Prophet (Prod)": {
+            "count": 200,
+            "rmse_mean": 9.7793,
+            "rmse_median": 8.7305,
+            "mae_mean": 8.3012,
+            "mae_median": 7.3575,
+            "mape_mean": 20.78,
+            "mape_median": 17.06,
+            "p80_coverage": 0.6339,
+            "latency_ms_mean": 147.68,
+            "latency_ms_p95": 157.88
+          },
+          "Meta Prophet (+Yearly)": {
+            "count": 200,
+            "rmse_mean": 11.806,
+            "rmse_median": 9.1059,
+            "mae_mean": 10.1637,
+            "mae_median": 7.5225,
+            "mape_mean": 23.7,
+            "mape_median": 19.69,
+            "p80_coverage": 0.5643,
+            "latency_ms_mean": 160.32,
+            "latency_ms_p95": 176.53
+          },
+          "Seasonal Naive 7": {
+            "count": 200,
+            "rmse_mean": 12.4352,
+            "rmse_median": 10.9558,
+            "mae_mean": 10.2757,
+            "mae_median": 8.9286,
+            "mape_mean": 25.47,
+            "mape_median": 21.97,
+            "p80_coverage": null,
+            "latency_ms_mean": 0.0,
+            "latency_ms_p95": 0.0
+          },
+          "Moving Average 7": {
+            "count": 200,
+            "rmse_mean": 11.8534,
+            "rmse_median": 10.5087,
+            "mae_mean": 10.0045,
+            "mae_median": 8.903,
+            "mape_mean": 24.96,
+            "mape_median": 20.12,
+            "p80_coverage": null,
+            "latency_ms_mean": 0.0,
+            "latency_ms_p95": 0.0
+          },
+          "Naive": {
+            "count": 200,
+            "rmse_mean": 12.9761,
+            "rmse_median": 11.8879,
+            "mae_mean": 10.9679,
+            "mae_median": 10.0357,
+            "mape_mean": 24.56,
+            "mape_median": 22.65,
+            "p80_coverage": null,
+            "latency_ms_mean": 0.0,
+            "latency_ms_p95": 0.0
+          }
+        },
+        "win_rate_prod_vs_snaive_pct": 90.0,
+        "win_rate_prod_vs_ma7_pct": 82.5
+      }
+    }
+  },
+  "f2": {
+    "status": "COMPLETED",
+    "edge_cases": {
+      "status": "COMPLETED",
+      "total": 10,
+      "passed": 10,
+      "failed": 0,
+      "cases": [
+        {
+          "series_id": "EDGE_SHORT_5D",
+          "description": "Chuỗi cực ngắn 5 ngày (< 14)",
+          "expected_fallback": true,
+          "actual_used_fallback": true,
+          "expected_reason_prefix": "INSUFFICIENT_HISTORY_LT_14_DAYS",
+          "actual_reason": "INSUFFICIENT_HISTORY_LT_14_DAYS (observed=5)",
+          "status": "SUCCEEDED",
+          "model_name": "Moving Average 7 (Fallback)",
+          "points_valid": true,
+          "latency_ms": 0.37,
+          "passed": true
+        },
+        {
+          "series_id": "EDGE_SHORT_10D",
+          "description": "Chuỗi ngắn 10 ngày (< 14)",
+          "expected_fallback": true,
+          "actual_used_fallback": true,
+          "expected_reason_prefix": "INSUFFICIENT_HISTORY_LT_14_DAYS",
+          "actual_reason": "INSUFFICIENT_HISTORY_LT_14_DAYS (observed=10)",
+          "status": "SUCCEEDED",
+          "model_name": "Moving Average 7 (Fallback)",
+          "points_valid": true,
+          "latency_ms": 0.2,
+          "passed": true
+        },
+        {
+          "series_id": "EDGE_SHORT_13D",
+          "description": "Chuỗi sát ngưỡng 13 ngày (< 14)",
+          "expected_fallback": true,
+          "actual_used_fallback": true,
+          "expected_reason_prefix": "INSUFFICIENT_HISTORY_LT_14_DAYS",
+          "actual_reason": "INSUFFICIENT_HISTORY_LT_14_DAYS (observed=13)",
+          "status": "SUCCEEDED",
+          "model_name": "Moving Average 7 (Fallback)",
+          "points_valid": true,
+          "latency_ms": 0.15,
+          "passed": true
+        },
+        {
+          "series_id": "EDGE_ZERO_88PCT",
+          "description": "34 ngày với ~88.2% số 0 (> 85%)",
+          "expected_fallback": true,
+          "actual_used_fallback": true,
+          "expected_reason_prefix": "EXTREME_ZERO_SPARSITY",
+          "actual_reason": "EXTREME_ZERO_SPARSITY (zero_ratio=0.88, nonzero=4)",
+          "status": "SUCCEEDED",
+          "model_name": "Moving Average 7 (Fallback)",
+          "points_valid": true,
+          "latency_ms": 0.19,
+          "passed": true
+        },
+        {
+          "series_id": "EDGE_ZERO_95PCT",
+          "description": "40 ngày chỉ 2 ngày dương (95% số 0)",
+          "expected_fallback": true,
+          "actual_used_fallback": true,
+          "expected_reason_prefix": "EXTREME_ZERO_SPARSITY",
+          "actual_reason": "EXTREME_ZERO_SPARSITY (zero_ratio=0.95, nonzero=2)",
+          "status": "SUCCEEDED",
+          "model_name": "Moving Average 7 (Fallback)",
+          "points_valid": true,
+          "latency_ms": 0.18,
+          "passed": true
+        },
+        {
+          "series_id": "EDGE_ALL_ZEROS_30D",
+          "description": "30 ngày toàn 0 (không phát sinh đơn)",
+          "expected_fallback": true,
+          "actual_used_fallback": true,
+          "expected_reason_prefix": "EXTREME_ZERO_SPARSITY",
+          "actual_reason": "EXTREME_ZERO_SPARSITY (zero_ratio=1.00, nonzero=0)",
+          "status": "SUCCEEDED",
+          "model_name": "Moving Average 7 (Fallback)",
+          "points_valid": true,
+          "latency_ms": 0.16,
+          "passed": true
+        },
+        {
+          "series_id": "EDGE_CALENDAR_GAPS_28D",
+          "description": "10 bản ghi rải rác trên 28 ngày lịch (kiểm tra fill_missing_dates)",
+          "expected_fallback": false,
+          "actual_used_fallback": false,
+          "expected_reason_prefix": null,
+          "actual_reason": null,
+          "status": "SUCCEEDED",
+          "model_name": "Meta Prophet",
+          "points_valid": true,
+          "latency_ms": 260.03,
+          "passed": true
+        },
+        {
+          "series_id": "EDGE_NEGATIVE_CLAMP_30D",
+          "description": "30 ngày có giá trị âm thô (kiểm tra clamp >= 0)",
+          "expected_fallback": false,
+          "actual_used_fallback": false,
+          "expected_reason_prefix": null,
+          "actual_reason": null,
+          "status": "SUCCEEDED",
+          "model_name": "Meta Prophet",
+          "points_valid": true,
+          "latency_ms": 263.97,
+          "passed": true
+        },
+        {
+          "series_id": "EDGE_SPIKE_10X_45D",
+          "description": "45 ngày có đột biến đỉnh 10x tại giữa chuỗi",
+          "expected_fallback": false,
+          "actual_used_fallback": false,
+          "expected_reason_prefix": null,
+          "actual_reason": null,
+          "status": "SUCCEEDED",
+          "model_name": "Meta Prophet",
+          "points_valid": true,
+          "latency_ms": 377.08,
+          "passed": true
+        },
+        {
+          "series_id": "EDGE_CONSTANT_30D",
+          "description": "30 ngày nhu cầu hằng số (= 20.0)",
+          "expected_fallback": false,
+          "actual_used_fallback": false,
+          "expected_reason_prefix": null,
+          "actual_reason": null,
+          "status": "SUCCEEDED",
+          "model_name": "Meta Prophet",
+          "points_valid": true,
+          "latency_ms": 141.99,
+          "passed": true
+        }
+      ]
+    },
+    "m5_regimes": {
+      "status": "COMPLETED",
+      "horizon": 14,
+      "groups": {
+        "DENSE_FOODS_3": {
+          "series_count": 10,
+          "eval_count": 20,
+          "fallback_rate_pct": 0.0,
+          "pipeline": {
+            "count": 20,
+            "rmse_mean": 8.914,
+            "rmse_median": 8.8124,
+            "mae_mean": 7.2356,
+            "mae_median": 6.638,
+            "mape_mean": 33.75,
+            "mape_median": 27.42,
+            "p80_coverage": 0.7679,
+            "latency_ms_mean": 252.7,
+            "latency_ms_p95": 260.19
+          },
+          "ma7": {
+            "count": 20,
+            "rmse_mean": 10.4487,
+            "rmse_median": 10.4929,
+            "mae_mean": 8.5944,
+            "mae_median": 8.1531,
+            "mape_mean": 43.74,
+            "mape_median": 40.96,
+            "p80_coverage": null,
+            "latency_ms_mean": null,
+            "latency_ms_p95": null
+          },
+          "seasonal_naive_7": {
+            "count": 20,
+            "rmse_mean": 10.1526,
+            "rmse_median": 10.3507,
+            "mae_mean": 8.0321,
+            "mae_median": 7.7143,
+            "mape_mean": 37.26,
+            "mape_median": 31.45,
+            "p80_coverage": null,
+            "latency_ms_mean": null,
+            "latency_ms_p95": null
+          }
+        },
+        "SPARSE_EXTREME": {
+          "series_count": 5,
+          "eval_count": 10,
+          "fallback_rate_pct": 90.0,
+          "pipeline": {
+            "count": 10,
+            "rmse_mean": 0.4998,
+            "rmse_median": 0.4343,
+            "mae_mean": 0.3665,
+            "mae_median": 0.3623,
+            "mape_mean": 75.13,
+            "mape_median": 80.93,
+            "p80_coverage": 0.7714,
+            "latency_ms_mean": 24.52,
+            "latency_ms_p95": 132.69
+          },
+          "ma7": {
+            "count": 10,
+            "rmse_mean": 0.4868,
+            "rmse_median": 0.4343,
+            "mae_mean": 0.3583,
+            "mae_median": 0.3623,
+            "mape_mean": 75.13,
+            "mape_median": 80.93,
+            "p80_coverage": null,
+            "latency_ms_mean": null,
+            "latency_ms_p95": null
+          },
+          "seasonal_naive_7": {
+            "count": 10,
+            "rmse_mean": 0.6413,
+            "rmse_median": 0.566,
+            "mae_mean": 0.3786,
+            "mae_median": 0.3214,
+            "mape_mean": 83.33,
+            "mape_median": 100.0,
+            "p80_coverage": null,
+            "latency_ms_mean": null,
+            "latency_ms_p95": null
+          }
+        },
+        "SPARSE_MODERATE": {
+          "series_count": 5,
+          "eval_count": 10,
+          "fallback_rate_pct": 0.0,
+          "pipeline": {
+            "count": 10,
+            "rmse_mean": 5.9503,
+            "rmse_median": 6.1888,
+            "mae_mean": 4.4434,
+            "mae_median": 4.9466,
+            "mape_mean": 91.89,
+            "mape_median": 71.16,
+            "p80_coverage": 0.85,
+            "latency_ms_mean": 249.35,
+            "latency_ms_p95": 263.22
+          },
+          "ma7": {
+            "count": 10,
+            "rmse_mean": 5.3602,
+            "rmse_median": 4.7138,
+            "mae_mean": 3.902,
+            "mae_median": 4.2143,
+            "mape_mean": 96.03,
+            "mape_median": 72.04,
+            "p80_coverage": null,
+            "latency_ms_mean": null,
+            "latency_ms_p95": null
+          },
+          "seasonal_naive_7": {
+            "count": 10,
+            "rmse_mean": 7.1931,
+            "rmse_median": 5.8038,
+            "mae_mean": 4.4428,
+            "mae_median": 3.5,
+            "mape_mean": 137.14,
+            "mape_median": 110.0,
+            "p80_coverage": null,
+            "latency_ms_mean": null,
+            "latency_ms_p95": null
+          }
+        }
+      }
+    }
+  },
+  "f3": {
+    "status": "COMPLETED",
+    "series_count": 15,
+    "horizon": 14,
+    "grid": [
+      {
+        "count": 30,
+        "rmse_mean": 10.2386,
+        "rmse_median": 9.327,
+        "mae_mean": 8.7855,
+        "mae_median": 8.2422,
+        "mape_mean": 25.92,
+        "mape_median": 20.77,
+        "p80_coverage": 0.6452,
+        "latency_ms_mean": 150.55,
+        "latency_ms_p95": 158.03,
+        "changepoint_prior_scale": 0.01,
+        "fourier_order": 3,
+        "is_production_default": false
+      },
+      {
+        "count": 30,
+        "rmse_mean": 10.393,
+        "rmse_median": 9.6594,
+        "mae_mean": 8.9726,
+        "mae_median": 8.5285,
+        "mape_mean": 26.28,
+        "mape_median": 21.66,
+        "p80_coverage": 0.631,
+        "latency_ms_mean": 156.32,
+        "latency_ms_p95": 167.52,
+        "changepoint_prior_scale": 0.01,
+        "fourier_order": 5,
+        "is_production_default": false
+      },
+      {
+        "count": 30,
+        "rmse_mean": 10.3516,
+        "rmse_median": 9.9593,
+        "mae_mean": 8.9102,
+        "mae_median": 8.6532,
+        "mape_mean": 26.15,
+        "mape_median": 20.66,
+        "p80_coverage": 0.631,
+        "latency_ms_mean": 167.56,
+        "latency_ms_p95": 186.3,
+        "changepoint_prior_scale": 0.01,
+        "fourier_order": 7,
+        "is_production_default": false
+      },
+      {
+        "count": 30,
+        "rmse_mean": 8.5739,
+        "rmse_median": 8.0836,
+        "mae_mean": 7.1169,
+        "mae_median": 6.5904,
+        "mape_mean": 17.78,
+        "mape_median": 15.94,
+        "p80_coverage": 0.7429,
+        "latency_ms_mean": 154.05,
+        "latency_ms_p95": 172.16,
+        "changepoint_prior_scale": 0.05,
+        "fourier_order": 3,
+        "is_production_default": true
+      },
+      {
+        "count": 30,
+        "rmse_mean": 8.586,
+        "rmse_median": 8.0681,
+        "mae_mean": 7.125,
+        "mae_median": 6.5739,
+        "mape_mean": 17.75,
+        "mape_median": 16.12,
+        "p80_coverage": 0.7452,
+        "latency_ms_mean": 154.93,
+        "latency_ms_p95": 164.21,
+        "changepoint_prior_scale": 0.05,
+        "fourier_order": 5,
+        "is_production_default": false
+      },
+      {
+        "count": 30,
+        "rmse_mean": 8.5867,
+        "rmse_median": 8.0798,
+        "mae_mean": 7.1276,
+        "mae_median": 6.6005,
+        "mape_mean": 17.75,
+        "mape_median": 15.82,
+        "p80_coverage": 0.7357,
+        "latency_ms_mean": 154.46,
+        "latency_ms_p95": 168.08,
+        "changepoint_prior_scale": 0.05,
+        "fourier_order": 7,
+        "is_production_default": false
+      },
+      {
+        "count": 30,
+        "rmse_mean": 8.0822,
+        "rmse_median": 7.3627,
+        "mae_mean": 6.6485,
+        "mae_median": 6.0609,
+        "mape_mean": 16.64,
+        "mape_median": 15.38,
+        "p80_coverage": 0.75,
+        "latency_ms_mean": 156.79,
+        "latency_ms_p95": 171.29,
+        "changepoint_prior_scale": 0.25,
+        "fourier_order": 3,
+        "is_production_default": false
+      },
+      {
+        "count": 30,
+        "rmse_mean": 8.0761,
+        "rmse_median": 7.3794,
+        "mae_mean": 6.6422,
+        "mae_median": 6.0711,
+        "mape_mean": 16.64,
+        "mape_median": 15.36,
+        "p80_coverage": 0.7571,
+        "latency_ms_mean": 159.47,
+        "latency_ms_p95": 171.63,
+        "changepoint_prior_scale": 0.25,
+        "fourier_order": 5,
+        "is_production_default": false
+      },
+      {
+        "count": 30,
+        "rmse_mean": 8.0773,
+        "rmse_median": 7.3805,
+        "mae_mean": 6.6431,
+        "mae_median": 6.0806,
+        "mape_mean": 16.63,
+        "mape_median": 15.34,
+        "p80_coverage": 0.7548,
+        "latency_ms_mean": 165.12,
+        "latency_ms_p95": 181.33,
+        "changepoint_prior_scale": 0.25,
+        "fourier_order": 7,
+        "is_production_default": false
+      }
+    ],
+    "best_by_mae": {
+      "count": 30,
+      "rmse_mean": 8.0761,
+      "rmse_median": 7.3794,
+      "mae_mean": 6.6422,
+      "mae_median": 6.0711,
+      "mape_mean": 16.64,
+      "mape_median": 15.36,
+      "p80_coverage": 0.7571,
+      "latency_ms_mean": 159.47,
+      "latency_ms_p95": 171.63,
+      "changepoint_prior_scale": 0.25,
+      "fourier_order": 5,
+      "is_production_default": false
+    },
+    "production_default": {
+      "count": 30,
+      "rmse_mean": 8.5739,
+      "rmse_median": 8.0836,
+      "mae_mean": 7.1169,
+      "mae_median": 6.5904,
+      "mape_mean": 17.78,
+      "mape_median": 15.94,
+      "p80_coverage": 0.7429,
+      "latency_ms_mean": 154.05,
+      "latency_ms_p95": 172.16,
+      "changepoint_prior_scale": 0.05,
+      "fourier_order": 3,
+      "is_production_default": true
+    }
+  },
+  "f4": {
+    "status": "COMPLETED",
+    "sla_target_seconds": 60.0,
+    "runs": [
+      {
+        "workers": 1,
+        "series_count": 100,
+        "wall_time_s": 26.714,
+        "throughput_series_per_s": 3.74,
+        "speedup": 1.0,
+        "p50_ms": 263.8,
+        "p95_ms": 288.13,
+        "p99_ms": 313.56,
+        "fallback_count": 0,
+        "meets_nfr_ai_003_60s": true
+      },
+      {
+        "workers": 2,
+        "series_count": 100,
+        "wall_time_s": 15.201,
+        "throughput_series_per_s": 6.58,
+        "speedup": 1.76,
+        "p50_ms": 264.96,
+        "p95_ms": 318.03,
+        "p99_ms": 391.38,
+        "fallback_count": 0,
+        "meets_nfr_ai_003_60s": true
+      },
+      {
+        "workers": 4,
+        "series_count": 100,
+        "wall_time_s": 10.744,
+        "throughput_series_per_s": 9.31,
+        "speedup": 2.49,
+        "p50_ms": 344.04,
+        "p95_ms": 528.37,
+        "p99_ms": 609.57,
+        "fallback_count": 0,
+        "meets_nfr_ai_003_60s": true
+      },
+      {
+        "workers": 8,
+        "series_count": 100,
+        "wall_time_s": 8.184,
+        "throughput_series_per_s": 12.22,
+        "speedup": 3.26,
+        "p50_ms": 476.53,
+        "p95_ms": 608.68,
+        "p99_ms": 622.83,
+        "fallback_count": 0,
+        "meets_nfr_ai_003_60s": true
+      }
+    ]
+  }
+}

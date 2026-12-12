@@ -1,0 +1,630 @@
+{
+  "r1": {
+    "status": "COMPLETED",
+    "by_size": [
+      {
+        "stops": 5,
+        "trials": 20,
+        "fifo_km": 68.39,
+        "regional_fifo_km": 64.41,
+        "nearest_neighbor_km": 58.35,
+        "ortools_km": 54.66,
+        "savings_vs_fifo_pct": 20.57,
+        "savings_vs_regional_pct": 16.05,
+        "savings_vs_nn_pct": 5.92,
+        "win_rate_vs_nn_pct": 100.0,
+        "win_rate_vs_fifo_pct": 100.0,
+        "weight_util_pct": 80.5,
+        "volume_util_pct": 80.6,
+        "ontime_fifo_pct": 66.0,
+        "ontime_regional_pct": 80.0,
+        "ontime_nn_pct": 88.0,
+        "ontime_ortools_pct": 83.0,
+        "checker_pass_rate_pct": 100.0,
+        "latency_p50_ms": 2001.53,
+        "latency_p95_ms": 2008.77
+      },
+      {
+        "stops": 10,
+        "trials": 20,
+        "fifo_km": 127.36,
+        "regional_fifo_km": 108.91,
+        "nearest_neighbor_km": 88.82,
+        "ortools_km": 77.83,
+        "savings_vs_fifo_pct": 38.34,
+        "savings_vs_regional_pct": 28.67,
+        "savings_vs_nn_pct": 12.37,
+        "win_rate_vs_nn_pct": 100.0,
+        "win_rate_vs_fifo_pct": 100.0,
+        "weight_util_pct": 78.4,
+        "volume_util_pct": 81.0,
+        "ontime_fifo_pct": 28.5,
+        "ontime_regional_pct": 47.5,
+        "ontime_nn_pct": 67.0,
+        "ontime_ortools_pct": 52.5,
+        "checker_pass_rate_pct": 100.0,
+        "latency_p50_ms": 2001.66,
+        "latency_p95_ms": 2003.08
+      },
+      {
+        "stops": 15,
+        "trials": 20,
+        "fifo_km": 210.62,
+        "regional_fifo_km": 149.44,
+        "nearest_neighbor_km": 115.9,
+        "ortools_km": 100.5,
+        "savings_vs_fifo_pct": 51.75,
+        "savings_vs_regional_pct": 32.63,
+        "savings_vs_nn_pct": 12.84,
+        "win_rate_vs_nn_pct": 100.0,
+        "win_rate_vs_fifo_pct": 100.0,
+        "weight_util_pct": 80.2,
+        "volume_util_pct": 82.1,
+        "ontime_fifo_pct": 18.7,
+        "ontime_regional_pct": 36.7,
+        "ontime_nn_pct": 52.0,
+        "ontime_ortools_pct": 38.3,
+        "checker_pass_rate_pct": 100.0,
+        "latency_p50_ms": 2001.43,
+        "latency_p95_ms": 2002.01
+      },
+      {
+        "stops": 20,
+        "trials": 20,
+        "fifo_km": 277.15,
+        "regional_fifo_km": 178.58,
+        "nearest_neighbor_km": 130.99,
+        "ortools_km": 111.92,
+        "savings_vs_fifo_pct": 59.25,
+        "savings_vs_regional_pct": 37.21,
+        "savings_vs_nn_pct": 14.36,
+        "win_rate_vs_nn_pct": 100.0,
+        "win_rate_vs_fifo_pct": 100.0,
+        "weight_util_pct": 79.1,
+        "volume_util_pct": 78.6,
+        "ontime_fifo_pct": 14.5,
+        "ontime_regional_pct": 28.0,
+        "ontime_nn_pct": 39.8,
+        "ontime_ortools_pct": 36.5,
+        "checker_pass_rate_pct": 100.0,
+        "latency_p50_ms": 2000.97,
+        "latency_p95_ms": 2002.9
+      },
+      {
+        "stops": 30,
+        "trials": 20,
+        "fifo_km": 411.63,
+        "regional_fifo_km": 248.15,
+        "nearest_neighbor_km": 164.59,
+        "ortools_km": 137.97,
+        "savings_vs_fifo_pct": 66.24,
+        "savings_vs_regional_pct": 44.21,
+        "savings_vs_nn_pct": 15.76,
+        "win_rate_vs_nn_pct": 100.0,
+        "win_rate_vs_fifo_pct": 100.0,
+        "weight_util_pct": 81.7,
+        "volume_util_pct": 80.5,
+        "ontime_fifo_pct": 11.7,
+        "ontime_regional_pct": 18.8,
+        "ontime_nn_pct": 29.7,
+        "ontime_ortools_pct": 26.7,
+        "checker_pass_rate_pct": 100.0,
+        "latency_p50_ms": 2001.16,
+        "latency_p95_ms": 2002.51
+      },
+      {
+        "stops": 50,
+        "trials": 20,
+        "fifo_km": 676.33,
+        "regional_fifo_km": 389.42,
+        "nearest_neighbor_km": 201.75,
+        "ortools_km": 173.27,
+        "savings_vs_fifo_pct": 74.28,
+        "savings_vs_regional_pct": 55.4,
+        "savings_vs_nn_pct": 13.93,
+        "win_rate_vs_nn_pct": 100.0,
+        "win_rate_vs_fifo_pct": 100.0,
+        "weight_util_pct": 79.2,
+        "volume_util_pct": 78.2,
+        "ontime_fifo_pct": 6.8,
+        "ontime_regional_pct": 10.1,
+        "ontime_nn_pct": 20.7,
+        "ontime_ortools_pct": 17.9,
+        "checker_pass_rate_pct": 100.0,
+        "latency_p50_ms": 2001.35,
+        "latency_p95_ms": 2001.74
+      }
+    ],
+    "held_karp_check": [
+      {
+        "stops": 10,
+        "trials": 5,
+        "mean_gap_vs_exact_pct": 0.0,
+        "max_gap_vs_exact_pct": 0.0,
+        "held_karp_ms_mean": 5.39,
+        "ortools_ms_mean": 2001.06
+      },
+      {
+        "stops": 12,
+        "trials": 5,
+        "mean_gap_vs_exact_pct": 0.0,
+        "max_gap_vs_exact_pct": 0.0,
+        "held_karp_ms_mean": 31.2,
+        "ortools_ms_mean": 2001.21
+      },
+      {
+        "stops": 14,
+        "trials": 5,
+        "mean_gap_vs_exact_pct": 0.0,
+        "max_gap_vs_exact_pct": 0.0,
+        "held_karp_ms_mean": 166.79,
+        "ortools_ms_mean": 2001.21
+      }
+    ]
+  },
+  "r2": {
+    "status": "COMPLETED",
+    "instances": [
+      {
+        "name": "eil51",
+        "nodes": 51,
+        "bks": 426,
+        "fifo_dist": 1308,
+        "fifo_gap_pct": 207.04,
+        "nn_dist": 511,
+        "nn_gap_pct": 19.95,
+        "ortools_2s_dist": 432,
+        "ortools_2s_gap_pct": 1.41,
+        "ortools_2s_ms": 2000.6,
+        "ortools_5s_dist": 432,
+        "ortools_5s_gap_pct": 1.41,
+        "ortools_5s_ms": 5000.6
+      },
+      {
+        "name": "berlin52",
+        "nodes": 52,
+        "bks": 7542,
+        "fifo_dist": 22205,
+        "fifo_gap_pct": 194.42,
+        "nn_dist": 8980,
+        "nn_gap_pct": 19.07,
+        "ortools_2s_dist": 7902,
+        "ortools_2s_gap_pct": 4.77,
+        "ortools_2s_ms": 2001.3,
+        "ortools_5s_dist": 7902,
+        "ortools_5s_gap_pct": 4.77,
+        "ortools_5s_ms": 5001.7
+      },
+      {
+        "name": "st70",
+        "nodes": 70,
+        "bks": 675,
+        "fifo_dist": 3410,
+        "fifo_gap_pct": 405.19,
+        "nn_dist": 830,
+        "nn_gap_pct": 22.96,
+        "ortools_2s_dist": 683,
+        "ortools_2s_gap_pct": 1.19,
+        "ortools_2s_ms": 2001.2,
+        "ortools_5s_dist": 683,
+        "ortools_5s_gap_pct": 1.19,
+        "ortools_5s_ms": 5000.7
+      },
+      {
+        "name": "eil76",
+        "nodes": 76,
+        "bks": 538,
+        "fifo_dist": 1969,
+        "fifo_gap_pct": 265.99,
+        "nn_dist": 642,
+        "nn_gap_pct": 19.33,
+        "ortools_2s_dist": 542,
+        "ortools_2s_gap_pct": 0.74,
+        "ortools_2s_ms": 2001.5,
+        "ortools_5s_dist": 542,
+        "ortools_5s_gap_pct": 0.74,
+        "ortools_5s_ms": 5001.0
+      },
+      {
+        "name": "pr76",
+        "nodes": 76,
+        "bks": 108159,
+        "fifo_dist": 150781,
+        "fifo_gap_pct": 39.41,
+        "nn_dist": 153462,
+        "nn_gap_pct": 41.89,
+        "ortools_2s_dist": 110948,
+        "ortools_2s_gap_pct": 2.58,
+        "ortools_2s_ms": 2001.4,
+        "ortools_5s_dist": 109787,
+        "ortools_5s_gap_pct": 1.51,
+        "ortools_5s_ms": 5001.2
+      },
+      {
+        "name": "kroA100",
+        "nodes": 100,
+        "bks": 21282,
+        "fifo_dist": 191387,
+        "fifo_gap_pct": 799.29,
+        "nn_dist": 27807,
+        "nn_gap_pct": 30.66,
+        "ortools_2s_dist": 21460,
+        "ortools_2s_gap_pct": 0.84,
+        "ortools_2s_ms": 2001.2,
+        "ortools_5s_dist": 21379,
+        "ortools_5s_gap_pct": 0.46,
+        "ortools_5s_ms": 5001.3
+      }
+    ],
+    "mean_gap_fifo_pct": 318.56,
+    "mean_gap_nn_pct": 25.64,
+    "mean_gap_ortools_2s_pct": 1.92,
+    "mean_gap_ortools_5s_pct": 1.68
+  },
+  "r3": {
+    "status": "COMPLETED",
+    "metaheuristic_comparison": [
+      {
+        "stops": 20,
+        "metaheuristic": "PCA_ONLY",
+        "is_production_default": false,
+        "mean_km": 117.34,
+        "mean_ms": 13.16,
+        "p95_ms": 18.95
+      },
+      {
+        "stops": 20,
+        "metaheuristic": "GREEDY_DESCENT",
+        "is_production_default": false,
+        "mean_km": 117.34,
+        "mean_ms": 13.78,
+        "p95_ms": 17.37
+      },
+      {
+        "stops": 20,
+        "metaheuristic": "GUIDED_LOCAL_SEARCH",
+        "is_production_default": true,
+        "mean_km": 114.9,
+        "mean_ms": 2004.69,
+        "p95_ms": 2017.99
+      },
+      {
+        "stops": 20,
+        "metaheuristic": "SIMULATED_ANNEALING",
+        "is_production_default": false,
+        "mean_km": 116.2,
+        "mean_ms": 2001.08,
+        "p95_ms": 2001.36
+      },
+      {
+        "stops": 35,
+        "metaheuristic": "PCA_ONLY",
+        "is_production_default": false,
+        "mean_km": 146.7,
+        "mean_ms": 53.35,
+        "p95_ms": 76.05
+      },
+      {
+        "stops": 35,
+        "metaheuristic": "GREEDY_DESCENT",
+        "is_production_default": false,
+        "mean_km": 146.7,
+        "mean_ms": 53.64,
+        "p95_ms": 79.21
+      },
+      {
+        "stops": 35,
+        "metaheuristic": "GUIDED_LOCAL_SEARCH",
+        "is_production_default": true,
+        "mean_km": 145.73,
+        "mean_ms": 2000.85,
+        "p95_ms": 2001.13
+      },
+      {
+        "stops": 35,
+        "metaheuristic": "SIMULATED_ANNEALING",
+        "is_production_default": false,
+        "mean_km": 147.96,
+        "mean_ms": 2000.83,
+        "p95_ms": 2001.23
+      },
+      {
+        "stops": 50,
+        "metaheuristic": "PCA_ONLY",
+        "is_production_default": false,
+        "mean_km": 175.56,
+        "mean_ms": 94.46,
+        "p95_ms": 130.07
+      },
+      {
+        "stops": 50,
+        "metaheuristic": "GREEDY_DESCENT",
+        "is_production_default": false,
+        "mean_km": 175.56,
+        "mean_ms": 102.52,
+        "p95_ms": 134.65
+      },
+      {
+        "stops": 50,
+        "metaheuristic": "GUIDED_LOCAL_SEARCH",
+        "is_production_default": true,
+        "mean_km": 172.43,
+        "mean_ms": 2001.01,
+        "p95_ms": 2001.34
+      },
+      {
+        "stops": 50,
+        "metaheuristic": "SIMULATED_ANNEALING",
+        "is_production_default": false,
+        "mean_km": 177.89,
+        "mean_ms": 2000.98,
+        "p95_ms": 2001.26
+      }
+    ],
+    "time_budget_tradeoff": [
+      {
+        "stops": 35,
+        "time_limit_ms": 200,
+        "mean_km": 146.7,
+        "mean_ms": 200.9
+      },
+      {
+        "stops": 35,
+        "time_limit_ms": 500,
+        "mean_km": 146.67,
+        "mean_ms": 500.7
+      },
+      {
+        "stops": 35,
+        "time_limit_ms": 1000,
+        "mean_km": 145.73,
+        "mean_ms": 1000.7
+      },
+      {
+        "stops": 35,
+        "time_limit_ms": 2000,
+        "mean_km": 145.73,
+        "mean_ms": 2000.9
+      },
+      {
+        "stops": 35,
+        "time_limit_ms": 5000,
+        "mean_km": 145.43,
+        "mean_ms": 5000.9
+      },
+      {
+        "stops": 50,
+        "time_limit_ms": 200,
+        "mean_km": 174.35,
+        "mean_ms": 201.0
+      },
+      {
+        "stops": 50,
+        "time_limit_ms": 500,
+        "mean_km": 174.28,
+        "mean_ms": 500.9
+      },
+      {
+        "stops": 50,
+        "time_limit_ms": 1000,
+        "mean_km": 173.93,
+        "mean_ms": 1000.9
+      },
+      {
+        "stops": 50,
+        "time_limit_ms": 2000,
+        "mean_km": 172.43,
+        "mean_ms": 2001.0
+      },
+      {
+        "stops": 50,
+        "time_limit_ms": 5000,
+        "mean_km": 171.5,
+        "mean_ms": 5001.0
+      }
+    ]
+  },
+  "r4": {
+    "status": "COMPLETED",
+    "total": 12,
+    "passed": 12,
+    "failed": 0,
+    "cases": [
+      {
+        "case_id": "EDGE_ZERO_STOPS",
+        "category": "SOLVER_BOUNDARY",
+        "description": "0 điểm dừng -> trả về FEASIBLE, quãng đường 0.0m",
+        "passed": true,
+        "latency_ms": 0.03,
+        "detail": "status=FEASIBLE, dist=0.0"
+      },
+      {
+        "case_id": "EDGE_SINGLE_STOP",
+        "category": "SOLVER_BOUNDARY",
+        "description": "1 điểm dừng -> trả về OPTIMAL, tổng quãng đường khứ hồi chính xác",
+        "passed": true,
+        "latency_ms": 0.04,
+        "detail": "status=OPTIMAL, dist=15628.0m"
+      },
+      {
+        "case_id": "EDGE_EXACT_CAPACITY_100PCT",
+        "category": "CAPACITY_CONSTRAINT",
+        "description": "Tổng trọng lượng & thể tích chạm đúng 100.0% sức chứa xe",
+        "passed": true,
+        "latency_ms": 2001.71,
+        "detail": "status=OPTIMAL"
+      },
+      {
+        "case_id": "EDGE_OVER_WEIGHT_ONLY",
+        "category": "CAPACITY_CONSTRAINT",
+        "description": "Vượt trọng lượng (1050kg > 1000kg) dù thể tích đạt (4.0m3 <= 8.0m3) -> INFEASIBLE",
+        "passed": true,
+        "latency_ms": 0.06,
+        "detail": "status=INFEASIBLE"
+      },
+      {
+        "case_id": "EDGE_OVER_VOLUME_ONLY",
+        "category": "CAPACITY_CONSTRAINT",
+        "description": "Hàng nhẹ nhưng cồng kềnh vượt thể tích (8.5m3 > 8.0m3) dù trọng lượng đạt -> INFEASIBLE",
+        "passed": true,
+        "latency_ms": 0.04,
+        "detail": "status=INFEASIBLE"
+      },
+      {
+        "case_id": "EDGE_COLOCATED_50M",
+        "category": "ENGINE_CONSOLIDATION",
+        "description": "2 điểm cách nhau <= 50m trong tuyến 8 điểm phải được gộp đi liền kề nhau",
+        "passed": true,
+        "latency_ms": 2491.48,
+        "detail": "positions=(5, 4) adjacent=True"
+      },
+      {
+        "case_id": "EDGE_VIETNAM_CORRIDOR_NS",
+        "category": "VIETNAM_CORRIDOR",
+        "description": "Tuyến liên miền TP.HCM -> Đà Nẵng -> Hà Nội đi qua hành lang QL1A, không cắt qua Lào/Campuchia",
+        "passed": true,
+        "latency_ms": 37.9,
+        "detail": "corridor_active=True, pts=15, dist_km=1728.5"
+      },
+      {
+        "case_id": "EDGE_OSRM_FALLBACK",
+        "category": "RESILIENCE",
+        "description": "Khi OSRM lỗi/unreachable, ResilientDistanceService tự fallback sang Haversine",
+        "passed": true,
+        "latency_ms": 20.39,
+        "detail": "provider=Haversine Distance (Fail-safe Fallback), is_fallback=True"
+      },
+      {
+        "case_id": "EDGE_CHECKER_MISSING_STOP",
+        "category": "SOLUTION_CHECKER",
+        "description": "SolutionChecker phát hiện thiếu điểm dừng trong hoán vị (Negative test)",
+        "passed": true,
+        "latency_ms": 0.02,
+        "detail": "Số lượng điểm dừng không khớp: mong đợi 4, thực tế 3.; Thiếu các điểm dừng: [4]."
+      },
+      {
+        "case_id": "EDGE_CHECKER_DUPLICATE_STOP",
+        "category": "SOLUTION_CHECKER",
+        "description": "SolutionChecker phát hiện lặp điểm dừng trong hoán vị (Negative test)",
+        "passed": true,
+        "latency_ms": 0.01,
+        "detail": "Thiếu các điểm dừng: [4]."
+      },
+      {
+        "case_id": "EDGE_CHECKER_OVER_WEIGHT",
+        "category": "SOLUTION_CHECKER",
+        "description": "SolutionChecker phát hiện tổng tải trọng vượt giới hạn xe (Negative test)",
+        "passed": true,
+        "latency_ms": 0.01,
+        "detail": "Quá tải trọng: tổng 1100.0kg > sức chứa 1000.0kg."
+      },
+      {
+        "case_id": "EDGE_CHECKER_OVER_VOLUME",
+        "category": "SOLUTION_CHECKER",
+        "description": "SolutionChecker phát hiện tổng thể tích vượt giới hạn xe (Negative test)",
+        "passed": true,
+        "latency_ms": 0.01,
+        "detail": "Quá thể tích: tổng 9.00m3 > sức chứa 8.00m3."
+      }
+    ]
+  },
+  "r5": {
+    "status": "COMPLETED",
+    "size_scaling": [
+      {
+        "stops": 5,
+        "matrix_ms_mean": 0.12,
+        "solver_p50_ms": 2001.05,
+        "solver_p95_ms": 2002.07,
+        "solver_max_ms": 2002.67,
+        "under_5s_sla": true
+      },
+      {
+        "stops": 10,
+        "matrix_ms_mean": 0.43,
+        "solver_p50_ms": 2001.18,
+        "solver_p95_ms": 2001.66,
+        "solver_max_ms": 2001.75,
+        "under_5s_sla": true
+      },
+      {
+        "stops": 20,
+        "matrix_ms_mean": 1.18,
+        "solver_p50_ms": 2001.23,
+        "solver_p95_ms": 2003.03,
+        "solver_max_ms": 2004.22,
+        "under_5s_sla": true
+      },
+      {
+        "stops": 30,
+        "matrix_ms_mean": 2.64,
+        "solver_p50_ms": 2000.83,
+        "solver_p95_ms": 2003.68,
+        "solver_max_ms": 2005.76,
+        "under_5s_sla": true
+      },
+      {
+        "stops": 50,
+        "matrix_ms_mean": 7.24,
+        "solver_p50_ms": 2001.06,
+        "solver_p95_ms": 2001.54,
+        "solver_max_ms": 2001.72,
+        "under_5s_sla": true
+      },
+      {
+        "stops": 75,
+        "matrix_ms_mean": 17.56,
+        "solver_p50_ms": 2001.43,
+        "solver_p95_ms": 2001.92,
+        "solver_max_ms": 2002.01,
+        "under_5s_sla": true
+      },
+      {
+        "stops": 100,
+        "matrix_ms_mean": 28.5,
+        "solver_p50_ms": 2001.11,
+        "solver_p95_ms": 2002.38,
+        "solver_max_ms": 2003.11,
+        "under_5s_sla": true
+      }
+    ],
+    "concurrency_batch": [
+      {
+        "workers": 1,
+        "routes": 50,
+        "wall_time_s": 100.106,
+        "throughput_routes_per_s": 0.5,
+        "speedup": 1.0,
+        "p50_ms": 2001.95,
+        "p95_ms": 2002.89
+      },
+      {
+        "workers": 2,
+        "routes": 50,
+        "wall_time_s": 51.558,
+        "throughput_routes_per_s": 0.97,
+        "speedup": 1.94,
+        "p50_ms": 2002.55,
+        "p95_ms": 2003.55
+      },
+      {
+        "workers": 4,
+        "routes": 50,
+        "wall_time_s": 28.821,
+        "throughput_routes_per_s": 1.73,
+        "speedup": 3.47,
+        "p50_ms": 2003.31,
+        "p95_ms": 2025.11
+      },
+      {
+        "workers": 8,
+        "routes": 50,
+        "wall_time_s": 18.619,
+        "throughput_routes_per_s": 2.69,
+        "speedup": 5.38,
+        "p50_ms": 2006.6,
+        "p95_ms": 2025.81
+      }
+    ]
+  }
+}
