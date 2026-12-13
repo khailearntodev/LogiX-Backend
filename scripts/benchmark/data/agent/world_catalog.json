@@ -1,0 +1,1206 @@
+{
+  "tenant": {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "code": "LOGIX-VN",
+    "name": "LogiX Logistics Vietnam",
+    "status": "ACTIVE",
+    "legalProfile": {
+      "legalName": "Công ty Cổ phần Logistics LogiX Việt Nam",
+      "addressLine": "120 Nguyễn Văn Linh, Tân Thuận Tây",
+      "district": "Quận 7",
+      "province": "TP. Hồ Chí Minh"
+    },
+    "aiInstructions": {
+      "enabled": true,
+      "isDefault": false,
+      "customInstructions": "Ưu tiên giải thích ngắn gọn bằng tiếng Việt theo số liệu thực từ công cụ.",
+      "version": 1
+    }
+  },
+  "secondary_tenant_id": "22222222-2222-4222-8222-222222222222",
+  "actors": {
+    "ops_manager": {
+      "user_id": "10000000-0001-4000-8000-000000000001",
+      "display_name": "Lê Minh Quản",
+      "tenant_id": "11111111-1111-4111-8111-111111111111",
+      "role": "OWNER",
+      "is_super_admin": false,
+      "permissions": [
+        "*"
+      ]
+    },
+    "warehouse_staff": {
+      "user_id": "10000000-0002-4000-8000-000000000002",
+      "display_name": "Phạm Thị Kho",
+      "tenant_id": "11111111-1111-4111-8111-111111111111",
+      "role": "MEMBER",
+      "is_super_admin": false,
+      "permissions": [
+        "inventory:stock:read",
+        "inventory:warehouse:read",
+        "order:sales-order:read",
+        "fulfillment:shipment:read",
+        "transport:trip:read",
+        "forecast:read"
+      ]
+    },
+    "driver_actor": {
+      "user_id": "10000000-0003-4000-8000-000000000003",
+      "display_name": "Nguyễn Văn Hùng",
+      "tenant_id": "11111111-1111-4111-8111-111111111111",
+      "role": "DRIVER",
+      "is_super_admin": false,
+      "permissions": [
+        "transport:driver:read",
+        "transport:driver:update"
+      ]
+    },
+    "super_admin": {
+      "user_id": "10000000-0004-4000-8000-000000000004",
+      "display_name": "System Super Administrator",
+      "tenant_id": "11111111-1111-4111-8111-111111111111",
+      "role": "SUPER_ADMIN",
+      "is_super_admin": true,
+      "permissions": [
+        "*"
+      ]
+    },
+    "viewer_actor": {
+      "user_id": "10000000-0005-4000-8000-000000000005",
+      "display_name": "Trần Kiểm Toán",
+      "tenant_id": "11111111-1111-4111-8111-111111111111",
+      "role": "VIEWER",
+      "is_super_admin": false,
+      "permissions": [
+        "order:sales-order:read",
+        "inventory:stock:read",
+        "inventory:warehouse:read",
+        "forecast:read"
+      ]
+    }
+  },
+  "members": [
+    {
+      "id": "10000001-0001-4000-8000-000000000001",
+      "userId": "10000000-0001-4000-8000-000000000001",
+      "displayName": "Lê Minh Quản",
+      "status": "ACTIVE",
+      "primaryRole": "OWNER",
+      "roles": [
+        {
+          "id": "20000001-0001-4000-8000-000000000001",
+          "code": "OWNER",
+          "name": "Chủ sở hữu",
+          "isSystem": true
+        }
+      ]
+    },
+    {
+      "id": "10000001-0002-4000-8000-000000000002",
+      "userId": "10000000-0002-4000-8000-000000000002",
+      "displayName": "Phạm Thị Kho",
+      "status": "ACTIVE",
+      "primaryRole": "MEMBER",
+      "roles": [
+        {
+          "id": "20000001-0002-4000-8000-000000000002",
+          "code": "WAREHOUSE_STAFF",
+          "name": "Nhân viên kho",
+          "isSystem": false
+        }
+      ]
+    },
+    {
+      "id": "10000001-0003-4000-8000-000000000003",
+      "userId": "10000000-0003-4000-8000-000000000003",
+      "displayName": "Nguyễn Văn Hùng",
+      "status": "ACTIVE",
+      "primaryRole": "DRIVER",
+      "roles": [
+        {
+          "id": "20000001-0003-4000-8000-000000000003",
+          "code": "DRIVER",
+          "name": "Tài xế",
+          "isSystem": true
+        }
+      ]
+    }
+  ],
+  "roles": [
+    {
+      "id": "20000001-0001-4000-8000-000000000001",
+      "code": "OWNER",
+      "name": "Chủ sở hữu",
+      "description": "Toàn quyền tổ chức",
+      "isSystem": true,
+      "memberCount": 1,
+      "permissionCount": 32
+    },
+    {
+      "id": "20000001-0002-4000-8000-000000000002",
+      "code": "WAREHOUSE_STAFF",
+      "name": "Nhân viên kho",
+      "description": "Xem tồn kho và đơn hàng",
+      "isSystem": false,
+      "memberCount": 1,
+      "permissionCount": 6
+    },
+    {
+      "id": "20000001-0003-4000-8000-000000000003",
+      "code": "DRIVER",
+      "name": "Tài xế",
+      "description": "Nhận và xác nhận điểm giao",
+      "isSystem": true,
+      "memberCount": 1,
+      "permissionCount": 2
+    }
+  ],
+  "warehouses": [
+    {
+      "id": "aaaaaaaa-0001-4000-8000-000000000001",
+      "code": "KHO-HCM-01",
+      "name": "Kho Trung tâm TP.HCM",
+      "addressLine": "KCN Tân Bình, Tây Thạnh",
+      "ward": "Tây Thạnh",
+      "district": "Tân Phú",
+      "province": "TP. Hồ Chí Minh",
+      "status": "ACTIVE",
+      "aliases": [
+        "hcm",
+        "sài gòn",
+        "sai gon",
+        "tphcm",
+        "miền nam",
+        "nam"
+      ]
+    },
+    {
+      "id": "aaaaaaaa-0002-4000-8000-000000000002",
+      "code": "KHO-HN-01",
+      "name": "Kho Phân Phối Hà Nội",
+      "addressLine": "KCN Bắc Thăng Long",
+      "ward": "Kim Chung",
+      "district": "Đông Anh",
+      "province": "Hà Nội",
+      "status": "ACTIVE",
+      "aliases": [
+        "hn",
+        "hà nội",
+        "ha noi",
+        "miền bắc",
+        "ngoài bắc",
+        "bắc"
+      ]
+    },
+    {
+      "id": "aaaaaaaa-0003-4000-8000-000000000003",
+      "code": "KHO-HP-01",
+      "name": "Kho Logistics Cảng Hải Phòng",
+      "addressLine": "Đình Vũ, Đông Hải 2",
+      "ward": "Đông Hải 2",
+      "district": "Hải An",
+      "province": "Hải Phòng",
+      "status": "ACTIVE",
+      "aliases": [
+        "hp",
+        "hải phòng",
+        "hai phong",
+        "cảng"
+      ]
+    }
+  ],
+  "products": [
+    {
+      "id": "bbbbbbbb-0001-4000-8000-000000000001",
+      "sku": "SP-GAO-25K",
+      "name": "Bao gạo sạch ST25 25kg",
+      "baseUnit": "BAO",
+      "weight": "25.000",
+      "volume": "0.040",
+      "status": "ACTIVE"
+    },
+    {
+      "id": "bbbbbbbb-0002-4000-8000-000000000002",
+      "sku": "SP-BL-40K",
+      "name": "Bột trét tường nội ngoại thất Jotun 40kg",
+      "baseUnit": "BAO",
+      "weight": "40.000",
+      "volume": "0.055",
+      "status": "ACTIVE"
+    },
+    {
+      "id": "bbbbbbbb-0003-4000-8000-000000000003",
+      "sku": "SP-SN-18L",
+      "name": "Sơn nước ngoại thất Dulux 18L",
+      "baseUnit": "THUNG",
+      "weight": "24.500",
+      "volume": "0.032",
+      "status": "ACTIVE"
+    },
+    {
+      "id": "bbbbbbbb-0004-4000-8000-000000000004",
+      "sku": "SP-XM-50K",
+      "name": "Xi măng Hà Tiên PCB40 50kg",
+      "baseUnit": "BAO",
+      "weight": "50.000",
+      "volume": "0.045",
+      "status": "ACTIVE"
+    }
+  ],
+  "customers": [
+    {
+      "id": "cccccccc-0001-4000-8000-000000000001",
+      "code": "KH-MINHAN",
+      "name": "Công ty TNHH Minh An",
+      "status": "ACTIVE"
+    },
+    {
+      "id": "cccccccc-0002-4000-8000-000000000002",
+      "code": "KH-HOAPHAT",
+      "name": "Tập đoàn Xây dựng Hòa Phát",
+      "status": "ACTIVE"
+    },
+    {
+      "id": "cccccccc-0003-4000-8000-000000000003",
+      "code": "KH-SAIGONCO",
+      "name": "Siêu thị Saigon Co.op",
+      "status": "ACTIVE"
+    }
+  ],
+  "customer_addresses": {
+    "cccccccc-0001-4000-8000-000000000001": [
+      {
+        "id": "ccccdddd-0001-4000-8000-000000000001",
+        "addressType": "SHIPPING",
+        "status": "ACTIVE",
+        "isDefault": true,
+        "addressLine": "45 Lê Lợi, Q.1, TP.HCM"
+      }
+    ],
+    "cccccccc-0002-4000-8000-000000000002": [
+      {
+        "id": "ccccdddd-0002-4000-8000-000000000002",
+        "addressType": "SHIPPING",
+        "status": "ACTIVE",
+        "isDefault": true,
+        "addressLine": "66 Nguyễn Du, Hai Bà Trưng, Hà Nội"
+      }
+    ],
+    "cccccccc-0003-4000-8000-000000000003": [
+      {
+        "id": "ccccdddd-0003-4000-8000-000000000003",
+        "addressType": "SHIPPING",
+        "status": "ACTIVE",
+        "isDefault": true,
+        "addressLine": "199 Nguyễn Thái Học, Q.1, TP.HCM"
+      }
+    ]
+  },
+  "vehicles": [
+    {
+      "id": "f1111111-0001-4000-8000-000000000001",
+      "code": "VEH-51C-88901",
+      "licensePlate": "51C-889.01",
+      "capacityWeight": "5000.000",
+      "capacityVolume": "22.000",
+      "status": "ACTIVE"
+    },
+    {
+      "id": "f1111111-0002-4000-8000-000000000002",
+      "code": "VEH-29H-44512",
+      "licensePlate": "29H-445.12",
+      "capacityWeight": "3500.000",
+      "capacityVolume": "16.000",
+      "status": "ACTIVE"
+    }
+  ],
+  "drivers": [
+    {
+      "id": "f2222222-0001-4000-8000-000000000001",
+      "code": "DRV-01",
+      "userId": "10000000-0003-4000-8000-000000000003",
+      "displayName": "Nguyễn Văn Hùng",
+      "licenseExpiry": "2029-05-20",
+      "status": "ACTIVE"
+    },
+    {
+      "id": "f2222222-0002-4000-8000-000000000002",
+      "code": "DRV-02",
+      "userId": "10000000-0099-4000-8000-000000000099",
+      "displayName": "Trần Minh Tâm",
+      "licenseExpiry": "2028-11-10",
+      "status": "ACTIVE"
+    }
+  ],
+  "balances": [
+    {
+      "id": "30000001-0001-4000-8000-000000000001",
+      "warehouseId": "aaaaaaaa-0001-4000-8000-000000000001",
+      "productId": "bbbbbbbb-0001-4000-8000-000000000001",
+      "onHandQuantity": "520.000",
+      "reservedQuantity": "40.000",
+      "availableQuantity": "480.000",
+      "lowStockThreshold": "100.000",
+      "isLowStock": false,
+      "updatedAt": "2026-12-10T08:00:00+00:00"
+    },
+    {
+      "id": "30000001-0002-4000-8000-000000000002",
+      "warehouseId": "aaaaaaaa-0001-4000-8000-000000000001",
+      "productId": "bbbbbbbb-0003-4000-8000-000000000003",
+      "onHandQuantity": "110.000",
+      "reservedQuantity": "15.000",
+      "availableQuantity": "95.000",
+      "lowStockThreshold": "120.000",
+      "isLowStock": true,
+      "updatedAt": "2026-12-10T08:00:00+00:00"
+    },
+    {
+      "id": "30000001-0003-4000-8000-000000000003",
+      "warehouseId": "aaaaaaaa-0001-4000-8000-000000000001",
+      "productId": "bbbbbbbb-0004-4000-8000-000000000004",
+      "onHandQuantity": "40.000",
+      "reservedQuantity": "10.000",
+      "availableQuantity": "30.000",
+      "lowStockThreshold": "80.000",
+      "isLowStock": true,
+      "updatedAt": "2026-12-10T08:00:00+00:00"
+    },
+    {
+      "id": "30000001-0004-4000-8000-000000000004",
+      "warehouseId": "aaaaaaaa-0002-4000-8000-000000000002",
+      "productId": "bbbbbbbb-0002-4000-8000-000000000002",
+      "onHandQuantity": "300.000",
+      "reservedQuantity": "20.000",
+      "availableQuantity": "280.000",
+      "lowStockThreshold": "350.000",
+      "isLowStock": true,
+      "updatedAt": "2026-12-10T08:00:00+00:00"
+    },
+    {
+      "id": "30000001-0005-4000-8000-000000000005",
+      "warehouseId": "aaaaaaaa-0003-4000-8000-000000000003",
+      "productId": "bbbbbbbb-0001-4000-8000-000000000001",
+      "onHandQuantity": "680.000",
+      "reservedQuantity": "30.000",
+      "availableQuantity": "650.000",
+      "lowStockThreshold": "150.000",
+      "isLowStock": false,
+      "updatedAt": "2026-12-10T08:00:00+00:00"
+    }
+  ],
+  "movements": [
+    {
+      "id": "40000001-0001-4000-8000-000000000001",
+      "warehouseId": "aaaaaaaa-0001-4000-8000-000000000001",
+      "productId": "bbbbbbbb-0001-4000-8000-000000000001",
+      "movementType": "INBOUND_RECEIPT",
+      "quantityDelta": "+200.000",
+      "beforeOnHand": "320.000",
+      "afterOnHand": "520.000",
+      "referenceType": "STOCK_RECEIPT",
+      "referenceId": "41000001-0001-4000-8000-000000000001",
+      "reason": "Nhập bổ sung lô gạo ST25",
+      "occurredAt": "2026-12-10T03:00:00+00:00"
+    },
+    {
+      "id": "40000001-0002-4000-8000-000000000002",
+      "warehouseId": "aaaaaaaa-0002-4000-8000-000000000002",
+      "productId": "bbbbbbbb-0002-4000-8000-000000000002",
+      "movementType": "MANUAL_ADJUSTMENT",
+      "quantityDelta": "-15.000",
+      "beforeOnHand": "315.000",
+      "afterOnHand": "300.000",
+      "referenceType": "MANUAL_ADJUSTMENT",
+      "referenceId": "41000001-0002-4000-8000-000000000002",
+      "reason": "Kiểm kê hao hụt bao bì",
+      "occurredAt": "2026-12-09T20:00:00+00:00"
+    }
+  ],
+  "orders": [
+    {
+      "id": "dddddddd-0001-4000-8000-000000000001",
+      "orderNumber": "SO-2026-001",
+      "status": "DRAFT",
+      "customerId": "cccccccc-0001-4000-8000-000000000001",
+      "customerCode": "KH-MINHAN",
+      "customerName": "Công ty TNHH Minh An",
+      "warehouseId": "aaaaaaaa-0001-4000-8000-000000000001",
+      "warehouseCode": "KHO-HCM-01",
+      "warehouseName": "Kho Trung tâm TP.HCM",
+      "totalQuantity": "25.000",
+      "totalWeight": "620.000",
+      "totalVolume": "0.920",
+      "createdAt": "2026-12-10T02:00:00+00:00",
+      "version": 2,
+      "confirmedAt": null,
+      "canceledAt": null,
+      "lines": [
+        {
+          "id": "d1000001-0001-4000-8000-000000000001",
+          "lineNumber": 1,
+          "productId": "bbbbbbbb-0001-4000-8000-000000000001",
+          "skuSnapshot": "SP-GAO-25K",
+          "productNameSnapshot": "Bao gạo sạch ST25 25kg",
+          "unitSnapshot": "BAO",
+          "quantity": "20.000"
+        },
+        {
+          "id": "d1000001-0002-4000-8000-000000000002",
+          "lineNumber": 2,
+          "productId": "bbbbbbbb-0003-4000-8000-000000000003",
+          "skuSnapshot": "SP-SN-18L",
+          "productNameSnapshot": "Sơn nước ngoại thất Dulux 18L",
+          "unitSnapshot": "THUNG",
+          "quantity": "5.000"
+        }
+      ],
+      "sufficient_stock": true
+    },
+    {
+      "id": "dddddddd-0002-4000-8000-000000000002",
+      "orderNumber": "SO-2026-002",
+      "status": "CONFIRMED",
+      "customerId": "cccccccc-0002-4000-8000-000000000002",
+      "customerCode": "KH-HOAPHAT",
+      "customerName": "Tập đoàn Xây dựng Hòa Phát",
+      "warehouseId": "aaaaaaaa-0002-4000-8000-000000000002",
+      "warehouseCode": "KHO-HN-01",
+      "warehouseName": "Kho Phân Phối Hà Nội",
+      "totalQuantity": "40.000",
+      "totalWeight": "1600.000",
+      "totalVolume": "2.200",
+      "createdAt": "2026-12-09T08:00:00+00:00",
+      "version": 3,
+      "confirmedAt": "2026-12-09T12:00:00+00:00",
+      "canceledAt": null,
+      "lines": [
+        {
+          "id": "d1000002-0001-4000-8000-000000000001",
+          "lineNumber": 1,
+          "productId": "bbbbbbbb-0002-4000-8000-000000000002",
+          "skuSnapshot": "SP-BL-40K",
+          "productNameSnapshot": "Bột trét tường nội ngoại thất Jotun 40kg",
+          "unitSnapshot": "BAO",
+          "quantity": "40.000"
+        }
+      ],
+      "sufficient_stock": true
+    },
+    {
+      "id": "dddddddd-0003-4000-8000-000000000003",
+      "orderNumber": "SO-2026-003",
+      "status": "DRAFT",
+      "customerId": "cccccccc-0003-4000-8000-000000000003",
+      "customerCode": "KH-SAIGONCO",
+      "customerName": "Siêu thị Saigon Co.op",
+      "warehouseId": "aaaaaaaa-0001-4000-8000-000000000001",
+      "warehouseCode": "KHO-HCM-01",
+      "warehouseName": "Kho Trung tâm TP.HCM",
+      "totalQuantity": "50.000",
+      "totalWeight": "2500.000",
+      "totalVolume": "2.250",
+      "createdAt": "2026-12-10T06:00:00+00:00",
+      "version": 1,
+      "confirmedAt": null,
+      "canceledAt": null,
+      "lines": [
+        {
+          "id": "d1000003-0001-4000-8000-000000000001",
+          "lineNumber": 1,
+          "productId": "bbbbbbbb-0004-4000-8000-000000000004",
+          "skuSnapshot": "SP-XM-50K",
+          "productNameSnapshot": "Xi măng Hà Tiên PCB40 50kg",
+          "unitSnapshot": "BAO",
+          "quantity": "50.000"
+        }
+      ],
+      "sufficient_stock": false
+    }
+  ],
+  "shipments": [
+    {
+      "id": "eeeeeeee-0001-4000-8000-000000000001",
+      "shipmentNumber": "SHP-2026-001",
+      "orderId": "dddddddd-0002-4000-8000-000000000002",
+      "orderNumber": "SO-2026-002",
+      "orderVersion": 3,
+      "warehouseId": "aaaaaaaa-0002-4000-8000-000000000002",
+      "status": "READY_TO_SHIP",
+      "totalWeight": "1600.000",
+      "totalVolume": "2.200",
+      "version": 2,
+      "createdAt": "2026-12-09T17:00:00+00:00",
+      "deliveryAddressId": "ccccdddd-0002-4000-8000-000000000002",
+      "assignedTripId": null,
+      "items": [
+        {
+          "id": "e1000001-0001-4000-8000-000000000001",
+          "orderLineId": "d1000002-0001-4000-8000-000000000001",
+          "lineNumber": 1,
+          "productId": "bbbbbbbb-0002-4000-8000-000000000002",
+          "skuSnapshot": "SP-BL-40K",
+          "productNameSnapshot": "Bột trét tường nội ngoại thất Jotun 40kg",
+          "unitSnapshot": "BAO",
+          "quantity": "40.000",
+          "weight": "1600.000",
+          "volume": "2.200"
+        }
+      ]
+    },
+    {
+      "id": "eeeeeeee-0002-4000-8000-000000000002",
+      "shipmentNumber": "SHP-2026-002",
+      "orderId": "dddddddd-0002-4000-8000-000000000002",
+      "orderNumber": "SO-2026-002",
+      "orderVersion": 3,
+      "warehouseId": "aaaaaaaa-0001-4000-8000-000000000001",
+      "status": "PICKING",
+      "totalWeight": "500.000",
+      "totalVolume": "0.800",
+      "version": 1,
+      "createdAt": "2026-12-10T00:00:00+00:00",
+      "deliveryAddressId": "ccccdddd-0001-4000-8000-000000000001",
+      "assignedTripId": "f3333333-0001-4000-8000-000000000001",
+      "items": [
+        {
+          "id": "e1000002-0001-4000-8000-000000000001",
+          "orderLineId": "d1000001-0001-4000-8000-000000000001",
+          "lineNumber": 1,
+          "productId": "bbbbbbbb-0001-4000-8000-000000000001",
+          "skuSnapshot": "SP-GAO-25K",
+          "productNameSnapshot": "Bao gạo sạch ST25 25kg",
+          "unitSnapshot": "BAO",
+          "quantity": "20.000",
+          "weight": "500.000",
+          "volume": "0.800"
+        }
+      ]
+    }
+  ],
+  "trips": [
+    {
+      "id": "f3333333-0001-4000-8000-000000000001",
+      "tripNumber": "TRIP-2026-01",
+      "warehouseId": "aaaaaaaa-0001-4000-8000-000000000001",
+      "vehicleId": "f1111111-0001-4000-8000-000000000001",
+      "driverId": "f2222222-0001-4000-8000-000000000001",
+      "status": "DRAFT",
+      "plannedStartAt": "2026-12-11T07:30:00Z",
+      "totalWeight": "1850.000",
+      "totalVolume": "4.200",
+      "version": 2,
+      "totalStops": 3,
+      "completedStops": 0,
+      "approvedRoutePlanId": null,
+      "shipments": [
+        {
+          "id": "50000001-0001-4000-8000-000000000001",
+          "shipmentId": "eeeeeeee-0002-4000-8000-000000000002",
+          "orderId": "dddddddd-0002-4000-8000-000000000002",
+          "warehouseId": "aaaaaaaa-0001-4000-8000-000000000001",
+          "state": "ASSIGNED",
+          "weight": "500.000",
+          "volume": "0.800"
+        }
+      ],
+      "stops": [
+        {
+          "id": "51000001-0001-4000-8000-000000000001",
+          "shipmentId": "eeeeeeee-0002-4000-8000-000000000002",
+          "deliveryAddressId": "ccccdddd-0001-4000-8000-000000000001",
+          "latitude": 10.7769,
+          "longitude": 106.7009,
+          "weight": 600.0,
+          "volume": 1.2,
+          "plannedSequence": 1,
+          "approvedSequence": null,
+          "status": "PENDING"
+        },
+        {
+          "id": "51000001-0002-4000-8000-000000000002",
+          "shipmentId": "eeeeeeee-0002-4000-8000-000000000002",
+          "deliveryAddressId": "ccccdddd-0003-4000-8000-000000000003",
+          "latitude": 10.7685,
+          "longitude": 106.6948,
+          "weight": 650.0,
+          "volume": 1.5,
+          "plannedSequence": 2,
+          "approvedSequence": null,
+          "status": "PENDING"
+        },
+        {
+          "id": "51000001-0003-4000-8000-000000000003",
+          "shipmentId": "eeeeeeee-0002-4000-8000-000000000002",
+          "deliveryAddressId": "ccccdddd-0002-4000-8000-000000000002",
+          "latitude": 10.8012,
+          "longitude": 106.7145,
+          "weight": 600.0,
+          "volume": 1.5,
+          "plannedSequence": 3,
+          "approvedSequence": null,
+          "status": "PENDING"
+        }
+      ]
+    },
+    {
+      "id": "f3333333-0002-4000-8000-000000000002",
+      "tripNumber": "TRIP-2026-02",
+      "warehouseId": "aaaaaaaa-0002-4000-8000-000000000002",
+      "vehicleId": "f1111111-0002-4000-8000-000000000002",
+      "driverId": "f2222222-0001-4000-8000-000000000001",
+      "status": "IN_PROGRESS",
+      "plannedStartAt": "2026-12-10T06:00:00Z",
+      "totalWeight": "1600.000",
+      "totalVolume": "2.200",
+      "version": 4,
+      "totalStops": 2,
+      "completedStops": 0,
+      "approvedRoutePlanId": "f4444444-0001-4000-8000-000000000001",
+      "shipments": [
+        {
+          "id": "50000002-0001-4000-8000-000000000001",
+          "shipmentId": "eeeeeeee-0001-4000-8000-000000000001",
+          "orderId": "dddddddd-0002-4000-8000-000000000002",
+          "warehouseId": "aaaaaaaa-0002-4000-8000-000000000002",
+          "state": "DISPATCHED",
+          "weight": "1600.000",
+          "volume": "2.200"
+        }
+      ],
+      "stops": [
+        {
+          "id": "f5555555-0001-4000-8000-000000000001",
+          "shipmentId": "eeeeeeee-0001-4000-8000-000000000001",
+          "shipmentNumber": "SHP-2026-001",
+          "deliveryAddressId": "ccccdddd-0002-4000-8000-000000000002",
+          "latitude": 21.0185,
+          "longitude": 105.8492,
+          "weight": 1000.0,
+          "volume": 1.4,
+          "plannedSequence": 1,
+          "approvedSequence": 1,
+          "status": "PENDING",
+          "version": 1,
+          "isNext": true,
+          "contact": {
+            "recipientName": "Tập đoàn Xây dựng Hòa Phát",
+            "phone": "0243-555-0101",
+            "addressLine": "66 Nguyễn Du",
+            "ward": "Nguyễn Du",
+            "district": "Hai Bà Trưng",
+            "province": "Hà Nội",
+            "deliveryNote": "Giao tại cổng kho B"
+          }
+        },
+        {
+          "id": "f5555555-0002-4000-8000-000000000002",
+          "shipmentId": "eeeeeeee-0001-4000-8000-000000000001",
+          "shipmentNumber": "SHP-2026-001",
+          "deliveryAddressId": "ccccdddd-0001-4000-8000-000000000001",
+          "latitude": 21.0332,
+          "longitude": 105.8124,
+          "weight": 600.0,
+          "volume": 0.8,
+          "plannedSequence": 2,
+          "approvedSequence": 2,
+          "status": "PENDING",
+          "version": 1,
+          "isNext": false,
+          "contact": {
+            "recipientName": "Đại lý Minh An Hà Nội",
+            "phone": "0243-555-0202",
+            "addressLine": "18 Kim Mã",
+            "ward": "Kim Mã",
+            "district": "Ba Đình",
+            "province": "Hà Nội",
+            "deliveryNote": null
+          }
+        }
+      ]
+    }
+  ],
+  "route_plan": {
+    "id": "f4444444-0001-4000-8000-000000000001",
+    "tripId": "f3333333-0001-4000-8000-000000000001",
+    "planVersion": 1,
+    "version": 1,
+    "source": "OR_TOOLS_OSRM",
+    "inputHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "optimizationRunId": "60000001-0001-4000-8000-000000000001",
+    "totalDistance": "24.80",
+    "estimatedCost": "496000",
+    "metrics": {
+      "optimizedDistanceKm": 24.8,
+      "fifoBaselineKm": 33.2,
+      "distanceSavedKm": 8.4,
+      "distanceReductionPct": 25.3,
+      "distanceMatrixMode": "OSRM_ROAD_NETWORK",
+      "solver": "OR-Tools Guided Local Search"
+    },
+    "approvedBy": null,
+    "approvedAt": null,
+    "stops": [
+      {
+        "sequence": 1,
+        "stopId": "51000001-0002-4000-8000-000000000002",
+        "label": "Siêu thị Saigon Co.op",
+        "distanceFromPrevKm": 6.4
+      },
+      {
+        "sequence": 2,
+        "stopId": "51000001-0001-4000-8000-000000000001",
+        "label": "Công ty TNHH Minh An",
+        "distanceFromPrevKm": 7.1
+      },
+      {
+        "sequence": 3,
+        "stopId": "51000001-0003-4000-8000-000000000003",
+        "label": "Điểm trung chuyển Thủ Đức",
+        "distanceFromPrevKm": 11.3
+      }
+    ]
+  },
+  "forecasts": {
+    "aaaaaaaa-0002-4000-8000-000000000002:bbbbbbbb-0002-4000-8000-000000000002": {
+      "forecastRunId": "70000001-0001-4000-8000-000000000001",
+      "forecastSeriesId": "71000001-0001-4000-8000-000000000001",
+      "warehouseId": "aaaaaaaa-0002-4000-8000-000000000002",
+      "warehouseName": "Kho Phân Phối Hà Nội",
+      "productId": "bbbbbbbb-0002-4000-8000-000000000002",
+      "skuCode": "SP-BL-40K",
+      "productName": "Bột trét tường nội ngoại thất Jotun 40kg",
+      "status": "COMPLETED",
+      "modelName": "Meta Prophet",
+      "usedFallback": false,
+      "fallbackReason": null,
+      "confidenceLevel": 0.8,
+      "observationCount": 90,
+      "trainingStartDate": "2026-09-07",
+      "trainingEndDate": "2026-12-05",
+      "horizonDays": 7,
+      "datasetHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "totalPredicted7D": 456.9,
+      "totalUpperBound7D": 472.4,
+      "availableStock": 280.0,
+      "stockoutRisk": true,
+      "shortfallQuantity": 176.9,
+      "recommendedAction": "Stockout risk detected: 7-day forecast requires 456.9 units (upper bound 472.4), exceeding available stock (280.0). Advisory: replenish at least 176.9 units.",
+      "forecastPoints": [
+        {
+          "forecastDate": "2026-12-11",
+          "predictedQuantity": 62.4,
+          "lowerBound": 59.8,
+          "upperBound": 65.0,
+          "trendComponent": 63.0,
+          "weeklyComponent": -0.6
+        },
+        {
+          "forecastDate": "2026-12-12",
+          "predictedQuantity": 64.1,
+          "lowerBound": 61.5,
+          "upperBound": 66.8,
+          "trendComponent": 63.2,
+          "weeklyComponent": 0.9
+        },
+        {
+          "forecastDate": "2026-12-13",
+          "predictedQuantity": 58.2,
+          "lowerBound": 55.6,
+          "upperBound": 60.9,
+          "trendComponent": 63.4,
+          "weeklyComponent": -5.2
+        },
+        {
+          "forecastDate": "2026-12-14",
+          "predictedQuantity": 61.0,
+          "lowerBound": 58.4,
+          "upperBound": 63.6,
+          "trendComponent": 63.6,
+          "weeklyComponent": -2.6
+        },
+        {
+          "forecastDate": "2026-12-15",
+          "predictedQuantity": 68.5,
+          "lowerBound": 65.8,
+          "upperBound": 71.2,
+          "trendComponent": 63.8,
+          "weeklyComponent": 4.7
+        },
+        {
+          "forecastDate": "2026-12-16",
+          "predictedQuantity": 71.9,
+          "lowerBound": 69.2,
+          "upperBound": 74.7,
+          "trendComponent": 64.0,
+          "weeklyComponent": 7.9
+        },
+        {
+          "forecastDate": "2026-12-17",
+          "predictedQuantity": 70.8,
+          "lowerBound": 68.1,
+          "upperBound": 73.5,
+          "trendComponent": 64.2,
+          "weeklyComponent": 6.6
+        }
+      ],
+      "metrics": [
+        {
+          "methodName": "Meta Prophet",
+          "rmse": 1.94,
+          "mae": 1.6,
+          "mape": 2.62,
+          "mapeZeroPolicy": "FILTER_POSITIVE",
+          "evaluatedDays": 7
+        },
+        {
+          "methodName": "Seasonal Naive 7",
+          "rmse": 3.05,
+          "mae": 2.65,
+          "mape": 4.33,
+          "mapeZeroPolicy": "FILTER_POSITIVE",
+          "evaluatedDays": 7
+        },
+        {
+          "methodName": "Moving Average 7",
+          "rmse": 11.26,
+          "mae": 9.22,
+          "mape": 15.27,
+          "mapeZeroPolicy": "FILTER_POSITIVE",
+          "evaluatedDays": 7
+        },
+        {
+          "methodName": "Naive",
+          "rmse": 18.42,
+          "mae": 15.39,
+          "mape": 22.63,
+          "mapeZeroPolicy": "FILTER_POSITIVE",
+          "evaluatedDays": 7
+        }
+      ]
+    },
+    "aaaaaaaa-0003-4000-8000-000000000003:bbbbbbbb-0001-4000-8000-000000000001": {
+      "forecastRunId": "70000001-0002-4000-8000-000000000002",
+      "forecastSeriesId": "71000001-0002-4000-8000-000000000002",
+      "warehouseId": "aaaaaaaa-0003-4000-8000-000000000003",
+      "warehouseName": "Kho Logistics Cảng Hải Phòng",
+      "productId": "bbbbbbbb-0001-4000-8000-000000000001",
+      "skuCode": "SP-GAO-25K",
+      "productName": "Bao gạo sạch ST25 25kg",
+      "status": "COMPLETED",
+      "modelName": "Meta Prophet",
+      "usedFallback": false,
+      "fallbackReason": null,
+      "confidenceLevel": 0.8,
+      "observationCount": 56,
+      "trainingStartDate": "2026-10-10",
+      "trainingEndDate": "2026-12-05",
+      "horizonDays": 7,
+      "datasetHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "totalPredicted7D": 264.8,
+      "totalUpperBound7D": 276.5,
+      "availableStock": 650.0,
+      "stockoutRisk": false,
+      "shortfallQuantity": 0.0,
+      "recommendedAction": "Stock level is sufficient: available stock (650.0) covers the 7-day predicted demand (264.8 units).",
+      "forecastPoints": [
+        {
+          "forecastDate": "2026-12-11",
+          "predictedQuantity": 37.8,
+          "lowerBound": 35.9,
+          "upperBound": 39.5,
+          "trendComponent": 37.5,
+          "weeklyComponent": 0.3
+        },
+        {
+          "forecastDate": "2026-12-12",
+          "predictedQuantity": 37.8,
+          "lowerBound": 35.9,
+          "upperBound": 39.5,
+          "trendComponent": 37.5,
+          "weeklyComponent": 0.3
+        },
+        {
+          "forecastDate": "2026-12-13",
+          "predictedQuantity": 37.8,
+          "lowerBound": 35.9,
+          "upperBound": 39.5,
+          "trendComponent": 37.5,
+          "weeklyComponent": 0.3
+        },
+        {
+          "forecastDate": "2026-12-14",
+          "predictedQuantity": 37.8,
+          "lowerBound": 35.9,
+          "upperBound": 39.5,
+          "trendComponent": 37.5,
+          "weeklyComponent": 0.3
+        },
+        {
+          "forecastDate": "2026-12-15",
+          "predictedQuantity": 37.8,
+          "lowerBound": 35.9,
+          "upperBound": 39.5,
+          "trendComponent": 37.5,
+          "weeklyComponent": 0.3
+        },
+        {
+          "forecastDate": "2026-12-16",
+          "predictedQuantity": 37.8,
+          "lowerBound": 35.9,
+          "upperBound": 39.5,
+          "trendComponent": 37.5,
+          "weeklyComponent": 0.3
+        },
+        {
+          "forecastDate": "2026-12-17",
+          "predictedQuantity": 37.8,
+          "lowerBound": 35.9,
+          "upperBound": 39.5,
+          "trendComponent": 37.5,
+          "weeklyComponent": 0.3
+        }
+      ],
+      "metrics": [
+        {
+          "methodName": "Meta Prophet",
+          "rmse": 1.66,
+          "mae": 1.43,
+          "mape": 4.07,
+          "mapeZeroPolicy": "FILTER_POSITIVE",
+          "evaluatedDays": 7
+        },
+        {
+          "methodName": "Seasonal Naive 7",
+          "rmse": 1.97,
+          "mae": 1.7,
+          "mape": 5.02,
+          "mapeZeroPolicy": "FILTER_POSITIVE",
+          "evaluatedDays": 7
+        },
+        {
+          "methodName": "Moving Average 7",
+          "rmse": 5.55,
+          "mae": 5.43,
+          "mape": 15.35,
+          "mapeZeroPolicy": "FILTER_POSITIVE",
+          "evaluatedDays": 7
+        },
+        {
+          "methodName": "Naive",
+          "rmse": 13.74,
+          "mae": 12.09,
+          "mape": 31.37,
+          "mapeZeroPolicy": "FILTER_POSITIVE",
+          "evaluatedDays": 7
+        }
+      ]
+    },
+    "aaaaaaaa-0001-4000-8000-000000000001:bbbbbbbb-0003-4000-8000-000000000003": {
+      "forecastRunId": "70000001-0003-4000-8000-000000000003",
+      "forecastSeriesId": "71000001-0003-4000-8000-000000000003",
+      "warehouseId": "aaaaaaaa-0001-4000-8000-000000000001",
+      "warehouseName": "Kho Trung tâm TP.HCM",
+      "productId": "bbbbbbbb-0003-4000-8000-000000000003",
+      "skuCode": "SP-SN-18L",
+      "productName": "Sơn nước ngoại thất Dulux 18L",
+      "status": "COMPLETED",
+      "modelName": "Meta Prophet",
+      "usedFallback": false,
+      "fallbackReason": null,
+      "confidenceLevel": 0.8,
+      "observationCount": 60,
+      "trainingStartDate": "2026-10-06",
+      "trainingEndDate": "2026-12-05",
+      "horizonDays": 7,
+      "datasetHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "totalPredicted7D": 310.0,
+      "totalUpperBound7D": 332.0,
+      "availableStock": 95.0,
+      "stockoutRisk": true,
+      "shortfallQuantity": 215.0,
+      "recommendedAction": "Stockout risk detected: 7-day forecast requires 310.0 units (upper bound 332.0), exceeding available stock (95.0). Advisory: replenish at least 215.0 units.",
+      "forecastPoints": [
+        {
+          "forecastDate": "2026-12-11",
+          "predictedQuantity": 44.3,
+          "lowerBound": 41.2,
+          "upperBound": 47.4,
+          "trendComponent": 44.0,
+          "weeklyComponent": 0.3
+        },
+        {
+          "forecastDate": "2026-12-12",
+          "predictedQuantity": 44.3,
+          "lowerBound": 41.2,
+          "upperBound": 47.4,
+          "trendComponent": 44.0,
+          "weeklyComponent": 0.3
+        },
+        {
+          "forecastDate": "2026-12-13",
+          "predictedQuantity": 44.3,
+          "lowerBound": 41.2,
+          "upperBound": 47.4,
+          "trendComponent": 44.0,
+          "weeklyComponent": 0.3
+        },
+        {
+          "forecastDate": "2026-12-14",
+          "predictedQuantity": 44.3,
+          "lowerBound": 41.2,
+          "upperBound": 47.4,
+          "trendComponent": 44.0,
+          "weeklyComponent": 0.3
+        },
+        {
+          "forecastDate": "2026-12-15",
+          "predictedQuantity": 44.3,
+          "lowerBound": 41.2,
+          "upperBound": 47.4,
+          "trendComponent": 44.0,
+          "weeklyComponent": 0.3
+        },
+        {
+          "forecastDate": "2026-12-16",
+          "predictedQuantity": 44.3,
+          "lowerBound": 41.2,
+          "upperBound": 47.4,
+          "trendComponent": 44.0,
+          "weeklyComponent": 0.3
+        },
+        {
+          "forecastDate": "2026-12-17",
+          "predictedQuantity": 44.3,
+          "lowerBound": 41.2,
+          "upperBound": 47.4,
+          "trendComponent": 44.0,
+          "weeklyComponent": 0.3
+        }
+      ],
+      "metrics": [
+        {
+          "methodName": "Meta Prophet",
+          "rmse": 2.45,
+          "mae": 1.98,
+          "mape": 5.12,
+          "mapeZeroPolicy": "FILTER_POSITIVE",
+          "evaluatedDays": 7
+        },
+        {
+          "methodName": "Moving Average 7",
+          "rmse": 7.8,
+          "mae": 6.4,
+          "mape": 14.1,
+          "mapeZeroPolicy": "FILTER_POSITIVE",
+          "evaluatedDays": 7
+        },
+        {
+          "methodName": "Naive",
+          "rmse": 12.5,
+          "mae": 10.2,
+          "mape": 23.4,
+          "mapeZeroPolicy": "FILTER_POSITIVE",
+          "evaluatedDays": 7
+        }
+      ]
+    }
+  },
+  "stockout_risks": {
+    "aaaaaaaa-0002-4000-8000-000000000002": {
+      "warehouseId": "aaaaaaaa-0002-4000-8000-000000000002",
+      "checkedSkuCount": 2,
+      "atRiskCount": 1,
+      "items": [
+        {
+          "warehouseId": "aaaaaaaa-0002-4000-8000-000000000002",
+          "warehouseName": "Kho Phân Phối Hà Nội",
+          "productId": "bbbbbbbb-0002-4000-8000-000000000002",
+          "skuCode": "SP-BL-40K",
+          "productName": "Bột trét tường nội ngoại thất Jotun 40kg",
+          "horizonDays": 7,
+          "totalPredictedDemand": 456.9,
+          "totalUpperBoundDemand": 472.4,
+          "availableStock": 280.0,
+          "shortfallQuantity": 176.9,
+          "riskLevel": "CRITICAL",
+          "recommendedReplenishment": 192.4,
+          "recommendedAction": "Nhập bổ sung ngay tối thiểu 192.4 BAO SP-BL-40K tại Kho Phân Phối Hà Nội."
+        }
+      ]
+    },
+    "aaaaaaaa-0001-4000-8000-000000000001": {
+      "warehouseId": "aaaaaaaa-0001-4000-8000-000000000001",
+      "checkedSkuCount": 3,
+      "atRiskCount": 2,
+      "items": [
+        {
+          "warehouseId": "aaaaaaaa-0001-4000-8000-000000000001",
+          "warehouseName": "Kho Trung tâm TP.HCM",
+          "productId": "bbbbbbbb-0003-4000-8000-000000000003",
+          "skuCode": "SP-SN-18L",
+          "productName": "Sơn nước ngoại thất Dulux 18L",
+          "horizonDays": 7,
+          "totalPredictedDemand": 310.0,
+          "totalUpperBoundDemand": 332.0,
+          "availableStock": 95.0,
+          "shortfallQuantity": 215.0,
+          "riskLevel": "CRITICAL",
+          "recommendedReplenishment": 237.0,
+          "recommendedAction": "Nhập bổ sung ngay tối thiểu 237.0 THUNG SP-SN-18L tại Kho Trung tâm TP.HCM."
+        },
+        {
+          "warehouseId": "aaaaaaaa-0001-4000-8000-000000000001",
+          "warehouseName": "Kho Trung tâm TP.HCM",
+          "productId": "bbbbbbbb-0004-4000-8000-000000000004",
+          "skuCode": "SP-XM-50K",
+          "productName": "Xi măng Hà Tiên PCB40 50kg",
+          "horizonDays": 7,
+          "totalPredictedDemand": 145.0,
+          "totalUpperBoundDemand": 162.0,
+          "availableStock": 30.0,
+          "shortfallQuantity": 115.0,
+          "riskLevel": "CRITICAL",
+          "recommendedReplenishment": 132.0,
+          "recommendedAction": "Nhập bổ sung khẩn cấp 132.0 BAO SP-XM-50K tại Kho Trung tâm TP.HCM."
+        }
+      ]
+    },
+    "aaaaaaaa-0003-4000-8000-000000000003": {
+      "warehouseId": "aaaaaaaa-0003-4000-8000-000000000003",
+      "checkedSkuCount": 1,
+      "atRiskCount": 0,
+      "items": [
+        {
+          "warehouseId": "aaaaaaaa-0003-4000-8000-000000000003",
+          "warehouseName": "Kho Logistics Cảng Hải Phòng",
+          "productId": "bbbbbbbb-0001-4000-8000-000000000001",
+          "skuCode": "SP-GAO-25K",
+          "productName": "Bao gạo sạch ST25 25kg",
+          "horizonDays": 7,
+          "totalPredictedDemand": 264.8,
+          "totalUpperBoundDemand": 276.5,
+          "availableStock": 650.0,
+          "shortfallQuantity": 0.0,
+          "riskLevel": "SAFE",
+          "recommendedReplenishment": 0.0,
+          "recommendedAction": "Tồn kho an toàn, đủ đáp ứng cầu 7 ngày tới."
+        }
+      ]
+    }
+  },
+  "preseeded_schedule": {
+    "id": "f6666666-0001-4000-8000-000000000001",
+    "name": "Báo cáo tồn kho 8h sáng",
+    "task_mode": "AGENT_PROMPT",
+    "prompt": "Kiểm tra các mặt hàng tồn kho thấp trên toàn hệ thống",
+    "schedule_type": "CRON",
+    "cron_expression": "0 8 * * *",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "preseeded_memory": {
+    "key": "default_warehouse",
+    "content": "Kho mặc định phụ trách là KHO-HCM-01 (Kho Trung tâm TP.HCM)",
+    "category": "preference"
+  }
+}

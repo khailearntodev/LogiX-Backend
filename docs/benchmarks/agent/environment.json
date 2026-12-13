@@ -1,0 +1,21 @@
+{
+  "timestamp_utc": "2026-12-13T06:39:01.158557+00:00",
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.13.7",
+  "mode": "live",
+  "active_model": "gemini-2.5-flash",
+  "gateway_backend": "gemini_sdk",
+  "total_scenarios": 80,
+  "registered_tool_count": 45,
+  "sensitive_tool_count": 7,
+  "packages": {
+    "langgraph": "1.2.22",
+    "langchain-core": "1.8.1",
+    "google-genai": "2.34.0",
+    "litellm": "1.109.1",
+    "httpx": "0.28.1",
+    "pydantic": "2.14.3",
+    "matplotlib": "3.11.2",
+    "numpy": "2.5.5"
+  }
+}

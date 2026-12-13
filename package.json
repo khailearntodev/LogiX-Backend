@@ -42,7 +42,15 @@
         "bench:route:r2": "apps\\route-optimizer-service\\.venv\\Scripts\\python.exe scripts/benchmark/route_benchmark.py --experiments r2",
         "bench:route:r3": "apps\\route-optimizer-service\\.venv\\Scripts\\python.exe scripts/benchmark/route_benchmark.py --experiments r3",
         "bench:route:r4": "apps\\route-optimizer-service\\.venv\\Scripts\\python.exe scripts/benchmark/route_benchmark.py --experiments r4",
-        "bench:route:r5": "apps\\route-optimizer-service\\.venv\\Scripts\\python.exe scripts/benchmark/route_benchmark.py --experiments r5"
+        "bench:route:r5": "apps\\route-optimizer-service\\.venv\\Scripts\\python.exe scripts/benchmark/route_benchmark.py --experiments r5",
+        "bench:agent:prepare": "apps\\agent-service\\.venv\\Scripts\\python.exe scripts/benchmark/prepare_agent_scenarios.py",
+        "bench:agent:dry": "apps\\agent-service\\.venv\\Scripts\\python.exe scripts/benchmark/agent_benchmark.py --mode dry-run",
+        "bench:agent": "apps\\agent-service\\.venv\\Scripts\\python.exe scripts/benchmark/agent_benchmark.py --mode live --resume",
+        "bench:agent:a1": "apps\\agent-service\\.venv\\Scripts\\python.exe scripts/benchmark/agent_benchmark.py --mode live --experiments a1 --resume",
+        "bench:agent:a2": "apps\\agent-service\\.venv\\Scripts\\python.exe scripts/benchmark/agent_benchmark.py --mode live --experiments a1,a2 --resume",
+        "bench:agent:a3": "apps\\agent-service\\.venv\\Scripts\\python.exe scripts/benchmark/agent_benchmark.py --mode dry-run --experiments a3",
+        "bench:agent:a4": "apps\\agent-service\\.venv\\Scripts\\python.exe scripts/benchmark/agent_benchmark.py --mode dry-run --experiments a4",
+        "bench:agent:a5": "apps\\agent-service\\.venv\\Scripts\\python.exe scripts/benchmark/agent_benchmark.py --mode live --experiments a1,a5 --resume"
     },
     "devDependencies": {
         "@nestjs/cli": "^12.0.0",

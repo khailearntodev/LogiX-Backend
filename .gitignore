@@ -114,6 +114,8 @@ scripts/benchmark/data/processed/manifest.json
 scripts/benchmark/data/processed/edge_cases.json
 scripts/benchmark/data/routing/raw/*.tsp
 scripts/benchmark/data/routing/processed/*.json
+scripts/benchmark/data/agent/processed/*.json
+scripts/benchmark/data/agent/checkpoints/*.json
 
 # Generated local data
 *.sqlite
