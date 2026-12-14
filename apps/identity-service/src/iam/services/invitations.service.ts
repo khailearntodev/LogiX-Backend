@@ -12,7 +12,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import { PrismaService } from '../../database/prisma.service.js';
 import { TokenService } from '../../auth/services/token.service.js';
-import { MailService } from '../../mail/services/mail.service.js';
+import { NotificationEmailClient } from '../../integrations/notification-email.client.js';
 import { CreateInvitationDto } from '../dto/create-invitation.dto.js';
 import { AcceptInvitationDto } from '../../auth/dto/accept-invitation.dto.js';
 import { RolesService } from './roles.service.js';
@@ -23,7 +23,7 @@ export class InvitationsService {
     private readonly prisma: PrismaService,
     @Inject(forwardRef(() => TokenService))
     private readonly tokenService: TokenService,
-    private readonly mailService: MailService,
+    private readonly notificationEmailClient: NotificationEmailClient,
     private readonly rolesService: RolesService,
     private readonly configService: ConfigService,
   ) {}
@@ -115,8 +115,9 @@ export class InvitationsService {
     const frontendUrl = this.getFrontendUrl();
     const inviteLink = `${frontendUrl}/invite?token=${token}`;
 
-    // 7. Gửi email mời thành viên qua Gmail SMTP
-    await this.mailService.sendInvitationEmail({
+    // 7. Ủy quyền gửi email mời thành viên sang notification-service
+    await this.notificationEmailClient.sendInvitationEmail({
+      tenantId,
       toEmail: invitation.email,
       inviterName: invitation.inviter?.displayName || invitation.inviter?.email || 'Quản trị viên',
       tenantName: invitation.tenant?.name || 'Tổ chức LogiX',
@@ -279,8 +280,9 @@ export class InvitationsService {
     const frontendUrl = this.getFrontendUrl();
     const inviteLink = `${frontendUrl}/invite?token=${newToken}`;
 
-    // Gửi email cập nhật qua Gmail SMTP
-    await this.mailService.sendInvitationEmail({
+    // Ủy quyền gửi email mời cập nhật sang notification-service
+    await this.notificationEmailClient.sendInvitationEmail({
+      tenantId,
       toEmail: updated.email,
       inviterName: invitation.inviter?.displayName || invitation.inviter?.email || 'Quản trị viên',
       tenantName: invitation.tenant?.name || 'Tổ chức LogiX',

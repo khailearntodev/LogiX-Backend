@@ -3,6 +3,27 @@ import { databaseConfigSchema, kafkaConfigSchema } from '@logix/config';
 
 const SECRET_MIN_LENGTH = 32;
 
+const booleanFlag = (defaultValue: boolean) =>
+  z
+    .preprocess(
+      (value) => (value === 'false' ? false : value === 'true' ? true : value),
+      z.boolean(),
+    )
+    .default(defaultValue);
+
+const optionalBooleanFlag = z
+  .preprocess(
+    (value) => (value === 'false' ? false : value === 'true' ? true : value),
+    z.boolean(),
+  )
+  .optional();
+
+const optionalTrimmedString = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value) => (value && value.length > 0 ? value : undefined));
+
 /**
  * Runtime configuration owned by notification-service.
  *
@@ -22,12 +43,7 @@ export const notificationConfigSchema = databaseConfigSchema
     KAFKA_TRANSPORT_TOPIC: z.string().min(1),
     KAFKA_AGENT_TOPIC: z.string().min(1).default('logix.agent.events.v1'),
     WS_CORS_ORIGINS: z.string().min(1).optional(),
-    DELIVERY_WORKER_ENABLED: z
-      .preprocess(
-        (value) => (value === 'false' ? false : value === 'true' ? true : value),
-        z.boolean(),
-      )
-      .default(true),
+    DELIVERY_WORKER_ENABLED: booleanFlag(true),
     DELIVERY_POLL_INTERVAL_MS: z.coerce.number().int().positive().default(500),
     DELIVERY_BATCH_SIZE: z.coerce.number().int().positive().max(500).default(50),
     DELIVERY_CONCURRENCY: z.coerce.number().int().positive().max(100).default(10),
@@ -41,12 +57,7 @@ export const notificationConfigSchema = databaseConfigSchema
       .string()
       .min(1)
       .default('notification.broadcast.requested.v1'),
-    OUTBOX_RELAY_ENABLED: z
-      .preprocess(
-        (value) => (value === 'false' ? false : value === 'true' ? true : value),
-        z.boolean(),
-      )
-      .default(true),
+    OUTBOX_RELAY_ENABLED: booleanFlag(true),
     OUTBOX_INTERVAL_MS: z.coerce.number().int().positive().default(500),
     OUTBOX_BATCH_SIZE: z.coerce.number().int().positive().max(500).default(50),
     OUTBOX_LEASE_MS: z.coerce.number().int().positive().default(15_000),
@@ -66,6 +77,16 @@ export const notificationConfigSchema = databaseConfigSchema
       .positive()
       .max(500)
       .default(500),
+    EMAIL_ENABLED: booleanFlag(true),
+    SMTP_HOST: z.string().trim().min(1).default('smtp.gmail.com'),
+    SMTP_PORT: z.coerce.number().int().positive().max(65535).default(465),
+    SMTP_SECURE: optionalBooleanFlag,
+    SMTP_USER: optionalTrimmedString,
+    SMTP_PASS: optionalTrimmedString,
+    MAIL_FROM_NAME: z.string().trim().min(1).default('LogiX Platform'),
+    MAIL_FROM_ADDRESS: optionalTrimmedString,
+    SMTP_POOL_MAX_CONNECTIONS: z.coerce.number().int().positive().max(50).default(5),
+    SMTP_POOL_MAX_MESSAGES: z.coerce.number().int().positive().max(1000).default(100),
   });
 
 export type NotificationConfig = z.infer<typeof notificationConfigSchema>;

@@ -1,32 +1,27 @@
 import { renderBaseTemplate } from './base.template.js';
+import { escapeHtml } from './html-escape.js';
 
-export interface ContactLeadReplyEmailOptions {
-  toEmail: string;
+export interface ContactLeadReplyEmailVariables {
   recipientName: string;
   companyName: string;
   subject: string;
   message: string;
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
-
+/**
+ * Renders the HTML reply email sent to prospective customers who requested a demo.
+ */
 export function renderContactLeadReplyEmail(
-  options: ContactLeadReplyEmailOptions,
+  _toEmail: string,
+  variables: ContactLeadReplyEmailVariables,
 ): {
   subject: string;
   html: string;
 } {
-  const safeRecipient = escapeHtml(options.recipientName);
-  const safeCompany = escapeHtml(options.companyName);
-  const safeSubject = escapeHtml(options.subject);
-  const formattedMessage = escapeHtml(options.message).replace(/\r?\n/g, '<br />');
+  const safeRecipient = escapeHtml(variables.recipientName);
+  const safeCompany = escapeHtml(variables.companyName);
+  const safeSubject = escapeHtml(variables.subject);
+  const formattedMessage = escapeHtml(variables.message).replace(/\r?\n/g, '<br />');
 
   const contentHtml = `
     <h2 class="email-title" style="margin: 0 0 12px 0; font-size: 18px; color: #09090b; font-weight: 700;">
@@ -44,14 +39,13 @@ export function renderContactLeadReplyEmail(
   `;
 
   const html = renderBaseTemplate({
-    previewText: options.subject,
-    title: options.subject,
+    previewText: variables.subject,
+    title: variables.subject,
     contentHtml,
   });
 
   return {
-    subject: options.subject,
+    subject: variables.subject,
     html,
   };
 }
-

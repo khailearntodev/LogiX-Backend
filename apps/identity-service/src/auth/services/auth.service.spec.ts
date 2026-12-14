@@ -5,13 +5,14 @@ import { AuthService } from './auth.service.js';
 import { TokenService } from './token.service.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { RolesService } from '../../iam/services/roles.service.js';
-import { MailService } from '../../mail/services/mail.service.js';
+import { NotificationEmailClient } from '../../integrations/notification-email.client.js';
 
 describe('AuthService', () => {
   let authService: AuthService;
   let prismaService: any;
   let tokenService: any;
   let rolesService: any;
+  let notificationEmailClient: any;
 
   beforeEach(async () => {
     rolesService = {
@@ -62,7 +63,7 @@ describe('AuthService', () => {
       hashToken: vi.fn((t) => `hashed_${t}`),
     };
 
-    const mailService = {
+    notificationEmailClient = {
       sendInvitationEmail: vi.fn().mockResolvedValue(true),
       sendResetPasswordEmail: vi.fn().mockResolvedValue(true),
     };
@@ -73,7 +74,7 @@ describe('AuthService', () => {
         { provide: PrismaService, useValue: prismaService },
         { provide: TokenService, useValue: tokenService },
         { provide: RolesService, useValue: rolesService },
-        { provide: MailService, useValue: mailService },
+        { provide: NotificationEmailClient, useValue: notificationEmailClient },
       ],
     }).compile();
 
@@ -403,6 +404,33 @@ describe('AuthService', () => {
       expect(result.revokedOthersCount).toBe(2);
       expect(prismaService.user.update).toHaveBeenCalled();
       expect(tokenService.revokeOtherSessions).toHaveBeenCalledWith('u1', 'mock_current_refresh_token');
+    });
+  });
+
+  describe('forgotPassword', () => {
+    it('delegates reset password email to NotificationEmailClient with primaryTenantId', async () => {
+      prismaService.user.findFirst.mockResolvedValue({
+        id: 'user-1',
+        email: 'user@logix.vn',
+        displayName: 'Nguyễn Văn A',
+        userTenants: [{ tenantId: 'tenant-primary-1' }],
+      });
+      prismaService.passwordResetToken.create.mockResolvedValue({});
+
+      const result = await authService.forgotPassword({ email: 'user@logix.vn' });
+
+      expect(result).toEqual({
+        message: 'Hướng dẫn khôi phục mật khẩu đã được gửi đến email của bạn.',
+      });
+      expect(notificationEmailClient.sendResetPasswordEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: 'tenant-primary-1',
+          toEmail: 'user@logix.vn',
+          displayName: 'Nguyễn Văn A',
+          resetLink: expect.stringContaining('/reset-password?token='),
+          expiresAt: expect.any(Date),
+        }),
+      );
     });
   });
 });

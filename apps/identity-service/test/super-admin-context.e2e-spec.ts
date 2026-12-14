@@ -9,7 +9,7 @@ import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import request, { type Response as TestResponse } from 'supertest';
 import { PrismaService } from '../src/database/prisma.service.js';
-import { MailService } from '../src/mail/services/mail.service.js';
+import { NotificationEmailClient } from '../src/integrations/notification-email.client.js';
 
 // Opt-in database writes; all mutations and cleanup are restricted to recorded fixture IDs.
 describe.runIf(process.env.ADMIN_DATABASE_E2E === '1')(
@@ -195,7 +195,7 @@ describe.runIf(process.env.ADMIN_DATABASE_E2E === '1')(
       const module = await Test.createTestingModule({ imports: [AppModule] })
         .overrideProvider(PrismaService)
         .useValue(database)
-        .overrideProvider(MailService)
+        .overrideProvider(NotificationEmailClient)
         .useValue(mail)
         .compile();
       app = module.createNestApplication({ logger: false });

@@ -40,6 +40,12 @@ describe('notificationConfigSchema', () => {
         OUTBOX_TX_TIMEOUT_MS: 5000,
         MAX_BROADCAST_RECIPIENTS: 5000,
         BROADCAST_FANOUT_BATCH_SIZE: 500,
+        EMAIL_ENABLED: true,
+        SMTP_HOST: 'smtp.gmail.com',
+        SMTP_PORT: 465,
+        MAIL_FROM_NAME: 'LogiX Platform',
+        SMTP_POOL_MAX_CONNECTIONS: 5,
+        SMTP_POOL_MAX_MESSAGES: 100,
       });
     }
   });
@@ -66,5 +72,32 @@ describe('notificationConfigSchema', () => {
       DELIVERY_CONCURRENCY: 0,
     });
     expect(invalidConcurrency.success).toBe(false);
+  });
+
+  it('normalizes optional SMTP strings and validates email flags and SMTP port', () => {
+    const parsed = notificationConfigSchema.safeParse({
+      ...validConfig,
+      EMAIL_ENABLED: 'false',
+      SMTP_SECURE: 'false',
+      SMTP_USER: '   ',
+      SMTP_PASS: '',
+      MAIL_FROM_ADDRESS: '',
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.EMAIL_ENABLED).toBe(false);
+      expect(parsed.data.SMTP_SECURE).toBe(false);
+      expect(parsed.data.SMTP_USER).toBeUndefined();
+      expect(parsed.data.SMTP_PASS).toBeUndefined();
+      expect(parsed.data.MAIL_FROM_ADDRESS).toBeUndefined();
+    }
+
+    expect(
+      notificationConfigSchema.safeParse({ ...validConfig, SMTP_PORT: 0 }).success,
+    ).toBe(false);
+    expect(
+      notificationConfigSchema.safeParse({ ...validConfig, SMTP_PORT: 70000 })
+        .success,
+    ).toBe(false);
   });
 });

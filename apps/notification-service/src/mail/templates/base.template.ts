@@ -1,3 +1,5 @@
+import { escapeHtml } from './html-escape.js';
+
 /**
  * Khung HTML chuẩn cho email LogiX.
  * Đồng bộ chuẩn Theme hệ thống LogiX (Unified Card + Emerald Gradient CTA).
@@ -9,6 +11,8 @@ export function renderBaseTemplate(options: {
   contentHtml: string;
 }): string {
   const currentYear = new Date().getFullYear();
+  const safeTitle = escapeHtml(options.title);
+  const safePreviewText = escapeHtml(options.previewText);
 
   return `
 <!DOCTYPE html>
@@ -18,7 +22,7 @@ export function renderBaseTemplate(options: {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <meta name="supported-color-schemes" content="light dark">
-  <title>${options.title}</title>
+  <title>${safeTitle}</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -55,7 +59,7 @@ export function renderBaseTemplate(options: {
 <body style="margin: 0; padding: 0; background-color: #f4f4f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased;">
   <!-- Preview Text -->
   <div style="display:none;font-size:1px;color:#f4f4f5;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;">
-    ${options.previewText}
+    ${safePreviewText}
   </div>
 
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f5; padding: 32px 12px;">

@@ -7,6 +7,7 @@ import { MessagingModule } from '@logix/messaging';
 import { BroadcastsModule } from './broadcasts/broadcasts.module.js';
 import { DeliveriesModule } from './deliveries/deliveries.module.js';
 import { EventsModule } from './events/events.module.js';
+import { MailModule } from './mail/mail.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { notificationConfigSchema } from './config/notification-config.schema.js';
 import { AppController } from './app.controller.js';
@@ -35,6 +36,7 @@ import { DatabaseModule } from './database/database.module.js';
     BroadcastsModule,
     DeliveriesModule,
     EventsModule,
+    MailModule,
     NotificationsModule,
   ],
   controllers: [AppController],

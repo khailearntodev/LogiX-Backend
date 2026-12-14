@@ -10,21 +10,21 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { InvitationsService } from './invitations.service.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { TokenService } from '../../auth/services/token.service.js';
-import { MailService } from '../../mail/services/mail.service.js';
+import { NotificationEmailClient } from '../../integrations/notification-email.client.js';
 import { RolesService } from './roles.service.js';
 
 describe('InvitationsService', () => {
   let invitationsService: InvitationsService;
   let prisma: any;
   let tokenService: any;
-  let mailService: any;
+  let notificationEmailClient: any;
   const effectivePermissions = vi.fn();
 
   beforeEach(async () => {
     effectivePermissions.mockReset().mockResolvedValue({
       permissions: ['order:sales-order:read'],
     });
-    mailService = {
+    notificationEmailClient = {
       sendInvitationEmail: vi.fn().mockResolvedValue(true),
       sendResetPasswordEmail: vi.fn().mockResolvedValue(true),
     };
@@ -71,7 +71,7 @@ describe('InvitationsService', () => {
         InvitationsService,
         { provide: PrismaService, useValue: prisma },
         { provide: TokenService, useValue: tokenService },
-        { provide: MailService, useValue: mailService },
+        { provide: NotificationEmailClient, useValue: notificationEmailClient },
         { provide: RolesService, useValue: {
           getEffectivePermissions: effectivePermissions,
         } },
@@ -397,7 +397,7 @@ describe('InvitationsService', () => {
         inviteLink: 'https://app.logix.test/invite?token=existing_token_abc',
         expiresAt,
       });
-      expect(mailService.sendInvitationEmail).not.toHaveBeenCalled();
+      expect(notificationEmailClient.sendInvitationEmail).not.toHaveBeenCalled();
       expect(prisma.tenantInvitation.update).not.toHaveBeenCalled();
     });
 

@@ -9,7 +9,7 @@ import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import request from 'supertest';
 import { PrismaService } from '../src/database/prisma.service.js';
-import { MailService } from '../src/mail/services/mail.service.js';
+import { NotificationEmailClient } from '../src/integrations/notification-email.client.js';
 
 // Explicit opt-in: this suite writes tagged fixtures and deletes only their recorded UUIDs.
 describe.runIf(process.env.ADMIN_DATABASE_E2E === '1')(
@@ -136,7 +136,7 @@ describe.runIf(process.env.ADMIN_DATABASE_E2E === '1')(
       })
         .overrideProvider(PrismaService)
         .useValue(database)
-        .overrideProvider(MailService)
+        .overrideProvider(NotificationEmailClient)
         .useValue({})
         .compile();
       identity = identityModule.createNestApplication({ logger: false });
