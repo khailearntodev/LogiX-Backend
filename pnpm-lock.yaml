@@ -13,7 +13,7 @@ importers:
         version: 12.0.0(@types/node@24.13.3)(prettier@3.9.6)
       '@nestjs/schematics':
         specifier: ^11.0.2
-        version: 11.1.0(chokidar@5.0.0)(prettier@3.9.6)(typescript@6.0.3)
+        version: 11.1.0(prettier@3.9.6)(typescript@6.0.3)
       oxlint:
         specifier: ^1.58.0
         version: 1.81.0
@@ -869,6 +869,9 @@ importers:
       kafkajs:
         specifier: ^2.2.4
         version: 2.2.4
+      nodemailer:
+        specifier: ^10.0.13
+        version: 10.0.13
       passport:
         specifier: ^0.7.0
         version: 0.7.0
@@ -912,6 +915,9 @@ importers:
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.3
+      '@types/nodemailer':
+        specifier: ^8.0.2
+        version: 8.0.2
       '@types/passport-jwt':
         specifier: 4.0.1
         version: 4.0.1
@@ -4356,7 +4362,7 @@ packages:
 
 snapshots:
 
-  '@angular-devkit/core@19.2.24(chokidar@5.0.0)':
+  '@angular-devkit/core@19.2.24':
     dependencies:
       ajv: 8.18.0
       ajv-formats: 3.0.1(ajv@8.18.0)
@@ -4364,8 +4370,6 @@ snapshots:
       picomatch: 4.0.4
       rxjs: 7.8.1
       source-map: 0.7.4
-    optionalDependencies:
-      chokidar: 5.0.0
 
   '@angular-devkit/core@22.1.5(chokidar@5.0.0)':
     dependencies:
@@ -4387,9 +4391,9 @@ snapshots:
       - '@types/node'
       - chokidar
 
-  '@angular-devkit/schematics@19.2.24(chokidar@5.0.0)':
+  '@angular-devkit/schematics@19.2.24':
     dependencies:
-      '@angular-devkit/core': 19.2.24(chokidar@5.0.0)
+      '@angular-devkit/core': 19.2.24
       jsonc-parser: 3.3.1
       magic-string: 0.30.17
       ora: 5.4.1
@@ -4711,10 +4715,10 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@nestjs/schematics@11.1.0(chokidar@5.0.0)(prettier@3.9.6)(typescript@6.0.3)':
+  '@nestjs/schematics@11.1.0(prettier@3.9.6)(typescript@6.0.3)':
     dependencies:
-      '@angular-devkit/core': 19.2.24(chokidar@5.0.0)
-      '@angular-devkit/schematics': 19.2.24(chokidar@5.0.0)
+      '@angular-devkit/core': 19.2.24
+      '@angular-devkit/schematics': 19.2.24
       comment-json: 5.0.0
       jsonc-parser: 3.3.1
       pluralize: 8.0.0
