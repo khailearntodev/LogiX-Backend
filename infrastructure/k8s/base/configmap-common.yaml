@@ -60,6 +60,7 @@ data:
   OSRM_URL: "https://router.project-osrm.org"
 
   # --- Mail (SMTP non-sensitive defaults) ---
+  EMAIL_ENABLED: "true"
   SMTP_HOST: "smtp.gmail.com"
   SMTP_PORT: "465"
   SMTP_SECURE: "true"

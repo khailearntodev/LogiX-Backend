@@ -449,9 +449,6 @@ importers:
       dotenv:
         specifier: ^17.4.2
         version: 17.4.2
-      nodemailer:
-        specifier: ^10.0.13
-        version: 10.0.13
       passport:
         specifier: ^0.7.0
         version: 0.7.0
@@ -495,9 +492,6 @@ importers:
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.3
-      '@types/nodemailer':
-        specifier: ^8.0.2
-        version: 8.0.2
       '@types/passport-jwt':
         specifier: ^4.0.1
         version: 4.0.1

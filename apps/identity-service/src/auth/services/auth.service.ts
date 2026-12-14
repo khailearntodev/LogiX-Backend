@@ -18,7 +18,7 @@ import { SwitchTenantDto } from '../dto/switch-tenant.dto.js';
 import { UpdateProfileDto } from '../dto/update-profile.dto.js';
 import { ChangePasswordDto } from '../dto/change-password.dto.js';
 import { RolesService } from '../../iam/services/roles.service.js';
-import { MailService } from '../../mail/services/mail.service.js';
+import { NotificationEmailClient } from '../../integrations/notification-email.client.js';
 import { IdentityAuditOutboxWriter } from '../../messaging/identity-audit-outbox.writer.js';
 import { SUPER_ADMIN_CONTEXT_ROLE } from '../auth.constants.js';
 
@@ -28,7 +28,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly tokenService: TokenService,
     private readonly rolesService: RolesService,
-    private readonly mailService: MailService,
+    private readonly notificationEmailClient: NotificationEmailClient,
     @Optional() private readonly auditOutbox?: IdentityAuditOutboxWriter,
   ) {}
 
@@ -503,8 +503,9 @@ export class AuthService {
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3009';
     const resetLink = `${frontendUrl}/reset-password?token=${rawToken}&email=${encodeURIComponent(user.email)}`;
 
-    // Gửi email khôi phục mật khẩu qua Gmail SMTP
-    await this.mailService.sendResetPasswordEmail({
+    // Ủy quyền gửi email khôi phục mật khẩu sang notification-service
+    await this.notificationEmailClient.sendResetPasswordEmail({
+      tenantId: primaryTenantId,
       toEmail: user.email,
       displayName: user.displayName || user.email.split('@')[0],
       resetLink,

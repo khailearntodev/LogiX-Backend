@@ -4,7 +4,7 @@ import { TokenService } from './token.service.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { RolesService } from '../../iam/services/roles.service.js';
 import { OrganizationService } from '../../organizations/services/organization.service.js';
-import { MailService } from '../../mail/services/mail.service.js';
+import { NotificationEmailClient } from '../../integrations/notification-email.client.js';
 
 describe('Super Admin context invariants', () => {
   const tenant = {
@@ -74,7 +74,7 @@ describe('Super Admin context invariants', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: TokenService, useValue: tokens },
         { provide: RolesService, useValue: roles },
-        { provide: MailService, useValue: {} },
+        { provide: NotificationEmailClient, useValue: {} },
       ],
     }).compile();
     auth = module.get(AuthService);

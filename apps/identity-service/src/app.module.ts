@@ -9,7 +9,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { OrganizationsModule } from './organizations/organizations.module.js';
 import { IamModule } from './iam/iam.module.js';
-import { MailModule } from './mail/mail.module.js';
+import { IntegrationsModule } from './integrations/integrations.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { DriverUsersModule } from './driver-users/driver-users.module.js';
 import { IdentityMessagingModule } from './messaging/identity-messaging.module.js';
@@ -37,7 +37,7 @@ import { AgentDelegationModule } from './agent-delegation/agent-delegation.modul
     // Service-owned database
     DatabaseModule,
     IdentityMessagingModule,
-    MailModule,
+    IntegrationsModule,
     AuthModule,
     OrganizationsModule,
     IamModule,

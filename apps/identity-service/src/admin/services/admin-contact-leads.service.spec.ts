@@ -1,6 +1,7 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../../database/prisma.service.js';
-import { MailService } from '../../mail/services/mail.service.js';
+import { NotificationEmailClient } from '../../integrations/notification-email.client.js';
 import {
   AdminContactLeadStatus,
   ContactNeedCategory,
@@ -24,7 +25,7 @@ describe('AdminContactLeadsService', () => {
   const transaction = vi.fn((queries: Promise<unknown>[]) =>
     Promise.all(queries),
   );
-  const mailService = {
+  const notificationEmailClient = {
     sendContactLeadReplyEmail: vi.fn(),
   };
   let service: AdminContactLeadsService;
@@ -41,8 +42,8 @@ describe('AdminContactLeadsService', () => {
           useValue: { contactLead, $transaction: transaction },
         },
         {
-          provide: MailService,
-          useValue: mailService,
+          provide: NotificationEmailClient,
+          useValue: notificationEmailClient,
         },
       ],
     }).compile();
@@ -145,7 +146,7 @@ describe('AdminContactLeadsService', () => {
     );
   });
 
-  it('sends reply email via MailService and transitions NEW lead to CONTACTED', async () => {
+  it('sends reply email via NotificationEmailClient and transitions NEW lead to CONTACTED', async () => {
     contactLead.findUnique.mockResolvedValue({
       id: 'lead-1',
       fullName: 'Nguyễn Văn A',
@@ -153,7 +154,7 @@ describe('AdminContactLeadsService', () => {
       companyName: 'Công ty A',
       status: AdminContactLeadStatus.NEW,
     });
-    mailService.sendContactLeadReplyEmail.mockResolvedValue(true);
+    notificationEmailClient.sendContactLeadReplyEmail.mockResolvedValue(true);
     contactLead.update.mockResolvedValue({
       id: 'lead-1',
       status: AdminContactLeadStatus.CONTACTED,
@@ -165,7 +166,7 @@ describe('AdminContactLeadsService', () => {
     });
     await service.sendEmailToContactLead('lead-1', dto, 'super-admin-id');
 
-    expect(mailService.sendContactLeadReplyEmail).toHaveBeenCalledWith({
+    expect(notificationEmailClient.sendContactLeadReplyEmail).toHaveBeenCalledWith({
       toEmail: 'a@company.vn',
       recipientName: 'Nguyễn Văn A',
       companyName: 'Công ty A',
@@ -182,6 +183,27 @@ describe('AdminContactLeadsService', () => {
         }),
       }),
     );
+  });
+
+  it('throws ServiceUnavailableException without updating status when email delivery fails', async () => {
+    contactLead.findUnique.mockResolvedValue({
+      id: 'lead-1',
+      fullName: 'Nguyễn Văn A',
+      email: 'a@company.vn',
+      companyName: 'Công ty A',
+      status: AdminContactLeadStatus.NEW,
+    });
+    notificationEmailClient.sendContactLeadReplyEmail.mockResolvedValue(false);
+
+    const dto = Object.assign(new SendContactLeadEmailDto(), {
+      subject: '[LogiX] Xác nhận lịch demo',
+      message: 'Xin chào anh A.',
+    });
+
+    await expect(
+      service.sendEmailToContactLead('lead-1', dto, 'super-admin-id'),
+    ).rejects.toThrow(ServiceUnavailableException);
+    expect(contactLead.update).not.toHaveBeenCalled();
   });
 });
 

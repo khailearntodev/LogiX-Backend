@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
-import { MailService } from '../../mail/services/mail.service.js';
+import { NotificationEmailClient } from '../../integrations/notification-email.client.js';
 import {
   ADMIN_MAX_OFFSET,
   AdminContactLeadStatus,
@@ -46,7 +46,8 @@ const CONTACT_LEAD_SELECT = {
 export class AdminContactLeadsService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
-    @Inject(MailService) private readonly mailService: MailService,
+    @Inject(NotificationEmailClient)
+    private readonly notificationEmailClient: NotificationEmailClient,
   ) {}
 
   async createContactLead(dto: CreateContactLeadDto) {
@@ -163,7 +164,7 @@ export class AdminContactLeadsService {
       throw new NotFoundException('Không tìm thấy thông tin khách hàng liên hệ');
     }
 
-    const sent = await this.mailService.sendContactLeadReplyEmail({
+    const sent = await this.notificationEmailClient.sendContactLeadReplyEmail({
       toEmail: lead.email,
       recipientName: lead.fullName,
       companyName: lead.companyName,

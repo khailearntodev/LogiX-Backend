@@ -244,13 +244,6 @@ services:
       SERVICE_NAME: identity-service
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/logix_identity?schema=identity${POSTGRES_SSL_PARAM:-}
       KAFKA_CLIENT_ID: identity-service
-      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
-      SMTP_PORT: ${SMTP_PORT:-465}
-      SMTP_SECURE: ${SMTP_SECURE:-true}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASS: ${SMTP_PASS:-}
-      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-LogiX Platform}
-      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
     networks: [logix]
 
   master-data-service:
@@ -355,6 +348,14 @@ services:
       KAFKA_GROUP_ID: logix-notification-service
       KAFKA_NOTIFICATION_BROADCAST_TOPIC: ${KAFKA_NOTIFICATION_BROADCAST_TOPIC:-notification.broadcast.requested.v1}
       WS_CORS_ORIGINS: ${FRONTEND_URL:-http://localhost:3009}
+      EMAIL_ENABLED: ${EMAIL_ENABLED:-true}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-LogiX Platform}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
     networks: [logix]
 
   audit-service:
