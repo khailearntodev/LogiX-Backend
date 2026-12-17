@@ -9,6 +9,7 @@ import httpx
 from logix_agent.config import AgentSettings
 
 GOOGLE_MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 MODEL_CATALOG_TIMEOUT_SECONDS = 10.0
 
 _MODERN_GEMINI_PREFIX_RE = re.compile(r"^gemini-[2-9]\d*(?:\.\d+)?-")
@@ -42,6 +43,22 @@ _EXCLUDED_GEMINI_PHRASES = (
     "image-generation",
     "native-audio",
 )
+_EXCLUDED_OPENAI_TOKENS = frozenset(
+    {
+        "embedding",
+        "whisper",
+        "tts",
+        "dall",
+        "moderation",
+        "realtime",
+        "transcribe",
+        "audio",
+        "image",
+        "sora",
+        "babbage",
+        "davinci",
+    }
+)
 
 
 class ModelCatalogError(RuntimeError):
@@ -71,6 +88,44 @@ def _is_usable_gemini_chat_model(model_id: str) -> bool:
     if tokens & _EXCLUDED_GEMINI_TOKENS:
         return False
     return True
+
+
+def _is_usable_openai_chat_model(model_id: str) -> bool:
+    """Filter OpenAI-compatible /models results to chat-capable model IDs."""
+    lowered = model_id.strip().lower()
+    if not lowered:
+        return False
+    tokens = {tok for tok in re.split(r"[-_/:.]", lowered) if tok}
+    return not bool(tokens & _EXCLUDED_OPENAI_TOKENS)
+
+
+def _parse_openai_models(
+    payload: object,
+    *,
+    allowlist: set[str] | None = None,
+) -> list[dict[str, str]]:
+    if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+        raise ModelCatalogError
+
+    by_id: dict[str, dict[str, str]] = {}
+    for item in payload["data"]:
+        if not isinstance(item, dict):
+            continue
+        raw_id = item.get("id")
+        if not isinstance(raw_id, str) or not raw_id.strip():
+            continue
+        clean_id = raw_id.strip()
+        prefixed_id = f"openai/{clean_id}"
+        if allowlist:
+            if clean_id not in allowlist and prefixed_id not in allowlist:
+                continue
+        elif not _is_usable_openai_chat_model(clean_id):
+            continue
+        by_id[prefixed_id] = {
+            "id": prefixed_id,
+            "display_name": clean_id,
+        }
+    return sorted(by_id.values(), key=lambda item: (item["display_name"].lower(), item["id"]))
 
 
 def _parse_google_models(
@@ -110,14 +165,7 @@ def _parse_google_models(
     return sorted(models, key=lambda item: item["id"])
 
 
-async def list_provider_models(
-    provider: str,
-    *,
-    settings: AgentSettings,
-) -> list[dict[str, str]]:
-    normalized = provider.strip().lower()
-    if normalized != "gemini":
-        raise ModelCatalogProviderUnsupportedError
+async def _list_gemini_models(settings: AgentSettings) -> list[dict[str, str]]:
     if not settings.gemini_api_key:
         raise ModelCatalogProviderNotConfiguredError
 
@@ -149,11 +197,58 @@ async def list_provider_models(
     return sorted(by_id.values(), key=lambda item: item["id"])
 
 
+async def _list_openai_models(
+    settings: AgentSettings,
+    *,
+    base_url: str | None = None,
+) -> list[dict[str, str]]:
+    if not settings.openai_api_key:
+        raise ModelCatalogProviderNotConfiguredError
+
+    effective_base = (
+        base_url or settings.openai_base_url or DEFAULT_OPENAI_BASE_URL
+    ).strip().rstrip("/")
+    raw_allowlist = (settings.openai_allowed_models or "").strip()
+    allowlist = (
+        {m.strip() for m in raw_allowlist.split(",") if m.strip()}
+        if raw_allowlist
+        else None
+    )
+
+    try:
+        async with httpx.AsyncClient(timeout=MODEL_CATALOG_TIMEOUT_SECONDS) as client:
+            response = await client.get(
+                f"{effective_base}/models",
+                headers={"Authorization": f"Bearer {settings.openai_api_key}"},
+            )
+            response.raise_for_status()
+            payload = response.json()
+    except (httpx.HTTPError, ValueError, TypeError) as exc:
+        raise ModelCatalogError from exc
+    return _parse_openai_models(payload, allowlist=allowlist)
+
+
+async def list_provider_models(
+    provider: str,
+    *,
+    settings: AgentSettings,
+    base_url: str | None = None,
+) -> list[dict[str, str]]:
+    normalized = provider.strip().lower()
+    if normalized == "gemini":
+        return await _list_gemini_models(settings)
+    if normalized == "openai":
+        return await _list_openai_models(settings, base_url=base_url)
+    raise ModelCatalogProviderUnsupportedError
+
+
 __all__ = [
     "ModelCatalogError",
     "ModelCatalogProviderNotConfiguredError",
     "ModelCatalogProviderUnsupportedError",
     "_is_usable_gemini_chat_model",
+    "_is_usable_openai_chat_model",
     "_parse_google_models",
+    "_parse_openai_models",
     "list_provider_models",
 ]

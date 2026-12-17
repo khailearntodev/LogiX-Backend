@@ -39,19 +39,21 @@ class AgentSettings(BaseSettings):
     agent_model: str = "google_genai:gemini-2.5-flash"
 
     # ── LLM Gateway ──────────────────────────────────────────────
-    llm_gateway_backend: str = "gemini"  # "gemini" | "litellm_sdk" | "fake"
+    llm_gateway_backend: str = "gemini"  # "gemini" | "openai_sdk" | "litellm_sdk" | "fake"
     gemini_api_key: str | None = None
     planner_default_model: str = "gemini-2.5-flash"
     planner_fallback_model: str | None = None
     default_model_provider: str | None = None
     default_model_name: str | None = None
     gemini_allowed_models: str | None = None
+    openai_allowed_models: str | None = None
     llm_timeout_seconds: int = 30
     llm_max_attempts: int = 2
     llm_fallback_enabled: bool = False
 
-    # ── LiteLLM provider keys (used when backend = "litellm_sdk") ─
+    # ── LiteLLM / OpenAI provider keys ───────────────────────────
     openai_api_key: str | None = None
+    openai_base_url: str | None = None
     anthropic_api_key: str | None = None
     azure_api_key: str | None = None
     azure_api_base: str | None = None

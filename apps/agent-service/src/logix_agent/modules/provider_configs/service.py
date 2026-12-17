@@ -11,6 +11,7 @@ import asyncio
 import logging
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Protocol
+from urllib.parse import urlparse
 
 from logix_agent.config import AgentSettings
 from logix_agent.modules.ai.contracts import ModelRequest, ToolDefinition
@@ -37,7 +38,7 @@ logger = logging.getLogger(__name__)
 MODEL_CONFIG_READ = "agent:model-config:read"
 MODEL_CONFIG_MANAGE = "agent:model-config:manage"
 
-ALLOWED_PARAMETER_KEYS = frozenset({"timeout_seconds", "max_attempts"})
+ALLOWED_PARAMETER_KEYS = frozenset({"timeout_seconds", "max_attempts", "base_url"})
 _TEST_TOOL = ToolDefinition(
     name="model_config_probe",
     description="A no-op probe used to verify provider tool-call compatibility.",
@@ -88,6 +89,10 @@ def normalize_parameters(parameters: Mapping[str, Any] | None) -> dict[str, Any]
         if "max_attempts" in raw:
             raise ModelConfigValidationError("max_attempts was supplied twice")
         raw["max_attempts"] = raw.pop("maxAttempts")
+    if "baseUrl" in raw:
+        if "base_url" in raw:
+            raise ModelConfigValidationError("base_url was supplied twice")
+        raw["base_url"] = raw.pop("baseUrl")
     unknown = sorted(set(raw) - ALLOWED_PARAMETER_KEYS)
     if unknown:
         raise ModelConfigValidationError(
@@ -105,6 +110,20 @@ def normalize_parameters(parameters: Mapping[str, Any] | None) -> dict[str, Any]
         if isinstance(attempts, bool) or not isinstance(attempts, int) or not 1 <= attempts <= 5:
             raise ModelConfigValidationError("max_attempts must be an integer from 1 to 5")
         normalized["max_attempts"] = attempts
+    if "base_url" in raw and raw["base_url"] is not None:
+        raw_base_url = raw["base_url"]
+        if not isinstance(raw_base_url, str):
+            raise ModelConfigValidationError("base_url must be a valid http(s) URL")
+        cleaned = raw_base_url.strip()
+        if cleaned:
+            if len(cleaned) > 500 or any(ch.isspace() for ch in cleaned):
+                raise ModelConfigValidationError("base_url must be a valid http(s) URL")
+            parsed = urlparse(cleaned)
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                raise ModelConfigValidationError("base_url must be a valid http(s) URL")
+            if parsed.username is not None or parsed.password is not None:
+                raise ModelConfigValidationError("base_url must not contain embedded credentials")
+            normalized["base_url"] = cleaned
     return normalized
 
 
@@ -128,6 +147,10 @@ def _require_selection(
         if "not configured" in str(exc):
             raise ProviderNotConfiguredError(str(exc)) from exc
         raise ModelConfigValidationError(str(exc)) from exc
+    if "base_url" in normalized_parameters and spec.provider != "openai":
+        raise ModelConfigValidationError(
+            f"base_url is not supported for provider '{spec.provider}'"
+        )
     return spec, normalized_parameters
 
 
@@ -223,6 +246,9 @@ class ProviderConfigService:
             update={
                 "llm_gateway_backend": spec.gateway_backend,
                 "planner_default_model": model.strip(),
+                "openai_base_url": normalized_parameters.get(
+                    "base_url", self._settings.openai_base_url
+                ),
                 "llm_timeout_seconds": timeout_seconds,
                 "llm_max_attempts": max_attempts,
                 "llm_fallback_enabled": False,

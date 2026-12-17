@@ -9,6 +9,7 @@ from logix_agent.main import app, get_model_gateway
 from logix_agent.modules.ai.adapters.fake_gateway import FakeModelGateway
 from logix_agent.modules.ai.adapters.gemini_gateway import GeminiModelGateway
 from logix_agent.modules.ai.adapters.litellm_gateway import LiteLLMModelGateway
+from logix_agent.modules.ai.adapters.openai_gateway import OpenAIModelGateway
 from logix_agent.modules.ai.factory import create_model_gateway
 from logix_agent.modules.ai.policies import (
     CapabilityCheckingModelGateway,
@@ -40,6 +41,21 @@ def test_factory_creates_gemini_gateway():
     gw = create_model_gateway(settings)
     assert isinstance(gw, ModelGateway)
     assert isinstance(_adapter(gw), GeminiModelGateway)
+
+
+def test_factory_creates_openai_gateway():
+    for backend in ("openai_sdk", "openai"):
+        settings = AgentSettings(
+            llm_gateway_backend=backend,
+            planner_default_model="openai/gpt-4o-mini",
+            openai_api_key="sk-test-key",
+            openai_base_url="https://example.openai.local/v1",
+        )
+        gw = create_model_gateway(settings)
+        assert isinstance(gw, ModelGateway)
+        adapter = _adapter(gw)
+        assert isinstance(adapter, OpenAIModelGateway)
+        assert adapter._base_url == "https://example.openai.local/v1"
 
 
 def test_factory_creates_litellm_gateway():

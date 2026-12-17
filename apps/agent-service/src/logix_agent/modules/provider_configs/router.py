@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
@@ -28,6 +28,7 @@ from logix_agent.modules.provider_configs.service import (
     ProviderConfigService,
     ProviderNotConfiguredError,
     has_model_config_permission,
+    normalize_parameters,
     repository_from_session_factory,
 )
 
@@ -127,6 +128,8 @@ def _public_parameters(row: LlmProviderConfig | None) -> dict[str, Any]:
         result["timeoutSeconds"] = row.parameters["timeout_seconds"]
     if "max_attempts" in row.parameters:
         result["maxAttempts"] = row.parameters["max_attempts"]
+    if "base_url" in row.parameters:
+        result["baseUrl"] = row.parameters["base_url"]
     return result
 
 
@@ -163,6 +166,8 @@ async def get_model_config(
 @router.get("/model-config/models", response_model=ModelCatalogResponse)
 async def get_model_catalog(
     provider: str,
+    request: Request,
+    base_url: str | None = Query(default=None, alias="baseUrl"),
     actor: Actor = Depends(get_current_actor),
 ) -> ModelCatalogResponse:
     if not has_model_config_permission(actor, "agent:model-config:read"):
@@ -170,8 +175,38 @@ async def get_model_catalog(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="MODEL_CONFIG_READ_REQUIRED",
         )
+
+    override = request.app.dependency_overrides.get(get_provider_config_service)
+    service: ProviderConfigService | None = (
+        override() if callable(override) else getattr(request.app.state, "provider_config_service", None)
+    )
+    effective_settings = service.settings if service is not None else settings
+
+    normalized_provider = provider.strip().lower()
+    effective_base_url: str | None = None
+    if normalized_provider == "openai":
+        if base_url is not None:
+            try:
+                effective_base_url = normalize_parameters({"baseUrl": base_url}).get("base_url")
+            except ModelConfigValidationError as exc:
+                logger.info("Rejected invalid model catalog baseUrl: %s", exc)
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=exc.code,
+                ) from None
+        elif service is not None:
+            row = await service.get(actor.tenant_id)
+            if row is not None and row.provider == "openai":
+                candidate = row.parameters.get("base_url")
+                if isinstance(candidate, str) and candidate.strip():
+                    effective_base_url = candidate.strip()
+
     try:
-        models = await list_provider_models(provider, settings=settings)
+        models = await list_provider_models(
+            provider,
+            settings=effective_settings,
+            base_url=effective_base_url,
+        )
     except ModelCatalogProviderNotConfiguredError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=exc.code) from None
     except ModelCatalogProviderUnsupportedError as exc:
@@ -180,7 +215,7 @@ async def get_model_catalog(
         logger.warning("Provider model catalog request failed for provider=%s", provider)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="MODEL_CATALOG_UNAVAILABLE") from None
     return ModelCatalogResponse(
-        provider=provider.strip().lower(),
+        provider=normalized_provider,
         models=models,
     )
 
