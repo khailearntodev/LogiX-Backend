@@ -39,7 +39,7 @@ PROVIDER_SPECS: tuple[ProviderSpec, ...] = (
     ),
     ProviderSpec(
         provider="openai",
-        gateway_backend="litellm_sdk",
+        gateway_backend="openai_sdk",
         api_key_attribute="openai_api_key",
         environment_key="OPENAI_API_KEY",
         model_prefix="openai/",

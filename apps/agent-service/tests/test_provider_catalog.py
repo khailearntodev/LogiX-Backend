@@ -9,7 +9,9 @@ from logix_agent.modules.provider_configs.catalog import (
 )
 from logix_agent.modules.provider_configs.model_catalog import (
     _is_usable_gemini_chat_model,
+    _is_usable_openai_chat_model,
     _parse_google_models,
+    _parse_openai_models,
 )
 
 
@@ -115,3 +117,45 @@ def test_parse_google_models_respects_explicit_allowlist():
 
     parsed = _parse_google_models(payload, allowlist={"gemini-2.0-flash-001"})
     assert [entry["id"] for entry in parsed] == ["gemini-2.0-flash-001"]
+
+
+def test_parse_openai_models_filters_non_chat_and_prefixes_openai():
+    payload = {
+        "data": [
+            {"id": "gpt-4o-mini"},
+            {"id": "deepseek-chat"},
+            {"id": "openai/gpt-4o"},
+            {"id": "anthropic/claude-3.5-sonnet"},
+            {"id": "text-embedding-3-small"},
+            {"id": "whisper-1"},
+            {"id": "tts-1"},
+            {"id": "dall-e-3"},
+            {"id": "omni-moderation-latest"},
+            {"id": "gpt-4o-realtime-preview"},
+        ]
+    }
+
+    parsed = _parse_openai_models(payload)
+
+    assert parsed == [
+        {"id": "openai/anthropic/claude-3.5-sonnet", "display_name": "anthropic/claude-3.5-sonnet"},
+        {"id": "openai/deepseek-chat", "display_name": "deepseek-chat"},
+        {"id": "openai/gpt-4o-mini", "display_name": "gpt-4o-mini"},
+        {"id": "openai/openai/gpt-4o", "display_name": "openai/gpt-4o"},
+    ]
+    assert _is_usable_openai_chat_model("deepseek-chat") is True
+    assert _is_usable_openai_chat_model("text-embedding-3-large") is False
+
+
+def test_parse_openai_models_respects_allowlist():
+    payload = {
+        "data": [
+            {"id": "gpt-4o-mini"},
+            {"id": "deepseek-chat"},
+            {"id": "text-embedding-3-small"},
+        ]
+    }
+
+    parsed = _parse_openai_models(payload, allowlist={"deepseek-chat", "openai/gpt-4o-mini"})
+    assert [entry["id"] for entry in parsed] == ["openai/deepseek-chat", "openai/gpt-4o-mini"]
+

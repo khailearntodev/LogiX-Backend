@@ -15,6 +15,7 @@ from langgraph.graph import END
 from langgraph.store.base import BaseStore
 from langgraph.types import interrupt
 from opentelemetry import trace
+from pydantic import ValidationError
 
 from logix_agent.config import settings
 from logix_agent.modules.ai.errors import (
@@ -120,6 +121,14 @@ def _format_tool_error(exc: Exception) -> str:
         return "Dịch vụ nghiệp vụ phản hồi quá lâu. Vui lòng thử lại."
     if isinstance(exc, httpx.TransportError):
         return "Không kết nối được tới dịch vụ nghiệp vụ. Vui lòng thử lại sau."
+    if isinstance(exc, ValidationError):
+        details: list[str] = []
+        for err in exc.errors()[:5]:
+            loc = ".".join(str(part) for part in err.get("loc", ()))
+            msg = err.get("msg", "invalid value")
+            details.append(f"{loc}: {msg}" if loc else msg)
+        summary = "; ".join(details) if details else "invalid arguments"
+        return f"Tham số công cụ không hợp lệ ({summary}). Hãy sửa lại tham số và gọi lại."
     logger.error("Tool execution error", exc_info=exc)
     return "Công cụ gặp lỗi không mong muốn. Vui lòng thử lại sau."
 

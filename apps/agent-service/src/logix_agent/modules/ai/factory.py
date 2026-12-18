@@ -8,6 +8,7 @@ from logix_agent.config import AgentSettings
 from logix_agent.modules.ai.adapters.fake_gateway import FakeModelGateway
 from logix_agent.modules.ai.adapters.gemini_gateway import GeminiModelGateway
 from logix_agent.modules.ai.adapters.litellm_gateway import LiteLLMModelGateway
+from logix_agent.modules.ai.adapters.openai_gateway import OpenAIModelGateway
 from logix_agent.modules.ai.model_profiles import ConfigModelProfileRegistry
 from logix_agent.modules.ai.policies import (
     CapabilityCheckingModelGateway,
@@ -44,6 +45,7 @@ def create_model_gateway(
 
     Supported backends:
     - ``gemini``: Production adapter calling Google GenAI SDK.
+    - ``openai_sdk`` (or ``openai``): Production adapter calling official OpenAI Python SDK.
     - ``litellm_sdk``: Multi-provider adapter via LiteLLM Python SDK.
     - ``fake``: In-memory deterministic fake for offline testing and CI.
 
@@ -66,6 +68,16 @@ def create_model_gateway(
             profile_registry=registry,
             api_key=settings.gemini_api_key,
         )
+    elif backend in ("openai", "openai_sdk"):
+        logger.info(
+            "Using OpenAIModelGateway with default model '%s'",
+            settings.planner_default_model,
+        )
+        adapter = OpenAIModelGateway(
+            profile_registry=registry,
+            api_key=settings.openai_api_key,
+            base_url=settings.openai_base_url,
+        )
     elif backend == "litellm_sdk":
         logger.info(
             "Using LiteLLMModelGateway with default model '%s'",
@@ -78,7 +90,7 @@ def create_model_gateway(
     else:
         raise ValueError(
             f"Unsupported llm_gateway_backend: '{backend}'. "
-            f"Supported backends are: 'gemini', 'litellm_sdk', 'fake'."
+            f"Supported backends are: 'gemini', 'openai_sdk', 'litellm_sdk', 'fake'."
         )
 
     return RetryingModelGateway(

@@ -104,6 +104,8 @@ class TenantAwareModelGateway:
         try:
             spec = validate_model_for_provider(provider, model, self._settings)
             parameters = normalize_parameters(raw_parameters)
+            if "base_url" in parameters and spec.provider != "openai":
+                raise ValueError(f"base_url is not supported for provider '{spec.provider}'")
         except ProviderCatalogError as exc:
             code = (
                 "MODEL_CONFIG_PROVIDER_NOT_CONFIGURED"
@@ -128,6 +130,7 @@ class TenantAwareModelGateway:
             update={
                 "llm_gateway_backend": spec.gateway_backend,
                 "planner_default_model": model,
+                "openai_base_url": parameters.get("base_url", self._settings.openai_base_url),
                 "llm_timeout_seconds": parameters.get(
                     "timeout_seconds", self._settings.llm_timeout_seconds
                 ),
