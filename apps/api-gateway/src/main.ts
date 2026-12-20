@@ -8,6 +8,10 @@ import { NotificationProxyMiddleware } from './proxy/notification-proxy.middlewa
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
 
+  // Allow Base64 organization logos (<= 500 KB raw -> ~700 KB encoded) with safe 1 MB ceiling
+  app.useBodyParser('json', { limit: '1mb' });
+  app.useBodyParser('urlencoded', { extended: true, limit: '1mb' });
+
   // Disable etag generation to prevent 304 empty body responses on cross-origin fetch
   app.set('etag', false);
 
