@@ -12,6 +12,20 @@ describe('Driver lookup configuration', () => {
   it('accepts explicit service configuration', () => {
     expect(masterDataConfigSchema.safeParse(valid).success).toBe(true);
   });
+  it('accepts optional REDIS_URL and rejects non-redis URLs', () => {
+    expect(
+      masterDataConfigSchema.safeParse({
+        ...valid,
+        REDIS_URL: 'redis://localhost:6379',
+      }).success,
+    ).toBe(true);
+    expect(
+      masterDataConfigSchema.safeParse({
+        ...valid,
+        REDIS_URL: 'http://localhost:6379',
+      }).success,
+    ).toBe(false);
+  });
   it.each([
     'JWT_SECRET',
     'INTERNAL_SERVICE_JWT_SECRET',

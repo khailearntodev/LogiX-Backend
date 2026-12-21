@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { LogixCacheService } from '@logix/cache';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { Prisma } from '../../../generated/prisma/client.js';
 import {
@@ -9,6 +10,11 @@ import {
   allocateNextMasterDataCode,
   syncMasterDataCodeSequence,
 } from '../../common/master-data-code.js';
+import {
+  getOrLoadCached,
+  masterDataCacheKeys,
+  reviveTimestamps,
+} from '../../common/master-data-cache.js';
 import { toVehicleView } from '../../common/master-data.mappers.js';
 import { isUniqueViolation, toConflict } from '../../common/prisma-error.js';
 import type { Paginated, VehicleView } from '../../common/master-data.types.js';
@@ -19,7 +25,10 @@ const DUPLICATE = 'Mã phương tiện hoặc biển số đã tồn tại trong
 
 @Injectable()
 export class VehicleService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly cache?: LogixCacheService,
+  ) {}
 
   async create(tenantId: string, dto: CreateVehicleDto): Promise<VehicleView> {
     try {
@@ -95,7 +104,13 @@ export class VehicleService {
   }
 
   async getById(tenantId: string, id: string): Promise<VehicleView> {
-    return toVehicleView(await this.requireVehicle(tenantId, id));
+    return getOrLoadCached(
+      this.cache,
+      tenantId,
+      masterDataCacheKeys.vehicle(id),
+      async () => toVehicleView(await this.requireVehicle(tenantId, id)),
+      reviveTimestamps,
+    );
   }
 
   async update(
@@ -130,6 +145,7 @@ export class VehicleService {
         });
       });
 
+      await this.cache?.del(tenantId, masterDataCacheKeys.vehicle(id));
       return toVehicleView(row);
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -156,6 +172,7 @@ export class VehicleService {
       data: { status, version: { increment: 1 } },
     });
 
+    await this.cache?.del(tenantId, masterDataCacheKeys.vehicle(id));
     return toVehicleView(row);
   }
 

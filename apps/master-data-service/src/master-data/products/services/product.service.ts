@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { LogixCacheService } from '@logix/cache';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { Prisma } from '../../../generated/prisma/client.js';
 import {
@@ -9,6 +10,11 @@ import {
   allocateNextMasterDataCode,
   syncMasterDataCodeSequence,
 } from '../../common/master-data-code.js';
+import {
+  getOrLoadCached,
+  masterDataCacheKeys,
+  reviveTimestamps,
+} from '../../common/master-data-cache.js';
 import { toProductView } from '../../common/master-data.mappers.js';
 import { toConflict } from '../../common/prisma-error.js';
 import type { Paginated, ProductView } from '../../common/master-data.types.js';
@@ -19,7 +25,10 @@ const DUPLICATE_SKU = 'SKU đã tồn tại trong tổ chức này';
 
 @Injectable()
 export class ProductService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly cache?: LogixCacheService,
+  ) {}
 
   async create(tenantId: string, dto: CreateProductDto): Promise<ProductView> {
     try {
@@ -96,7 +105,13 @@ export class ProductService {
   }
 
   async getById(tenantId: string, id: string): Promise<ProductView> {
-    return toProductView(await this.requireProduct(tenantId, id));
+    return getOrLoadCached(
+      this.cache,
+      tenantId,
+      masterDataCacheKeys.product(id),
+      async () => toProductView(await this.requireProduct(tenantId, id)),
+      reviveTimestamps,
+    );
   }
 
   async update(
@@ -130,6 +145,7 @@ export class ProductService {
         });
       });
 
+      await this.cache?.del(tenantId, masterDataCacheKeys.product(id));
       return toProductView(row);
     } catch (error) {
       toConflict(error, DUPLICATE_SKU);
@@ -153,6 +169,7 @@ export class ProductService {
       data: { status, version: { increment: 1 } },
     });
 
+    await this.cache?.del(tenantId, masterDataCacheKeys.product(id));
     return toProductView(row);
   }
 

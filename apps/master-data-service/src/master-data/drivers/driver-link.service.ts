@@ -5,7 +5,9 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { LogixCacheService } from '@logix/cache';
 import { ConcurrencyConflictError, DomainError } from '@logix/errors';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { Driver } from '../../generated/prisma/client.js';
@@ -20,6 +22,7 @@ import type {
   RelinkDriverUserDto,
 } from './dto/driver.dto.js';
 import { driverView } from './driver.service.js';
+import { masterDataCacheKeys } from '../common/master-data-cache.js';
 import { isUniqueViolation } from '../common/prisma-error.js';
 
 export const DRIVER_USER_RELINKED_EVENT = 'DriverUserRelinked';
@@ -31,6 +34,7 @@ export class DriverLinkService {
     private readonly prisma: PrismaService,
     private readonly identity: IdentityDriverClient,
     private readonly transport: TransportDriverClient,
+    @Optional() private readonly cache?: LogixCacheService,
   ) {}
 
   private assertBinding(
@@ -174,6 +178,7 @@ export class DriverLinkService {
         });
         return current;
       });
+      await this.cache?.del(tenantId, masterDataCacheKeys.driver(id));
       return driverView(row, user);
     } catch (error) {
       if (isUniqueViolation(error))

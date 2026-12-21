@@ -3,7 +3,9 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { LogixCacheService } from '@logix/cache';
 import { ConcurrencyConflictError } from '@logix/errors';
 import { PrismaService } from '../../database/prisma.service.js';
 import { Prisma, type Driver } from '../../generated/prisma/client.js';
@@ -15,6 +17,11 @@ import {
   allocateNextMasterDataCode,
   syncMasterDataCodeSequence,
 } from '../common/master-data-code.js';
+import {
+  getOrLoadCached,
+  masterDataCacheKeys,
+  reviveTimestamps,
+} from '../common/master-data-cache.js';
 import { isUniqueViolation } from '../common/prisma-error.js';
 import type { PaginationQueryDto } from '../common/dto/pagination-query.dto.js';
 import type { CreateDriverDto, UpdateDriverDto } from './dto/driver.dto.js';
@@ -50,6 +57,7 @@ export class DriverService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly identity: IdentityDriverClient,
+    @Optional() private readonly cache?: LogixCacheService,
   ) {}
 
   async create(tenantId: string, dto: CreateDriverDto) {
@@ -134,13 +142,21 @@ export class DriverService {
   }
 
   async getById(tenantId: string, id: string) {
-    const row = await this.require(tenantId, id);
-    const [user] = await this.identity.resolve(tenantId, [row.userId]);
-    if (!user)
-      throw new InternalServerErrorException(
-        'Không thể đối chiếu người dùng tài xế',
-      );
-    return driverView(row, user);
+    return getOrLoadCached(
+      this.cache,
+      tenantId,
+      masterDataCacheKeys.driver(id),
+      async () => {
+        const row = await this.require(tenantId, id);
+        const [user] = await this.identity.resolve(tenantId, [row.userId]);
+        if (!user)
+          throw new InternalServerErrorException(
+            'Không thể đối chiếu người dùng tài xế',
+          );
+        return driverView(row, user);
+      },
+      reviveTimestamps,
+    );
   }
 
   async eligibleForTrip(tenantId: string, id: string) {
@@ -189,6 +205,7 @@ export class DriverService {
         await this.assertUpdated(tx, result.count, tenantId, id, dto.version);
         return tx.driver.findFirstOrThrow({ where: { id, tenantId } });
       });
+      await this.cache?.del(tenantId, masterDataCacheKeys.driver(id));
       return driverView(row, user);
     } catch (error) {
       this.writeError(error);
@@ -227,6 +244,7 @@ export class DriverService {
       await this.assertUpdated(tx, result.count, tenantId, id, version);
       return tx.driver.findFirstOrThrow({ where: { id, tenantId } });
     });
+    await this.cache?.del(tenantId, masterDataCacheKeys.driver(id));
     return driverView(row, user);
   }
 

@@ -1,10 +1,16 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { LogixCacheService } from '@logix/cache';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { Prisma } from '../../../generated/prisma/client.js';
 import {
   CustomerAddressType,
   RecordStatus,
 } from '../../common/master-data.constants.js';
+import {
+  getOrLoadCached,
+  masterDataCacheKeys,
+  reviveTimestamps,
+} from '../../common/master-data-cache.js';
 import { toCustomerAddressView } from '../../common/master-data.mappers.js';
 import type { CustomerAddressView } from '../../common/master-data.types.js';
 import type {
@@ -14,24 +20,35 @@ import type {
 
 @Injectable()
 export class CustomerAddressService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly cache?: LogixCacheService,
+  ) {}
 
   async list(
     tenantId: string,
     customerId: string,
   ): Promise<CustomerAddressView[]> {
-    await this.requireCustomer(tenantId, customerId);
+    return getOrLoadCached(
+      this.cache,
+      tenantId,
+      masterDataCacheKeys.customerAddresses(customerId),
+      async () => {
+        await this.requireCustomer(tenantId, customerId);
 
-    const rows = await this.prisma.customerAddress.findMany({
-      where: { tenantId, customerId, deletedAt: null },
-      orderBy: [
-        { addressType: 'desc' },
-        { isDefault: 'desc' },
-        { recipientName: 'asc' },
-      ],
-    });
+        const rows = await this.prisma.customerAddress.findMany({
+          where: { tenantId, customerId, deletedAt: null },
+          orderBy: [
+            { addressType: 'desc' },
+            { isDefault: 'desc' },
+            { recipientName: 'asc' },
+          ],
+        });
 
-    return rows.map(toCustomerAddressView);
+        return rows.map(toCustomerAddressView);
+      },
+      (items) => items.map(reviveTimestamps),
+    );
   }
 
   async getById(
@@ -39,8 +56,16 @@ export class CustomerAddressService {
     customerId: string,
     addressId: string,
   ): Promise<CustomerAddressView> {
-    const row = await this.requireAddress(tenantId, customerId, addressId);
-    return toCustomerAddressView(row);
+    return getOrLoadCached(
+      this.cache,
+      tenantId,
+      masterDataCacheKeys.customerAddress(customerId, addressId),
+      async () =>
+        toCustomerAddressView(
+          await this.requireAddress(tenantId, customerId, addressId),
+        ),
+      reviveTimestamps,
+    );
   }
 
   async create(
@@ -53,33 +78,41 @@ export class CustomerAddressService {
     const makeDefault = dto.isDefault === true;
     const addressType = dto.addressType ?? CustomerAddressType.SHIPPING;
 
-    const row = await this.prisma.$transaction(async (tx) => {
-      if (makeDefault) {
-        await this.clearDefault(tx, tenantId, customerId, addressType);
-      }
+    const { row, clearedDefaultIds } = await this.prisma.$transaction(
+      async (tx) => {
+        const previousDefaultIds = makeDefault
+          ? await this.clearDefault(tx, tenantId, customerId, addressType)
+          : [];
 
-      return tx.customerAddress.create({
-        data: {
-          tenantId,
-          customerId,
-          addressType,
-          label: dto.label ?? null,
-          recipientName: dto.recipientName,
-          phone: dto.phone ?? null,
-          addressLine: dto.addressLine,
-          ward: dto.ward ?? null,
-          district: dto.district ?? null,
-          province: dto.province,
-          postalCode: dto.postalCode ?? null,
-          latitude: dto.latitude ? new Prisma.Decimal(dto.latitude) : null,
-          longitude: dto.longitude ? new Prisma.Decimal(dto.longitude) : null,
-          deliveryNote: dto.deliveryNote ?? null,
-          isDefault: makeDefault,
-          status: RecordStatus.ACTIVE,
-        },
-      });
-    });
+        const created = await tx.customerAddress.create({
+          data: {
+            tenantId,
+            customerId,
+            addressType,
+            label: dto.label ?? null,
+            recipientName: dto.recipientName,
+            phone: dto.phone ?? null,
+            addressLine: dto.addressLine,
+            ward: dto.ward ?? null,
+            district: dto.district ?? null,
+            province: dto.province,
+            postalCode: dto.postalCode ?? null,
+            latitude: dto.latitude ? new Prisma.Decimal(dto.latitude) : null,
+            longitude: dto.longitude ? new Prisma.Decimal(dto.longitude) : null,
+            deliveryNote: dto.deliveryNote ?? null,
+            isDefault: makeDefault,
+            status: RecordStatus.ACTIVE,
+          },
+        });
 
+        return { row: created, clearedDefaultIds: previousDefaultIds };
+      },
+    );
+
+    await this.invalidateAddressCache(tenantId, customerId, [
+      row.id,
+      ...clearedDefaultIds,
+    ]);
     return toCustomerAddressView(row);
   }
 
@@ -119,6 +152,7 @@ export class CustomerAddressService {
       },
     });
 
+    await this.invalidateAddressCache(tenantId, customerId, [addressId]);
     return toCustomerAddressView(row);
   }
 
@@ -141,15 +175,28 @@ export class CustomerAddressService {
       );
     }
 
-    const row = await this.prisma.$transaction(async (tx) => {
-      await this.clearDefault(tx, tenantId, customerId, current.addressType);
+    const { row, clearedDefaultIds } = await this.prisma.$transaction(
+      async (tx) => {
+        const previousDefaultIds = await this.clearDefault(
+          tx,
+          tenantId,
+          customerId,
+          current.addressType,
+        );
 
-      return tx.customerAddress.update({
-        where: { id: addressId },
-        data: { isDefault: true, version: { increment: 1 } },
-      });
-    });
+        const updated = await tx.customerAddress.update({
+          where: { id: addressId },
+          data: { isDefault: true, version: { increment: 1 } },
+        });
 
+        return { row: updated, clearedDefaultIds: previousDefaultIds };
+      },
+    );
+
+    await this.invalidateAddressCache(tenantId, customerId, [
+      addressId,
+      ...clearedDefaultIds,
+    ]);
     return toCustomerAddressView(row);
   }
 
@@ -175,7 +222,26 @@ export class CustomerAddressService {
       },
     });
 
+    await this.invalidateAddressCache(tenantId, customerId, [addressId]);
     return toCustomerAddressView(row);
+  }
+
+  private async invalidateAddressCache(
+    tenantId: string,
+    customerId: string,
+    addressIds: readonly string[],
+  ): Promise<void> {
+    if (!this.cache) {
+      return;
+    }
+
+    const uniqueIds = [...new Set(addressIds)];
+    await this.cache.del(tenantId, [
+      masterDataCacheKeys.customerAddresses(customerId),
+      ...uniqueIds.map((id) =>
+        masterDataCacheKeys.customerAddress(customerId, id),
+      ),
+    ]);
   }
 
   private async clearDefault(
@@ -183,17 +249,25 @@ export class CustomerAddressService {
     tenantId: string,
     customerId: string,
     addressType: string,
-  ): Promise<void> {
+  ): Promise<string[]> {
+    const where = {
+      tenantId,
+      customerId,
+      addressType,
+      isDefault: true,
+      deletedAt: null,
+    };
+
+    const previousDefaults = this.cache
+      ? await tx.customerAddress.findMany({ where, select: { id: true } })
+      : [];
+
     await tx.customerAddress.updateMany({
-      where: {
-        tenantId,
-        customerId,
-        addressType,
-        isDefault: true,
-        deletedAt: null,
-      },
+      where,
       data: { isDefault: false },
     });
+
+    return previousDefaults.map((row) => row.id);
   }
 
   private async requireCustomer(tenantId: string, customerId: string) {
