@@ -40,6 +40,7 @@ describe('notificationConfigSchema', () => {
         OUTBOX_TX_TIMEOUT_MS: 5000,
         MAX_BROADCAST_RECIPIENTS: 5000,
         BROADCAST_FANOUT_BATCH_SIZE: 500,
+        ALERT_COOLDOWN_SECONDS: 0,
         EMAIL_ENABLED: true,
         SMTP_HOST: 'smtp.gmail.com',
         SMTP_PORT: 465,
@@ -98,6 +99,33 @@ describe('notificationConfigSchema', () => {
     expect(
       notificationConfigSchema.safeParse({ ...validConfig, SMTP_PORT: 70000 })
         .success,
+    ).toBe(false);
+  });
+
+  it('validates optional REDIS_URL and ALERT_COOLDOWN_SECONDS bounds', () => {
+    const validRedis = notificationConfigSchema.safeParse({
+      ...validConfig,
+      REDIS_URL: 'redis://redis:6379',
+      ALERT_COOLDOWN_SECONDS: '900',
+    });
+    expect(validRedis.success).toBe(true);
+    if (validRedis.success) {
+      expect(validRedis.data.REDIS_URL).toBe('redis://redis:6379');
+      expect(validRedis.data.ALERT_COOLDOWN_SECONDS).toBe(900);
+    }
+
+    expect(
+      notificationConfigSchema.safeParse({
+        ...validConfig,
+        REDIS_URL: 'http://redis:6379',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      notificationConfigSchema.safeParse({
+        ...validConfig,
+        ALERT_COOLDOWN_SECONDS: -1,
+      }).success,
     ).toBe(false);
   });
 });

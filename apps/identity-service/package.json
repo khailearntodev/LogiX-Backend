@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "@logix/auth": "workspace:*",
+    "@logix/cache": "workspace:*",
     "@logix/common": "workspace:*",
     "@logix/config": "workspace:*",
     "@logix/database": "workspace:*",

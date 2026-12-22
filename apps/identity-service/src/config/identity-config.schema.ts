@@ -2,12 +2,14 @@ import {
   databaseConfigSchema,
   kafkaConfigSchema,
   outboxConfigSchema,
+  redisConfigSchema,
 } from '@logix/config';
 import { z } from 'zod';
 
 export const identityConfigSchema = databaseConfigSchema
   .merge(kafkaConfigSchema)
   .merge(outboxConfigSchema)
+  .merge(redisConfigSchema)
   .extend({
     INTERNAL_SERVICE_JWT_SECRET: z.string().min(32),
     FRONTEND_URL: z.string().url(),

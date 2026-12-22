@@ -1,8 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { signInternalServiceToken } from '@logix/auth';
+import { LogixCacheService } from '@logix/cache';
 import { ServiceId } from '@logix/common';
 import type { NotificationAudience } from '../events/notification-draft.js';
+import {
+  NOTIFICATION_PERMISSION_USERS_CACHE_TTL_SECONDS,
+  notificationCacheKeys,
+} from '../notifications/notification-cache.js';
 
 export interface ResolveRecipientsPageOptions {
   limit?: number;
@@ -22,7 +27,10 @@ export class IdentityRecipientClient {
   private readonly secret: string;
   private readonly timeoutMs: number;
 
-  constructor(config: ConfigService) {
+  constructor(
+    config: ConfigService,
+    @Optional() private readonly cache?: LogixCacheService,
+  ) {
     this.baseUrl = config.getOrThrow<string>('IDENTITY_SERVICE_URL').replace(/\/$/, '');
     this.secret = config.getOrThrow<string>('INTERNAL_SERVICE_JWT_SECRET');
     this.timeoutMs = config.getOrThrow<number>('IDENTITY_REQUEST_TIMEOUT_MS');
@@ -38,6 +46,29 @@ export class IdentityRecipientClient {
       return [];
     }
 
+    // Cache only PERMISSION lookups without an explicit snapshot timestamp
+    // (event-driven bursts). Broadcasts use resolvePage() with snapshotAt directly.
+    if (
+      this.cache &&
+      normalized.kind === 'PERMISSION' &&
+      !options?.snapshotAt
+    ) {
+      return this.cache.getOrSet(
+        tenantId,
+        notificationCacheKeys.permissionUsers(normalized.code),
+        NOTIFICATION_PERMISSION_USERS_CACHE_TTL_SECONDS,
+        () => this.resolveUncached(tenantId, normalized, options),
+      );
+    }
+
+    return this.resolveUncached(tenantId, normalized, options);
+  }
+
+  private async resolveUncached(
+    tenantId: string,
+    normalized: NotificationAudience,
+    options?: { pageSize?: number; snapshotAt?: string },
+  ): Promise<string[]> {
     const snapshotAt = options?.snapshotAt ?? new Date().toISOString();
     const collected = new Set<string>();
     let cursor: string | null = null;

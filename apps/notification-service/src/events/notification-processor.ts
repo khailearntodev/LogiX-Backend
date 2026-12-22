@@ -1,5 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
+import { LogixCacheService } from '@logix/cache';
 import { ZodError } from 'zod';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../database/prisma.service.js';
@@ -7,8 +9,13 @@ import { InAppDeliveryWorker } from '../deliveries/in-app-delivery.worker.js';
 import {
   NOTIFICATION_CONSUMER_NAME,
   NOTIFICATION_INBOX_OUTCOMES,
+  NOTIFICATION_TYPES,
   type NotificationInboxOutcome,
 } from '../notifications/notification.constants.js';
+import {
+  invalidateUsersUnreadCount,
+  notificationCacheKeys,
+} from '../notifications/notification-cache.js';
 import { NotificationWriterService } from '../notifications/notification-writer.service.js';
 import { IdentityRecipientClient } from '../integrations/identity-recipient.client.js';
 import type { DomainEventEnvelope } from '@logix/messaging';
@@ -38,14 +45,18 @@ export class NotificationProcessor {
   private readonly logger = new Logger(NotificationProcessor.name);
 
   private readonly writer: NotificationWriterService;
+  private readonly alertCooldownSeconds: number;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly recipients: IdentityRecipientClient,
     @Optional() private readonly deliveryWorker?: InAppDeliveryWorker,
     @Optional() writer?: NotificationWriterService,
+    @Optional() private readonly cache?: LogixCacheService,
+    @Optional() config?: ConfigService,
   ) {
     this.writer = writer ?? new NotificationWriterService();
+    this.alertCooldownSeconds = config?.get<number>('ALERT_COOLDOWN_SECONDS') ?? 0;
   }
 
   async handle(event: DomainEventEnvelope): Promise<NotificationProcessResult> {
@@ -91,6 +102,15 @@ export class NotificationProcessor {
       return { outcome: NOTIFICATION_INBOX_OUTCOMES.DUPLICATE };
     }
 
+    if (await this.isSuppressedByCooldown(event.tenantId, draft)) {
+      await this.recordInbox(
+        event,
+        NOTIFICATION_INBOX_OUTCOMES.SUPPRESSED_COOLDOWN,
+        'COOLDOWN_ACTIVE',
+      );
+      return { outcome: NOTIFICATION_INBOX_OUTCOMES.SUPPRESSED_COOLDOWN };
+    }
+
     const recipientUserIds = await this.recipients.resolve(
       event.tenantId,
       draft.audience,
@@ -101,6 +121,7 @@ export class NotificationProcessor {
       return { outcome: result.outcome, recipientUserIds };
     }
 
+    await invalidateUsersUnreadCount(this.cache, event.tenantId, recipientUserIds);
     this.deliveryWorker?.wakeUp();
 
     return {
@@ -179,7 +200,7 @@ export class NotificationProcessor {
 
   private async recordInbox(
     event: DomainEventEnvelope,
-    outcome: 'REJECTED_INVALID' | 'DUPLICATE',
+    outcome: 'REJECTED_INVALID' | 'DUPLICATE' | 'SUPPRESSED_COOLDOWN',
     errorCode: string,
   ): Promise<void> {
     await this.prisma.inboxEvent.upsert({
@@ -192,6 +213,58 @@ export class NotificationProcessor {
       create: this.inboxData(event, outcome, errorCode),
       update: {},
     });
+  }
+
+  private async isSuppressedByCooldown(
+    tenantId: string,
+    draft: NotificationDraft,
+  ): Promise<boolean> {
+    if (
+      !this.cache ||
+      this.alertCooldownSeconds <= 0 ||
+      draft.type !== NOTIFICATION_TYPES.ORDER_PENDING_STOCK
+    ) {
+      return false;
+    }
+
+    const warehouseId = draft.data.warehouseId;
+    const shortageItems = draft.data.shortageItems;
+    if (
+      typeof warehouseId !== 'string' ||
+      !Array.isArray(shortageItems) ||
+      shortageItems.length === 0
+    ) {
+      return false;
+    }
+
+    const productIds = [
+      ...new Set(
+        shortageItems
+          .map((item) =>
+            item && typeof item === 'object'
+              ? (item as Record<string, unknown>).productId
+              : undefined,
+          )
+          .filter((value): value is string => typeof value === 'string'),
+      ),
+    ];
+    if (productIds.length === 0) {
+      return false;
+    }
+
+    let acquiredAny = false;
+    for (const productId of productIds) {
+      const acquired = await this.cache.acquireCooldownLock(
+        tenantId,
+        notificationCacheKeys.orderPendingStockCooldown(warehouseId, productId),
+        this.alertCooldownSeconds,
+      );
+      if (acquired) {
+        acquiredAny = true;
+      }
+    }
+
+    return !acquiredAny;
   }
 
   private canRecordInbox(event: DomainEventEnvelope): boolean {

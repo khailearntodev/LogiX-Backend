@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { LogixCacheModule } from '@logix/cache';
 import { LogixConfigModule } from '@logix/config';
 import { LogixLoggerModule, LogixMetricsModule } from '@logix/logger';
 import { GlobalExceptionFilter } from '@logix/errors';
@@ -14,6 +15,10 @@ import { AdminModule } from './admin/admin.module.js';
 import { DriverUsersModule } from './driver-users/driver-users.module.js';
 import { IdentityMessagingModule } from './messaging/identity-messaging.module.js';
 import { identityConfigSchema } from './config/identity-config.schema.js';
+import {
+  IDENTITY_CACHE_PREFIX,
+  IDENTITY_PERMS_CACHE_TTL_SECONDS,
+} from './common/identity-cache.js';
 import { NotificationRecipientsModule } from './notification-recipients/notification-recipients.module.js';
 import { AgentDelegationModule } from './agent-delegation/agent-delegation.module.js';
 
@@ -32,6 +37,12 @@ import { AgentDelegationModule } from './agent-delegation/agent-delegation.modul
 
     LogixMetricsModule.forRoot({
       serviceName: 'identity-service',
+    }),
+
+    // Multi-tenant distributed Redis cache (fail-open to L1 InMemoryCacheStore)
+    LogixCacheModule.forRoot({
+      servicePrefix: IDENTITY_CACHE_PREFIX,
+      defaultTtlSeconds: IDENTITY_PERMS_CACHE_TTL_SECONDS,
     }),
 
     // Service-owned database

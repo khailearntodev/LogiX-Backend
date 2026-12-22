@@ -4,7 +4,10 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { LogixCacheService } from '@logix/cache';
+import { invalidateUsersPermissions } from '../../common/identity-cache.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import {
   ADMIN_ACTIVE_MEMBERSHIP_STATUS,
@@ -14,7 +17,10 @@ import type { UpdateAdminUserStatusDto } from '../dto/update-admin-user-status.d
 
 @Injectable()
 export class AdminUsersService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Optional() private readonly cache?: LogixCacheService,
+  ) {}
 
   async updateUserStatus(
     targetUserId: string,
@@ -96,6 +102,20 @@ export class AdminUsersService {
 
       return user;
     });
+
+    if (this.cache) {
+      const memberships = await this.prisma.userTenant.findMany({
+        where: { userId: targetUserId, deletedAt: null },
+        select: { tenantId: true },
+      });
+      await Promise.all(
+        memberships.map((membership) =>
+          invalidateUsersPermissions(this.cache, membership.tenantId, [
+            targetUserId,
+          ]),
+        ),
+      );
+    }
 
     const { _count, ...userData } = updated;
     return {

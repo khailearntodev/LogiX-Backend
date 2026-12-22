@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { LogixCacheService } from '@logix/cache';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { Prisma } from '../../../generated/prisma/client.js';
 import {
@@ -9,6 +10,11 @@ import {
   allocateNextMasterDataCode,
   syncMasterDataCodeSequence,
 } from '../../common/master-data-code.js';
+import {
+  getOrLoadCached,
+  masterDataCacheKeys,
+  reviveTimestamps,
+} from '../../common/master-data-cache.js';
 import { toWarehouseView } from '../../common/master-data.mappers.js';
 import { toConflict } from '../../common/prisma-error.js';
 import type {
@@ -23,7 +29,10 @@ const DUPLICATE_CODE = 'Mã kho đã tồn tại trong tổ chức này';
 
 @Injectable()
 export class WarehouseService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly cache?: LogixCacheService,
+  ) {}
 
   async create(
     tenantId: string,
@@ -107,7 +116,13 @@ export class WarehouseService {
   }
 
   async getById(tenantId: string, id: string): Promise<WarehouseView> {
-    return toWarehouseView(await this.requireWarehouse(tenantId, id));
+    return getOrLoadCached(
+      this.cache,
+      tenantId,
+      masterDataCacheKeys.warehouse(id),
+      async () => toWarehouseView(await this.requireWarehouse(tenantId, id)),
+      reviveTimestamps,
+    );
   }
 
   async update(
@@ -149,6 +164,7 @@ export class WarehouseService {
         });
       });
 
+      await this.cache?.del(tenantId, masterDataCacheKeys.warehouse(id));
       return toWarehouseView(row);
     } catch (error) {
       toConflict(error, DUPLICATE_CODE);
@@ -172,6 +188,7 @@ export class WarehouseService {
       data: { status, version: { increment: 1 } },
     });
 
+    await this.cache?.del(tenantId, masterDataCacheKeys.warehouse(id));
     return toWarehouseView(row);
   }
 

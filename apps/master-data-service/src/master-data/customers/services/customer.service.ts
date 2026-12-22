@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { LogixCacheService } from '@logix/cache';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { Prisma } from '../../../generated/prisma/client.js';
 import {
@@ -9,6 +10,11 @@ import {
   allocateNextMasterDataCode,
   syncMasterDataCodeSequence,
 } from '../../common/master-data-code.js';
+import {
+  getOrLoadCached,
+  masterDataCacheKeys,
+  reviveCustomerView,
+} from '../../common/master-data-cache.js';
 import { toCustomerView } from '../../common/master-data.mappers.js';
 import { toConflict } from '../../common/prisma-error.js';
 import type {
@@ -25,7 +31,10 @@ const DUPLICATE_CODE = 'Mã khách hàng đã tồn tại trong tổ chức này
 
 @Injectable()
 export class CustomerService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly cache?: LogixCacheService,
+  ) {}
 
   async create(
     tenantId: string,
@@ -106,7 +115,13 @@ export class CustomerService {
   }
 
   async getById(tenantId: string, id: string): Promise<CustomerView> {
-    return toCustomerView(await this.requireCustomer(tenantId, id));
+    return getOrLoadCached(
+      this.cache,
+      tenantId,
+      masterDataCacheKeys.customer(id),
+      async () => toCustomerView(await this.requireCustomer(tenantId, id)),
+      reviveCustomerView,
+    );
   }
 
   async update(
@@ -136,6 +151,7 @@ export class CustomerService {
         });
       });
 
+      await this.cache?.del(tenantId, masterDataCacheKeys.customer(id));
       return toCustomerView(row);
     } catch (error) {
       toConflict(error, DUPLICATE_CODE);
@@ -167,6 +183,10 @@ export class CustomerService {
       },
     });
 
+    await this.cache?.del(tenantId, [
+      masterDataCacheKeys.customer(id),
+      masterDataCacheKeys.customerAddresses(id),
+    ]);
     return toCustomerView(row);
   }
 
@@ -187,6 +207,10 @@ export class CustomerService {
       },
     });
 
+    await this.cache?.del(tenantId, [
+      masterDataCacheKeys.customer(id),
+      masterDataCacheKeys.customerAddresses(id),
+    ]);
     return toCustomerView(row);
   }
 

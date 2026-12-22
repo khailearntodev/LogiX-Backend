@@ -1,5 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { LogixCacheService } from '@logix/cache';
 import type { DomainEventEnvelope } from '@logix/messaging';
 import { PrismaService } from '../database/prisma.service.js';
 import { InAppDeliveryWorker } from '../deliveries/in-app-delivery.worker.js';
@@ -11,6 +12,7 @@ import {
   DEFAULT_BROADCAST_FANOUT_BATCH_SIZE,
   DEFAULT_MAX_BROADCAST_RECIPIENTS,
 } from '../notifications/notification.constants.js';
+import { invalidateUsersUnreadCount } from '../notifications/notification-cache.js';
 import { NotificationWriterService } from '../notifications/notification-writer.service.js';
 import { broadcastCommandPayloadSchema } from './broadcast.types.js';
 
@@ -31,6 +33,7 @@ export class BroadcastFanoutWorker {
     private readonly writer: NotificationWriterService,
     config: ConfigService,
     @Optional() private readonly deliveryWorker?: InAppDeliveryWorker,
+    @Optional() private readonly cache?: LogixCacheService,
   ) {
     this.maxRecipients =
       config.get<number>('MAX_BROADCAST_RECIPIENTS') ??
@@ -170,6 +173,7 @@ export class BroadcastFanoutWorker {
           availableAt,
         }),
       );
+      await invalidateUsersUnreadCount(this.cache, command.tenantId, chunk);
     }
 
     await this.prisma.notificationBroadcast.updateMany({

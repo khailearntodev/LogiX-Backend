@@ -1,5 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import type { AuthenticatedUser } from '@logix/auth';
+import { LogixCacheService } from '@logix/cache';
 import { EntityNotFoundError, ValidationError } from '@logix/errors';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../database/prisma.service.js';
@@ -8,6 +9,10 @@ import {
   DEFAULT_NOTIFICATION_PAGE_SIZE,
   NOTIFICATION_RECIPIENT_TYPES,
 } from './notification.constants.js';
+import {
+  NOTIFICATION_UNREAD_CACHE_TTL_SECONDS,
+  notificationCacheKeys,
+} from './notification-cache.js';
 import {
   resolveNotificationLink,
   toJsonRecord,
@@ -36,6 +41,7 @@ export class NotificationInboxService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateway: NotificationsGateway,
+    @Optional() private readonly cache?: LogixCacheService,
   ) {}
 
   async list(
@@ -86,17 +92,14 @@ export class NotificationInboxService {
   }
 
   async unreadCount(user: AuthenticatedUser): Promise<{ count: number }> {
-    const count = await this.prisma.notificationRecipient.count({
-      where: {
-        tenantId: user.tenantId,
-        recipientType: NOTIFICATION_RECIPIENT_TYPES.USER,
-        recipientId: user.id,
-        readAt: null,
-        archivedAt: null,
-        deletedAt: null,
-        notification: { tenantId: user.tenantId, deletedAt: null },
-      },
-    });
+    const count = this.cache
+      ? await this.cache.getOrSet(
+          user.tenantId,
+          notificationCacheKeys.unreadCount(user.id),
+          NOTIFICATION_UNREAD_CACHE_TTL_SECONDS,
+          () => this.countUnreadInDb(user),
+        )
+      : await this.countUnreadInDb(user);
     return { count };
   }
 
@@ -113,6 +116,7 @@ export class NotificationInboxService {
       }
     });
 
+    await this.invalidateUnreadCount(user);
     await this.publishUnreadCount(user);
   }
 
@@ -132,6 +136,7 @@ export class NotificationInboxService {
       }),
     );
 
+    await this.invalidateUnreadCount(user);
     await this.publishUnreadCount(user);
     return { updated: result.count };
   }
@@ -149,7 +154,29 @@ export class NotificationInboxService {
       }
     });
 
+    await this.invalidateUnreadCount(user);
     await this.publishUnreadCount(user);
+  }
+
+  private countUnreadInDb(user: AuthenticatedUser): Promise<number> {
+    return this.prisma.notificationRecipient.count({
+      where: {
+        tenantId: user.tenantId,
+        recipientType: NOTIFICATION_RECIPIENT_TYPES.USER,
+        recipientId: user.id,
+        readAt: null,
+        archivedAt: null,
+        deletedAt: null,
+        notification: { tenantId: user.tenantId, deletedAt: null },
+      },
+    });
+  }
+
+  private async invalidateUnreadCount(user: AuthenticatedUser): Promise<void> {
+    await this.cache?.del(
+      user.tenantId,
+      notificationCacheKeys.unreadCount(user.id),
+    );
   }
 
   private recipientScope(

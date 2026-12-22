@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Optional,
   UnauthorizedException,
   NotFoundException,
   ForbiddenException,
@@ -7,6 +8,12 @@ import {
 } from '@nestjs/common';
 import crypto from 'crypto';
 import { IAM_PERMISSIONS } from '@logix/auth';
+import { LogixCacheService } from '@logix/cache';
+import {
+  IDENTITY_AI_INSTRUCTIONS_CACHE_TTL_SECONDS,
+  identityCacheKeys,
+  invalidateUsersPermissions,
+} from '../../common/identity-cache.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { CreateOrganizationDto } from '../dto/create-organization.dto.js';
 import { UpdateOrganizationDto } from '../dto/update-organization.dto.js';
@@ -75,6 +82,20 @@ function toAiInstructionsView(tenant: TenantAiInstructionsRecord): TenantAiInstr
   };
 }
 
+function reviveAiInstructionsView(
+  view: TenantAiInstructionsView,
+): TenantAiInstructionsView {
+  return {
+    ...view,
+    updatedAt:
+      view.updatedAt === null
+        ? null
+        : view.updatedAt instanceof Date
+          ? view.updatedAt
+          : new Date(view.updatedAt),
+  };
+}
+
 const LEGAL_PROFILE_FIELDS = [
   'legalName',
   'taxCode',
@@ -120,6 +141,7 @@ export class OrganizationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly rolesService: RolesService,
+    @Optional() private readonly cache?: LogixCacheService,
   ) { }
 
   async getTenants(userId: string) {
@@ -361,6 +383,43 @@ export class OrganizationService {
     userId: string,
     tenantId: string,
   ): Promise<TenantAiInstructionsView> {
+    if (this.cache) {
+      const cached = await this.cache.get<TenantAiInstructionsView>(
+        tenantId,
+        identityCacheKeys.aiInstructions(),
+      );
+      if (cached !== null) {
+        const platformTenant = await this.getPlatformTenant(userId, tenantId);
+        const hasMembership = platformTenant
+          ? true
+          : Boolean(
+              await this.prisma.userTenant.findFirst({
+                where: {
+                  userId,
+                  tenantId,
+                  status: 'ACTIVE',
+                  deletedAt: null,
+                  user: {
+                    status: 'ACTIVE',
+                    deletedAt: null,
+                  },
+                  tenant: {
+                    status: 'ACTIVE',
+                    deletedAt: null,
+                  },
+                },
+                select: { id: true },
+              }),
+            );
+        if (!hasMembership) {
+          throw new NotFoundException(
+            'Không tìm thấy tổ chức hoặc bạn không có quyền truy cập',
+          );
+        }
+        return reviveAiInstructionsView(cached);
+      }
+    }
+
     const platformTenant = await this.getPlatformTenant(userId, tenantId);
     const userTenant = await this.prisma.userTenant.findFirst({
       where: {
@@ -397,7 +456,14 @@ export class OrganizationService {
       throw new NotFoundException('Không tìm thấy tổ chức hoặc bạn không có quyền truy cập');
     }
 
-    return toAiInstructionsView(tenant);
+    const view = toAiInstructionsView(tenant);
+    await this.cache?.set(
+      tenantId,
+      identityCacheKeys.aiInstructions(),
+      view,
+      IDENTITY_AI_INSTRUCTIONS_CACHE_TTL_SECONDS,
+    );
+    return view;
   }
 
   async updateTenantAiInstructions(
@@ -467,6 +533,8 @@ export class OrganizationService {
       },
     });
 
+    await this.cache?.del(tenantId, identityCacheKeys.aiInstructions());
+
     return {
       ...toAiInstructionsView(updatedTenant),
       message: 'Cập nhật cấu hình chỉ dẫn AI của tổ chức thành công',
@@ -531,6 +599,8 @@ export class OrganizationService {
         },
       },
     });
+
+    await this.cache?.del(tenantId, identityCacheKeys.aiInstructions());
 
     return {
       ...toAiInstructionsView(updatedTenant),
@@ -749,6 +819,8 @@ export class OrganizationService {
       },
     });
 
+    await invalidateUsersPermissions(this.cache, tenantId, [updated.userId]);
+
     return {
       id: updated.id,
       userId: updated.userId,
@@ -840,6 +912,8 @@ export class OrganizationService {
         deletedAt: new Date(),
       },
     });
+
+    await invalidateUsersPermissions(this.cache, tenantId, [targetMembership.userId]);
 
     return {
       id: memberId,
@@ -933,6 +1007,8 @@ export class OrganizationService {
       }),
     ]);
 
+    await invalidateUsersPermissions(this.cache, tenantId, [userId]);
+
     return {
       tenantId,
       message: `Bạn đã rời khỏi tổ chức ${membership.tenant.name} thành công`,
@@ -1001,6 +1077,15 @@ export class OrganizationService {
     const timestamp = Date.now();
     const anonymizedCode = `deleted_${timestamp}_${tenant.code}`;
 
+    const affectedMemberUserIds = this.cache
+      ? (
+          await this.prisma.userTenant.findMany({
+            where: { tenantId, deletedAt: null },
+            select: { userId: true },
+          })
+        ).map((entry) => entry.userId)
+      : [];
+
     // Tìm các tài khoản đang đặt tổ chức này làm mặc định để chuẩn bị chuyển giao
     const usersWithThisAsDefault = await this.prisma.userTenant.findMany({
       where: {
@@ -1047,6 +1132,14 @@ export class OrganizationService {
         },
       }),
     ]);
+
+    if (this.cache) {
+      await this.cache.del(tenantId, [
+        identityCacheKeys.tenantActive(),
+        identityCacheKeys.aiInstructions(),
+      ]);
+      await invalidateUsersPermissions(this.cache, tenantId, affectedMemberUserIds);
+    }
 
     // Di dời default organization cho các user bị ảnh hưởng sang tổ chức hoạt động khác
     for (const item of usersWithThisAsDefault) {
