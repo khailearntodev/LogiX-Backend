@@ -80,7 +80,10 @@ class DeleteUserMemoryIn(BaseModel):
         ...,
         min_length=1,
         max_length=MAX_MEMORY_KEY_LENGTH,
-        description="Topic key of the saved memory to delete.",
+        description=(
+            "Exact topic key of the specific saved memory explicitly named by the user for deletion. "
+            "Never auto-pick a key from get_user_memories if the user has not specified which memory to delete."
+        ),
     )
 
 
@@ -188,8 +191,10 @@ def register(registry: ToolRegistry) -> None:
         ToolSpec(
             name="delete_user_memory",
             description=(
-                "Remove a previously saved user preference or note by key when the user asks to "
-                "forget or replace an outdated setting."
+                "Remove a specific saved user preference or note by key. "
+                "PRECONDITION: ONLY call when the user has explicitly identified WHICH memory key or topic "
+                "to forget. If the user asks vaguely (e.g. 'delete my old memory'), call get_user_memories "
+                "to show saved keys and STOP to ask which key they want to delete — never guess or auto-select."
             ),
             input_model=DeleteUserMemoryIn,
             output_model=DeleteUserMemoryOut,

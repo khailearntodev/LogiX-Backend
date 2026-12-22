@@ -2229,9 +2229,20 @@ async def main_async(args: argparse.Namespace) -> None:
 
         print(f"[A1] Dang chay Planner Agent ({args.mode}) tren {len(scenarios)} kich ban...")
         live_gw: ModelGateway | None = None
+        live_model_name = (
+            settings.planner_default_model
+            if settings.planner_default_model.startswith("gemini")
+            else "gemini-2.5-flash"
+        )
         if args.mode == "live":
             live_settings = settings.model_copy(
-                update={"llm_gateway_backend": "gemini", "llm_max_attempts": 3, "llm_timeout_seconds": 45}
+                update={
+                    "llm_gateway_backend": "gemini",
+                    "planner_default_model": live_model_name,
+                    "planner_fallback_model": live_model_name,
+                    "llm_max_attempts": 3,
+                    "llm_timeout_seconds": 45,
+                }
             )
             live_gw = create_model_gateway(live_settings)
 
@@ -2310,10 +2321,15 @@ async def main_async(args: argparse.Namespace) -> None:
         profile_registry=ConfigModelProfileRegistry(settings.model_copy(update={"llm_gateway_backend": "litellm_sdk"})),
         api_key="dry-check-key",
     )
+    live_model_label = (
+        settings.planner_default_model
+        if settings.planner_default_model.startswith("gemini")
+        else "gemini-2.5-flash"
+    )
     a5_res = {
         "subset_size": len(portable_ids),
         "active_backend_label": "GeminiModelGateway" if args.mode == "live" else "FakeModelGateway",
-        "active_model": settings.planner_default_model if args.mode == "live" else "fake-scripted",
+        "active_model": live_model_label if args.mode == "live" else "fake-scripted",
         "fake_subset": _subset_summary(fake_subset_runs),
         "active_subset": _subset_summary(active_subset_runs),
         "litellm_protocol_ok": isinstance(litellm_gw, ModelGateway),
@@ -2334,7 +2350,7 @@ async def main_async(args: argparse.Namespace) -> None:
         "os": platform.platform(),
         "python": platform.python_version(),
         "mode": args.mode,
-        "active_model": settings.planner_default_model if args.mode == "live" else "fake-scripted",
+        "active_model": live_model_label if args.mode == "live" else "fake-scripted",
         "gateway_backend": "gemini_sdk" if args.mode == "live" else "fake",
         "total_scenarios": len(scenarios),
         "registered_tool_count": len(all_specs),

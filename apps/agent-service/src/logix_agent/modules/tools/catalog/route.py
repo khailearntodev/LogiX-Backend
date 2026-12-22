@@ -108,19 +108,38 @@ class RoutePlanOut(View):
 
 
 class ProposeRouteIn(BaseModel):
-    trip_id: UUID
-    expected_trip_version: int = Field(ge=1, le=9_007_199_254_740_991)
+    trip_id: UUID = Field(
+        ...,
+        description=(
+            "UUID of the specific DRAFT delivery trip explicitly named or selected by the user. "
+            "Do NOT auto-select a trip from list_trips when the user has not specified which trip to optimize."
+        ),
+    )
+    expected_trip_version: int = Field(
+        ge=1,
+        le=9_007_199_254_740_991,
+        description="Current version of the target DRAFT trip retrieved from list_trips or get_trip.",
+    )
     request_id: UUID = Field(default_factory=uuid.uuid4)
 
 
 class GetRouteComparisonIn(BaseModel):
-    trip_id: UUID
-    route_plan_id: UUID
+    trip_id: UUID = Field(..., description="UUID of the target delivery trip.")
+    route_plan_id: UUID = Field(..., description="UUID of the route plan to compare against baselines.")
 
 
 class ApproveRouteIn(BaseModel):
-    trip_id: UUID
-    route_plan_id: UUID
+    trip_id: UUID = Field(
+        ...,
+        description=(
+            "UUID of the specific DRAFT delivery trip explicitly specified by the user for route approval. "
+            "Never guess or auto-pick an unspecified trip."
+        ),
+    )
+    route_plan_id: UUID = Field(
+        ...,
+        description="UUID of the specific route plan explicitly specified or confirmed by the user.",
+    )
     expected_version: int = Field(ge=1, le=9_007_199_254_740_991)
     plan_version: int = Field(ge=1, le=9_007_199_254_740_991)
     input_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
@@ -171,7 +190,13 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
         return RoutePlanOut.model_validate(raw)
 
     registry.register(ToolSpec(
-        name="propose_trip_route", description="Đề xuất tuyến cho chuyến DRAFT thật qua Transport; không duyệt hoặc dispatch.",
+        name="propose_trip_route",
+        description=(
+            "Compute an OR-Tools route optimization proposal via Transport for a specific DRAFT trip explicitly "
+            "identified by the user (by trip code or UUID); does not approve or dispatch. "
+            "PRECONDITION: Do NOT call if the user has not specified which trip to optimize — call list_trips "
+            "to show candidate trips and ask the user to choose first."
+        ),
         input_model=ProposeRouteIn, output_model=RoutePlanOut, handler=propose,
         required_permission=OPTIMIZE_ROUTE, risk_level=RiskLevel.READ, target_service="transport",
     ))
@@ -229,7 +254,12 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
         return ApproveRouteOut.model_validate(raw)
 
     registry.register(ToolSpec(
-        name="approve_trip_route", description="Duyệt chuyến DRAFT bằng preview backend và xác nhận người dùng; không dispatch.",
+        name="approve_trip_route",
+        description=(
+            "Approve a specific route plan for a user-specified DRAFT trip (requires Confirmation Gate preview; does not dispatch). "
+            "PRECONDITION: Do NOT call unless the user has explicitly specified which trip and route plan to approve — "
+            "ask the user to clarify missing trip/plan details first."
+        ),
         input_model=ApproveRouteIn, output_model=ApproveRouteOut, handler=approve, preview=preview,
         required_permission=APPROVE_ROUTE, risk_level=RiskLevel.WRITE, target_service="transport",
     ))

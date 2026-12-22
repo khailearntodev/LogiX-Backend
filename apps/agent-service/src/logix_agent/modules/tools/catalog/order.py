@@ -75,11 +75,15 @@ class CreateOrderLineIn(BaseModel):
 
 
 class CreateOrderIn(BaseModel):
-    customer_id: UUID = Field(description="Customer UUID")
-    warehouse_id: UUID = Field(description="Warehouse UUID")
-    product_id: UUID | None = Field(None, description="Product UUID (for single product order)")
-    quantity: str | None = Field(None, description="Quantity as string e.g. '5.000' (for single product order)")
-    lines: list[CreateOrderLineIn] | None = Field(None, description="List of items to order (for multi-product order)")
+    customer_id: UUID = Field(
+        description="UUID of the customer explicitly specified by the user. Never pick an arbitrary customer if unspecified."
+    )
+    warehouse_id: UUID = Field(
+        description="UUID of the fulfillment warehouse explicitly specified by the user. Never pick an arbitrary warehouse if unspecified."
+    )
+    product_id: UUID | None = Field(None, description="Product UUID explicitly requested by the user (for single product order)")
+    quantity: str | None = Field(None, description="Quantity explicitly requested by the user as string e.g. '5.000' (for single product order)")
+    lines: list[CreateOrderLineIn] | None = Field(None, description="List of items and quantities explicitly requested by the user (for multi-product order)")
     delivery_address_id: UUID | None = Field(
         None,
         description="Delivery address UUID. If omitted, the customer's default shipping address will be used.",
@@ -88,7 +92,9 @@ class CreateOrderIn(BaseModel):
 
 
 class ConfirmOrderIn(BaseModel):
-    order_id: UUID = Field(description="Order id to confirm")
+    order_id: UUID = Field(
+        description="UUID of the specific sales order explicitly identified by the user (by order number or ID) to confirm. Never auto-select an unspecified order."
+    )
     expected_version: int | None = Field(
         None, description="Expected version of the order, taken from preview if omitted"
     )
@@ -281,7 +287,9 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
         ToolSpec(
             name="confirm_order",
             description=(
-                "Confirm a sales order and reserve stock. Sensitive operation requiring user approval."
+                "Confirm a specific sales order and reserve stock (requires Confirmation Gate preview). "
+                "PRECONDITION: ONLY call when the user has explicitly identified which order (by order number or ID) "
+                "to confirm — never auto-select an order if unspecified."
             ),
             input_model=ConfirmOrderIn,
             output_model=ConfirmOrderOut,
@@ -371,7 +379,9 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
         ToolSpec(
             name="create_order",
             description=(
-                "Create a new sales order in DRAFT status for a customer with product items at a warehouse."
+                "Create a new sales order in DRAFT status. PRECONDITION: ONLY call when the user has explicitly "
+                "provided ALL four mandatory inputs: customer, warehouse, product(s), and quantity. "
+                "If any of customer, warehouse, product, or quantity is missing, ask the user first — never guess defaults."
             ),
             input_model=CreateOrderIn,
             output_model=OrderDetailOut,
