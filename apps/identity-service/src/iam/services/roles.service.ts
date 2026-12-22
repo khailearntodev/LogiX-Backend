@@ -11,7 +11,15 @@ import {
   MEMBER_RESTRICTED_PERMISSIONS,
   OWNER_ONLY_DEFAULT_PERMISSIONS,
 } from '@logix/auth';
+import { LogixCacheService } from '@logix/cache';
 import type { AuthenticatedUser } from '../../auth/interfaces/jwt-payload.interface.js';
+import {
+  IDENTITY_PERMS_CACHE_TTL_SECONDS,
+  IDENTITY_TENANT_ACTIVE_CACHE_TTL_SECONDS,
+  identityCacheKeys,
+  invalidateUsersPermissions,
+  type CachedEffectivePermissions,
+} from '../../common/identity-cache.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { IdentityAuditOutboxWriter } from '../../messaging/identity-audit-outbox.writer.js';
 import { CreateRoleDto } from '../dto/create-role.dto.js';
@@ -31,6 +39,7 @@ export class RolesService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly auditOutbox?: IdentityAuditOutboxWriter,
+    @Optional() private readonly cache?: LogixCacheService,
   ) {}
 
   async resolveTenantId(user: AuthenticatedUser, headerTenantId?: string) {
@@ -38,14 +47,34 @@ export class RolesService {
     if (!isUUID(tenantId)) {
       throw new BadRequestException('Mã tổ chức không hợp lệ');
     }
-    const tenant = await this.prisma.tenant.findFirst({
-      where: { id: tenantId, status: 'ACTIVE', deletedAt: null },
-      select: { id: true },
-    });
-    if (!tenant) {
-      throw new NotFoundException('Không tìm thấy tổ chức đang hoạt động');
+
+    const loadActiveTenant = async (): Promise<boolean> => {
+      const tenant = await this.prisma.tenant.findFirst({
+        where: { id: tenantId, status: 'ACTIVE', deletedAt: null },
+        select: { id: true },
+      });
+      if (!tenant) {
+        throw new NotFoundException('Không tìm thấy tổ chức đang hoạt động');
+      }
+      return true;
+    };
+
+    if (this.cache) {
+      await this.cache.getOrSet(
+        tenantId,
+        identityCacheKeys.tenantActive(),
+        IDENTITY_TENANT_ACTIVE_CACHE_TTL_SECONDS,
+        loadActiveTenant,
+      );
+    } else {
+      await loadActiveTenant();
     }
-    return tenant.id;
+
+    return tenantId;
+  }
+
+  async invalidateUserPermissions(tenantId: string, userId: string): Promise<void> {
+    await invalidateUsersPermissions(this.cache, tenantId, [userId]);
   }
 
   /**
@@ -542,6 +571,18 @@ export class RolesService {
       });
     });
 
+    if (this.cache) {
+      const affectedUsers = await this.prisma.userRole.findMany({
+        where: { tenantId, roleId, deletedAt: null },
+        select: { userId: true },
+      });
+      await invalidateUsersPermissions(
+        this.cache,
+        tenantId,
+        affectedUsers.map((entry) => entry.userId),
+      );
+    }
+
     return {
       message: 'Cập nhật quyền hạn cho vai trò thành công',
       roleId,
@@ -658,6 +699,8 @@ export class RolesService {
       });
     });
 
+    await invalidateUsersPermissions(this.cache, tenantId, [targetUserId]);
+
     return {
       message: 'Gán vai trò cho thành viên thành công',
       assignedRoles: validRoles.map((r) => ({ id: r.id, code: r.code, name: r.name })),
@@ -739,7 +782,26 @@ export class RolesService {
   /**
    * Tính toán danh mục quyền hiệu lực (Effective Permissions) của user tại tenant hiện tại
    */
-  async getEffectivePermissions(userId: string, tenantId: string) {
+  async getEffectivePermissions(
+    userId: string,
+    tenantId: string,
+  ): Promise<CachedEffectivePermissions> {
+    if (!this.cache) {
+      return this.loadEffectivePermissions(userId, tenantId);
+    }
+
+    return this.cache.getOrSet(
+      tenantId,
+      identityCacheKeys.userPermissions(userId),
+      IDENTITY_PERMS_CACHE_TTL_SECONDS,
+      () => this.loadEffectivePermissions(userId, tenantId),
+    );
+  }
+
+  private async loadEffectivePermissions(
+    userId: string,
+    tenantId: string,
+  ): Promise<CachedEffectivePermissions> {
     const user = await this.prisma.user.findFirst({
       where: { id: userId, status: 'ACTIVE', deletedAt: null },
     });

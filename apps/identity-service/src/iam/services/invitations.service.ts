@@ -497,6 +497,11 @@ export class InvitationsService {
       return { membership, validRoles };
     });
 
+    await this.rolesService.invalidateUserPermissions?.(
+      invitation.tenantId,
+      user.id,
+    );
+
     const { permissions } = await this.rolesService.getEffectivePermissions(
       user.id,
       invitation.tenantId,

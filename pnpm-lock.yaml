@@ -389,6 +389,9 @@ importers:
       '@logix/auth':
         specifier: workspace:*
         version: link:../../libs/auth
+      '@logix/cache':
+        specifier: workspace:*
+        version: link:../../libs/cache
       '@logix/common':
         specifier: workspace:*
         version: link:../../libs/common

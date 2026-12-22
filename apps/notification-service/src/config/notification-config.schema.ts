@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { databaseConfigSchema, kafkaConfigSchema } from '@logix/config';
+import {
+  databaseConfigSchema,
+  kafkaConfigSchema,
+  redisConfigSchema,
+} from '@logix/config';
 
 const SECRET_MIN_LENGTH = 32;
 
@@ -33,6 +37,7 @@ const optionalTrimmedString = z
  */
 export const notificationConfigSchema = databaseConfigSchema
   .merge(kafkaConfigSchema)
+  .merge(redisConfigSchema)
   .extend({
     JWT_SECRET: z.string().min(SECRET_MIN_LENGTH),
     INTERNAL_SERVICE_JWT_SECRET: z.string().min(SECRET_MIN_LENGTH),
@@ -77,6 +82,12 @@ export const notificationConfigSchema = databaseConfigSchema
       .positive()
       .max(500)
       .default(500),
+    ALERT_COOLDOWN_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(86_400)
+      .default(0),
     EMAIL_ENABLED: booleanFlag(true),
     SMTP_HOST: z.string().trim().min(1).default('smtp.gmail.com'),
     SMTP_PORT: z.coerce.number().int().positive().max(65535).default(465),
