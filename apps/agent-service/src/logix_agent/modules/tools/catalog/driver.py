@@ -104,7 +104,8 @@ class CompleteMyDeliveryStopIn(BaseModel):
         min_length=1,
         max_length=500,
         description=(
-            "Mandatory ONLY when a SUPER_ADMIN confirms a stop on behalf of the assigned driver; "
+            "Mandatory non-empty reason explicitly provided by the user when a SUPER_ADMIN confirms a stop on behalf "
+            "of the assigned driver (NEVER invent or placeholder this reason; ask the user first if missing); "
             "omit when the assigned driver confirms their own stop."
         ),
     )
@@ -116,7 +117,10 @@ class FailMyDeliveryStopIn(BaseModel):
         ...,
         min_length=1,
         max_length=500,
-        description="Mandatory reason explaining why delivery failed at this stop",
+        description=(
+            "Mandatory reason explicitly stated by the user explaining why delivery failed at this stop. "
+            "NEVER invent or guess a failure reason — ask the user why delivery failed before calling."
+        ),
     )
     stop_id: UUID | None = Field(
         None,
@@ -127,7 +131,8 @@ class FailMyDeliveryStopIn(BaseModel):
         min_length=1,
         max_length=500,
         description=(
-            "Mandatory ONLY when a SUPER_ADMIN records a failure on behalf of the assigned driver; "
+            "Mandatory non-empty reason explicitly provided by the user when a SUPER_ADMIN records a failure on behalf "
+            "of the assigned driver (NEVER invent or placeholder this reason; ask the user first if missing); "
             "omit when the assigned driver records their own stop."
         ),
     )
@@ -484,9 +489,10 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
         ToolSpec(
             name="complete_my_delivery_stop",
             description=(
-                "Mark the next pending delivery stop on an IN_PROGRESS trip as DELIVERED. "
-                "Supports both the assigned driver and SUPER_ADMIN acting on behalf of a driver (with acting_reason). "
-                "SENSITIVE: requires preview and explicit confirmation."
+                "Mark the next pending delivery stop on an IN_PROGRESS trip as DELIVERED "
+                "(SENSITIVE: requires preview and explicit confirmation). "
+                "Supports both the assigned driver and SUPER_ADMIN acting on behalf of a driver. "
+                "PRECONDITION for SUPER_ADMIN: requires an explicit acting_reason stated by the user — never invent one."
             ),
             risk_level=RiskLevel.WRITE,
             target_service="transport",
@@ -501,9 +507,10 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
         ToolSpec(
             name="fail_my_delivery_stop",
             description=(
-                "Mark the next pending delivery stop on an IN_PROGRESS trip as FAILED with a mandatory reason. "
-                "Supports both the assigned driver and SUPER_ADMIN acting on behalf of a driver (with acting_reason). "
-                "SENSITIVE: requires preview and explicit confirmation."
+                "Mark the next pending delivery stop on an IN_PROGRESS trip as FAILED "
+                "(SENSITIVE: requires preview and explicit confirmation). "
+                "PRECONDITION: ONLY call when the user has explicitly provided the failure reason "
+                "(and acting_reason if SUPER_ADMIN) — never invent a placeholder reason; ask the user first."
             ),
             risk_level=RiskLevel.WRITE,
             target_service="transport",

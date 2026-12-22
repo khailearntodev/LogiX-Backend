@@ -57,16 +57,25 @@ class CreateScheduleIn(BaseModel):
         None,
         ge=30,
         le=2592000,
-        description="For ONCE schedules: relative delay in seconds from now (30s to 30 days).",
+        description=(
+            "For ONCE schedules: relative delay in seconds from now (30s to 30 days) explicitly stated by the user "
+            "(e.g. 'in 10 minutes' -> 600). NEVER invent a default delay if the user did not specify when."
+        ),
     )
     run_at: str | None = Field(
         None,
-        description="For ONCE schedules: ISO-8601 datetime with offset (e.g. '2026-12-01T16:00:00+07:00').",
+        description=(
+            "For ONCE schedules: ISO-8601 datetime with offset explicitly requested by the user "
+            "(e.g. '2026-12-01T16:00:00+07:00'). NEVER guess a time if unspecified."
+        ),
     )
     cron_expression: str | None = Field(
         None,
         max_length=100,
-        description="For CRON schedules: standard 5-field cron expression (min 5 minutes apart).",
+        description=(
+            "For CRON schedules: standard 5-field cron expression (min 5 minutes apart) matching the user's "
+            "explicitly stated cadence/time. NEVER invent a cron expression if the user did not state when/how often."
+        ),
     )
     timezone: str = Field(
         "Asia/Ho_Chi_Minh",
@@ -125,7 +134,10 @@ class ListMySchedulesOut(BaseModel):
 
 
 class ScheduleIdIn(BaseModel):
-    schedule_id: UUID = Field(..., description="Target schedule UUID.")
+    schedule_id: UUID = Field(
+        ...,
+        description="UUID of the specific schedule explicitly identified by the user (by name or ID). Never auto-pick an unspecified schedule.",
+    )
 
 
 class GetScheduleRunsIn(BaseModel):
@@ -153,7 +165,13 @@ class GetScheduleRunsOut(BaseModel):
 
 
 class CancelScheduleIn(BaseModel):
-    schedule_id: UUID = Field(..., description="Schedule UUID to permanently cancel.")
+    schedule_id: UUID = Field(
+        ...,
+        description=(
+            "UUID of the specific schedule explicitly identified by the user (by name or ID) to permanently cancel. "
+            "Never auto-select a schedule from list_my_schedules when the user did not specify which one."
+        ),
+    )
     expected_version: int | None = Field(
         None,
         description="Optional expected schedule version for optimistic concurrency control.",
@@ -493,8 +511,10 @@ def register(registry: ToolRegistry, store: ScheduleStore | None = None) -> None
         ToolSpec(
             name="create_schedule",
             description=(
-                "Create a one-time or recurring cron scheduled task/reminder for the current user. "
-                "Requires user confirmation via preview before creation."
+                "Create a one-time or recurring cron scheduled task/reminder for the current user "
+                "(requires Confirmation Gate preview). PRECONDITION: ONLY call when the user has explicitly "
+                "stated WHEN or HOW OFTEN it should run (relative delay, exact time, or recurring frequency) "
+                "and WHAT task/reminder to run. NEVER invent default timing — ask the user to clarify first."
             ),
             input_model=CreateScheduleIn,
             output_model=ScheduleOut,
@@ -535,7 +555,10 @@ def register(registry: ToolRegistry, store: ScheduleStore | None = None) -> None
     registry.register(
         ToolSpec(
             name="pause_schedule",
-            description="Pause an ACTIVE schedule owned by the current user.",
+            description=(
+                "Pause a specific ACTIVE schedule explicitly identified by the user (by name or ID). "
+                "Do NOT call if the user has not specified which schedule to pause."
+            ),
             input_model=ScheduleIdIn,
             output_model=ScheduleOut,
             handler=handle_pause_schedule,
@@ -548,7 +571,10 @@ def register(registry: ToolRegistry, store: ScheduleStore | None = None) -> None
     registry.register(
         ToolSpec(
             name="resume_schedule",
-            description="Resume a PAUSED or DISABLED schedule owned by the current user.",
+            description=(
+                "Resume a specific PAUSED or DISABLED schedule explicitly identified by the user (by name or ID). "
+                "Do NOT call if the user has not specified which schedule to resume."
+            ),
             input_model=ScheduleIdIn,
             output_model=ScheduleOut,
             handler=handle_resume_schedule,
@@ -562,8 +588,10 @@ def register(registry: ToolRegistry, store: ScheduleStore | None = None) -> None
         ToolSpec(
             name="cancel_schedule",
             description=(
-                "Permanently cancel one of the current user's schedules. "
-                "Requires user confirmation via preview before canceling."
+                "Permanently cancel a specific schedule explicitly identified by the user (by name or ID; "
+                "requires Confirmation Gate preview). PRECONDITION: Do NOT auto-select a schedule from "
+                "list_my_schedules if the user only said 'cancel that schedule' without naming which one — "
+                "list their schedules and ask them to choose first."
             ),
             input_model=CancelScheduleIn,
             output_model=ScheduleOut,

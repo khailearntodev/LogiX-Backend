@@ -97,11 +97,11 @@ class StockoutRisksOut(View):
 class GetSkuDemandForecastIn(BaseModel):
     warehouse_id: UUID = Field(
         ...,
-        description="UUID of the target warehouse.",
+        description="UUID of the specific target warehouse explicitly specified by the user. Do not guess if omitted.",
     )
     product_id: UUID = Field(
         ...,
-        description="UUID of the target product (SKU).",
+        description="UUID of the specific target product (SKU) explicitly specified by the user. Do not guess if omitted.",
     )
     horizon_days: int = Field(
         7,
@@ -119,11 +119,11 @@ class GetSkuDemandForecastIn(BaseModel):
 class TriggerDemandForecastIn(BaseModel):
     warehouse_id: UUID = Field(
         ...,
-        description="UUID of the target warehouse.",
+        description="UUID of the specific target warehouse explicitly specified by the user. Do not guess if omitted.",
     )
     product_id: UUID = Field(
         ...,
-        description="UUID of the target product (SKU).",
+        description="UUID of the specific target product (SKU) explicitly specified by the user. Do not guess if omitted.",
     )
     sku_code: str | None = Field(
         None,
@@ -181,9 +181,11 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
         ToolSpec(
             name="get_sku_demand_forecast",
             description=(
-                "Retrieve the 7-day daily demand forecast for a SKU at a warehouse using Meta Prophet, "
+                "Retrieve the 7-day daily demand forecast for a specific SKU at a specific warehouse using Meta Prophet, "
                 "including 80% confidence intervals (lower_bound to upper_bound), backtesting metrics "
-                "(RMSE, MAE, MAPE vs Naive and Moving Average 7 baselines), and advisory replenishment recommendations."
+                "(RMSE, MAE, MAPE vs Naive and Moving Average 7 baselines), and advisory replenishment recommendations. "
+                "PRECONDITION: ONLY call when the user has specified BOTH the target warehouse AND product/SKU — "
+                "never iterate or auto-select warehouses/SKUs when unspecified."
             ),
             input_model=GetSkuDemandForecastIn,
             output_model=DemandForecastOut,
@@ -210,9 +212,10 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
         ToolSpec(
             name="trigger_demand_forecast",
             description=(
-                "Trigger an on-demand 7-day demand forecast computation run for a SKU-warehouse pair "
+                "Trigger an on-demand 7-day demand forecast computation run for a specific SKU-warehouse pair "
                 "using Meta Prophet (with automatic Moving Average fallback for sparse data) and return "
-                "the predicted quantities, confidence intervals, and accuracy metrics."
+                "the predicted quantities, confidence intervals, and accuracy metrics. "
+                "PRECONDITION: ONLY call when the user has specified BOTH the target warehouse AND product/SKU."
             ),
             input_model=TriggerDemandForecastIn,
             output_model=DemandForecastOut,

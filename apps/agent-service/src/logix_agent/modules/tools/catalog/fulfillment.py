@@ -77,7 +77,12 @@ class GetShipmentIn(BaseModel):
 
 
 class DispatchShipmentIn(BaseModel):
-    shipment_id: UUID = Field(description="Shipment id to dispatch")
+    shipment_id: UUID = Field(
+        description=(
+            "UUID of the specific READY_TO_SHIP shipment explicitly identified by the user (by shipment number or ID). "
+            "Never auto-select a shipment from list_shipments when the user has not specified which shipment to dispatch."
+        )
+    )
     expected_version: int | None = Field(
         None, description="Expected version of the shipment, taken from preview if omitted"
     )
@@ -213,7 +218,11 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
     registry.register(
         ToolSpec(
             name="dispatch_shipment",
-            description="Dispatch a shipment to begin transport. SENSITIVE: requires confirmation.",
+            description=(
+                "Dispatch a specific shipment to begin transport (SENSITIVE: requires Confirmation Gate preview). "
+                "PRECONDITION: ONLY call when the user has explicitly identified which shipment (by shipment number or ID) "
+                "to dispatch — never auto-pick from list_shipments even if only one READY_TO_SHIP shipment exists."
+            ),
             risk_level=RiskLevel.WRITE,
             target_service="fulfillment",
             required_permission=DISPATCH_SHIPMENT,
