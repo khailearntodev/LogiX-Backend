@@ -263,13 +263,17 @@ switch ($Action) {
 
   "monitoring-on" {
     $monDir = Join-Path $RepoRoot "infrastructure\monitoring"
-    Write-Host ">>> Applying Prometheus + Blackbox + kube-state-metrics + Grafana to namespace $Namespace..." -ForegroundColor Cyan
+    Write-Host ">>> Applying Prometheus + Loki + Promtail + Blackbox + kube-state-metrics + Grafana to namespace $Namespace..." -ForegroundColor Cyan
     $secretFile = Join-Path $OverlayDir "secret.local.yaml"
     if (Test-Path $secretFile) {
       Invoke-Checked { kubectl apply -f $secretFile } "Failed to apply secret.local.yaml"
     }
     Invoke-Checked { kubectl apply -k $monDir } "Failed to deploy monitoring stack"
     kubectl -n $Namespace rollout status deployment/prometheus --timeout=120s
+    kubectl -n $Namespace rollout status statefulset/loki --timeout=180s
+    Invoke-Checked { kubectl -n $Namespace rollout restart daemonset/promtail } "Failed to restart promtail"
+    kubectl -n $Namespace rollout status daemonset/promtail --timeout=120s
+    Invoke-Checked { kubectl -n $Namespace rollout restart deployment/grafana } "Failed to restart grafana"
     kubectl -n $Namespace rollout status deployment/grafana --timeout=120s
     kubectl -n $Namespace rollout status deployment/blackbox-exporter --timeout=120s
     kubectl -n $Namespace rollout status deployment/kube-state-metrics --timeout=120s
