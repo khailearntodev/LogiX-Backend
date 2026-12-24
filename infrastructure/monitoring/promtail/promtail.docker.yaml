@@ -1,0 +1,66 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+  log_level: warn
+
+positions:
+  filename: /run/promtail/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: docker-compose
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+        refresh_interval: 5s
+    pipeline_stages:
+      - multiline:
+          firstline: '^(\{|\d{4}-\d{2}-\d{2}|INFO:|WARNING:|ERROR:|DEBUG:|CRITICAL:)'
+          max_wait_time: 3s
+      - json:
+          expressions:
+            raw_level: level
+            service: service
+      - regex:
+          expression: '(?i)\b(?P<py_level>DEBUG|INFO|WARNING|WARN|ERROR|CRITICAL|FATAL)\b'
+      - template:
+          source: level
+          template: |-
+            {{- $v := .raw_level -}}
+            {{- if not $v -}}{{- $v = .py_level -}}{{- end -}}
+            {{- $v = ToLower $v -}}
+            {{- if eq $v "10" -}}trace
+            {{- else if eq $v "20" -}}debug
+            {{- else if eq $v "30" -}}info
+            {{- else if eq $v "40" -}}warn
+            {{- else if eq $v "50" -}}error
+            {{- else if eq $v "60" -}}fatal
+            {{- else if eq $v "warning" -}}warn
+            {{- else if eq $v "critical" -}}fatal
+            {{- else if or (eq $v "trace") (eq $v "debug") (eq $v "info") (eq $v "warn") (eq $v "error") (eq $v "fatal") -}}{{- $v -}}
+            {{- else -}}info
+            {{- end -}}
+      - labels:
+          level:
+    relabel_configs:
+      - source_labels:
+          [__meta_docker_container_label_com_docker_compose_project, __meta_docker_container_name]
+        separator: ";"
+        regex: ^(logix-stack;.*|.*;/logix.*)$
+        action: keep
+      # Exclude monitoring stack containers to avoid self-referencing log feedback loops.
+      - source_labels: [__meta_docker_container_label_com_docker_compose_service]
+        regex: (grafana|loki|promtail|prometheus|blackbox-exporter)
+        action: drop
+      - source_labels: [__meta_docker_container_name]
+        regex: ^/(.*)$
+        target_label: container
+      - source_labels: [__meta_docker_container_name]
+        regex: ^/(.*)$
+        target_label: app
+      - source_labels: [__meta_docker_container_label_com_docker_compose_service]
+        regex: ^(.+)$
+        target_label: app
+      - source_labels: [__meta_docker_container_log_stream]
+        target_label: stream

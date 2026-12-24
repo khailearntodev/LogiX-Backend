@@ -63,8 +63,15 @@ x-after-migrate-kafka: &after-migrate-kafka
   kafka-init:
     condition: service_completed_successfully
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 x-python-common: &python-common
   restart: unless-stopped
+  logging: *default-logging
   networks: [logix]
   profiles: [ai]
   depends_on:
@@ -76,6 +83,7 @@ services:
   postgres:
     image: postgres:17-bookworm
     restart: unless-stopped
+    logging: *default-logging
     profiles: [local-db]
     command:
       - "postgres"
@@ -100,6 +108,7 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    logging: *default-logging
     command:
       - redis-server
       - --appendonly
@@ -122,6 +131,7 @@ services:
   kafka:
     image: ${KAFKA_IMAGE:-apache/kafka:4.1.1}
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "127.0.0.1:${KAFKA_EXTERNAL_PORT:-9094}:9092"
     environment:
@@ -153,6 +163,7 @@ services:
   kafka-init:
     image: ${KAFKA_IMAGE:-apache/kafka:4.1.1}
     restart: "no"
+    logging: *default-logging
     depends_on:
       kafka:
         condition: service_healthy
@@ -188,6 +199,7 @@ services:
       dockerfile: infrastructure/docker/tools/Dockerfile
     image: logix/tools:latest
     restart: "no"
+    logging: *default-logging
     environment:
       POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
@@ -202,6 +214,7 @@ services:
     image: logix/tools:latest
     profiles: [seed]
     restart: "no"
+    logging: *default-logging
     depends_on:
       db-migrate:
         condition: service_completed_successfully
@@ -221,6 +234,7 @@ services:
       args: { SERVICE: api-gateway, PORT: "3000" }
     image: logix/api-gateway:latest
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "3000:3000"
     environment:
@@ -237,6 +251,7 @@ services:
       args: { SERVICE: identity-service, PORT: "3001" }
     image: logix/identity-service:latest
     restart: unless-stopped
+    logging: *default-logging
     depends_on: *after-migrate-kafka
     environment:
       <<: [*node-env, *kafka-env]
@@ -252,6 +267,7 @@ services:
       args: { SERVICE: master-data-service, PORT: "3003" }
     image: logix/master-data-service:latest
     restart: unless-stopped
+    logging: *default-logging
     depends_on: *after-migrate
     environment:
       <<: *node-env
@@ -266,6 +282,7 @@ services:
       args: { SERVICE: order-service, PORT: "3002" }
     image: logix/order-service:latest
     restart: unless-stopped
+    logging: *default-logging
     depends_on: *after-migrate-kafka
     environment:
       <<: [*node-env, *kafka-env]
@@ -283,6 +300,7 @@ services:
       args: { SERVICE: inventory-service, PORT: "3004" }
     image: logix/inventory-service:latest
     restart: unless-stopped
+    logging: *default-logging
     depends_on: *after-migrate-kafka
     environment:
       <<: [*node-env, *kafka-env]
@@ -301,6 +319,7 @@ services:
       args: { SERVICE: fulfillment-service, PORT: "3005" }
     image: logix/fulfillment-service:latest
     restart: unless-stopped
+    logging: *default-logging
     depends_on: *after-migrate-kafka
     environment:
       <<: [*node-env, *kafka-env]
@@ -317,6 +336,7 @@ services:
       args: { SERVICE: transport-service, PORT: "3006" }
     image: logix/transport-service:latest
     restart: unless-stopped
+    logging: *default-logging
     depends_on: *after-migrate-kafka
     environment:
       <<: [*node-env, *kafka-env]
@@ -343,6 +363,7 @@ services:
       args: { SERVICE: notification-service, PORT: "3007" }
     image: logix/notification-service:latest
     restart: unless-stopped
+    logging: *default-logging
     depends_on: *after-migrate-kafka
     environment:
       <<: [*node-env, *kafka-env]
@@ -370,6 +391,7 @@ services:
       args: { SERVICE: audit-service, PORT: "3008" }
     image: logix/audit-service:latest
     restart: unless-stopped
+    logging: *default-logging
     depends_on: *after-migrate-kafka
     environment:
       <<: [*node-env, *kafka-env]

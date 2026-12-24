@@ -7,6 +7,8 @@ resources:
   - k8s/blackbox-exporter.yaml
   - k8s/kube-state-metrics.yaml
   - k8s/prometheus.yaml
+  - k8s/loki.yaml
+  - k8s/promtail.yaml
   - k8s/grafana.yaml
 
 configMapGenerator:
@@ -16,15 +18,23 @@ configMapGenerator:
   - name: prometheus-config
     files:
       - prometheus.yml=prometheus/prometheus.k8s.yml
+  - name: loki-config
+    files:
+      - loki-config.yaml=loki/loki-config.yaml
+  - name: promtail-config
+    files:
+      - promtail-config.yaml=promtail/promtail.k8s.yaml
   - name: grafana-datasources
     files:
       - prometheus.yml=grafana/provisioning/datasources/prometheus.yml
+      - loki.yml=grafana/provisioning/datasources/loki.yml
   - name: grafana-dashboard-providers
     files:
       - dashboards.yml=grafana/provisioning/dashboards/dashboards.yml
   - name: grafana-dashboards
     files:
       - logix-overview.json=grafana/dashboards/logix-overview.json
+      - logix-logs.json=grafana/dashboards/logix-logs.json
 
 generatorOptions:
   disableNameSuffixHash: true
