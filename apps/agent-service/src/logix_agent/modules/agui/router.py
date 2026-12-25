@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Literal
 
 from ag_ui.core import (
+    BaseEvent,
     EventType,
     ResumeEntry,
     RunAgentInput,
@@ -18,6 +19,7 @@ from ag_ui.core import (
     RunFinishedEvent,
 )
 from ag_ui.encoder import EventEncoder
+from ag_ui_a2ui_toolkit import split_a2ui_schema_context
 from ag_ui_langgraph import LangGraphAgent
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
@@ -59,6 +61,7 @@ from logix_agent.modules.executions.service import (
 from logix_agent.modules.planner.graph import build_planner_graph
 from logix_agent.modules.planner.nodes import INTERNAL, PUBLIC_MESSAGES
 from logix_agent.modules.registry.registry import ToolRegistry
+from logix_agent.modules.tools.a2ui_schema import parse_a2ui_schema_context
 
 if TYPE_CHECKING:
     from logix_agent.modules.tools.http_client import ServiceClient
@@ -286,6 +289,7 @@ def _stream_agent_events(
     tag: str,
     start_log: str,
     end_log: str,
+    a2ui_events: list[BaseEvent] | None = None,
 ) -> StreamingResponse:
     async def event_stream() -> AsyncIterator[str]:
         logger.info(start_log)
@@ -297,6 +301,9 @@ def _stream_agent_events(
         try:
             async for event in agent.run(agent_input):
                 event_type = getattr(event, "type", None)
+                if a2ui_events and event_type == EventType.RUN_FINISHED:
+                    while a2ui_events:
+                        yield encoder.encode(a2ui_events.pop(0))
                 if isinstance(event, RunErrorEvent) or event_type == EventType.RUN_ERROR:
                     emitted_terminal = True
                     logger.warning("%s agent run error: %s", tag, getattr(event, "message", ""))
@@ -309,6 +316,12 @@ def _stream_agent_events(
                     )
                 status_now = _next_status(status_now, event)
                 yield encoder.encode(_sanitize(event))
+                if a2ui_events and event_type != EventType.RUN_FINISHED:
+                    while a2ui_events:
+                        yield encoder.encode(a2ui_events.pop(0))
+            if a2ui_events and not emitted_terminal:
+                while a2ui_events:
+                    yield encoder.encode(a2ui_events.pop(0))
             if not emitted_terminal:
                 emitted_terminal = True
                 yield encoder.encode(
@@ -544,6 +557,10 @@ async def run_agent(
         messages=input_data.messages,
     )
 
+    raw_a2ui_schema, _ = split_a2ui_schema_context(input_data.context)
+    a2ui_catalog = parse_a2ui_schema_context(raw_a2ui_schema)
+
+    a2ui_events: list[BaseEvent] = []
     agent = runtime.agent.clone()
     agent.config = {
         "configurable": {
@@ -556,6 +573,8 @@ async def run_agent(
             "correlation_id": correlation_id,
             "execution_id": input_data.run_id,
             "run_id": input_data.run_id,
+            "a2ui_catalog": a2ui_catalog,
+            "a2ui_events": a2ui_events,
         }
     }
     # Identity comes from the verified token only; client-supplied tools, state and forwarded props are dropped.
@@ -578,6 +597,7 @@ async def run_agent(
             f"user={actor.user_id} messages={len(input_data.messages)})"
         ),
         end_log=f"{tag} agent run ended",
+        a2ui_events=a2ui_events,
     )
 
 
@@ -654,6 +674,7 @@ async def submit_decision(
     await runtime.execution_recorder.set_execution_status(
         actor.tenant_id, execution_id, EXECUTION_RUNNING
     )
+    a2ui_events: list[BaseEvent] = []
     agent = runtime.agent.clone()
     agent.config = {
         "configurable": {
@@ -667,6 +688,7 @@ async def submit_decision(
             "correlation_id": correlation_id,
             "execution_id": execution_id,
             "run_id": execution_id,
+            "a2ui_events": a2ui_events,
         }
     }
 
@@ -714,4 +736,5 @@ async def submit_decision(
         tag=tag,
         start_log=f"{tag} resuming graph execution on thread {thread_id}",
         end_log=f"{tag} resume execution ended",
+        a2ui_events=a2ui_events,
     )
