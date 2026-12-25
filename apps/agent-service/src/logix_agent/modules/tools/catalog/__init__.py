@@ -15,6 +15,7 @@ from logix_agent.modules.tools.catalog import (
     order,
     route,
     schedule,
+    ui,
 )
 from logix_agent.modules.tools.http_client import ServiceClient
 
@@ -35,4 +36,5 @@ def build_tool_registry(
     forecast.register(registry, client)
     memory.register(registry)
     schedule.register(registry, schedule_store)
+    ui.register(registry)
     return registry

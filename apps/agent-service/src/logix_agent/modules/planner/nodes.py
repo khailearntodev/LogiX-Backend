@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 import uuid
@@ -9,6 +10,8 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Optional
 
 import httpx
+from ag_ui.core import ActivitySnapshotEvent, EventType, ToolCallResultEvent
+from ag_ui_a2ui_toolkit import A2UI_OPERATIONS_KEY
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END
@@ -60,6 +63,7 @@ from logix_agent.modules.telemetry import (
     LOGIX_TOOL_NAME,
     get_tracer,
 )
+from logix_agent.modules.tools.a2ui_schema import format_a2ui_catalog_prompt
 from logix_agent.modules.tools.langchain_adapter import tools_for_actor
 
 if TYPE_CHECKING:
@@ -179,7 +183,15 @@ def create_agent_node(
         configurable = config.get("configurable", {})
         raw_mode = configurable.get("execution_mode", "interactive")
         execution_mode: ExecutionMode = "scheduled" if raw_mode == "scheduled" else "interactive"
+        raw_a2ui_catalog = configurable.get("a2ui_catalog")
+        a2ui_catalog = (
+            raw_a2ui_catalog
+            if execution_mode == "interactive" and isinstance(raw_a2ui_catalog, dict)
+            else None
+        )
         tools = tools_for_actor(registry, actor, execution_mode=execution_mode)
+        if a2ui_catalog is None:
+            tools = [t for t in tools if t.name != "render_a2ui"]
         bound_model = model
         if tools and hasattr(model, "bind_tools"):
             try:
@@ -214,6 +226,8 @@ def create_agent_node(
             datetime.now(UTC), settings.default_timezone
         )
         system_content = f"{active_prompt}\n\n{time_block}"
+        if a2ui_catalog is not None:
+            system_content = f"{system_content}\n\n{format_a2ui_catalog_prompt(a2ui_catalog)}"
         if execution_mode == "scheduled":
             system_content = (
                 f"{system_content}\n\n"
@@ -510,6 +524,21 @@ def create_confirm_node():
     return confirm_node
 
 
+def _queue_tool_result(configurable: dict[str, Any], call_id: str, content: str) -> None:
+    """Emit AG-UI TOOL_CALL_RESULT so downstream middleware clears outerCallId before the next tool call."""
+    sink = configurable.get("a2ui_events")
+    if isinstance(sink, list):
+        sink.append(
+            ToolCallResultEvent(
+                type=EventType.TOOL_CALL_RESULT,
+                message_id=f"tool-result-{call_id}",
+                tool_call_id=call_id,
+                content=content,
+                role="tool",
+            )
+        )
+
+
 def create_revalidate_and_execute_node(
     registry: ToolRegistry,
     confirmation_service: ConfirmationService,
@@ -579,10 +608,12 @@ def create_revalidate_and_execute_node(
                 tool_name,
             )
             await finish_record(TOOL_REJECTED)
+            reject_msg = "Thao tác xác nhận đã bị người dùng từ chối hoặc hủy bỏ."
+            _queue_tool_result(configurable, call_id, reject_msg)
             return {
                 "messages": [
                     ToolMessage(
-                        content="Thao tác xác nhận đã bị người dùng từ chối hoặc hủy bỏ.",
+                        content=reject_msg,
                         name=tool_name,
                         status="error",
                         tool_call_id=call_id,
@@ -613,10 +644,12 @@ def create_revalidate_and_execute_node(
                 )
                 await confirmation_service.mark_stale(actor.tenant_id, approval_id)
                 await finish_record(TOOL_STALE, error_code="VERSION_CONFLICT")
+                stale_msg = "Dữ liệu đối tượng đã bị thay đổi (phiên bản không khớp). Thao tác đã bị hủy để đảm bảo an toàn."
+                _queue_tool_result(configurable, call_id, stale_msg)
                 return {
                     "messages": [
                         ToolMessage(
-                            content="Dữ liệu đối tượng đã bị thay đổi (phiên bản không khớp). Thao tác đã bị hủy để đảm bảo an toàn.",
+                            content=stale_msg,
                             name=tool_name,
                             status="error",
                             tool_call_id=call_id,
@@ -662,10 +695,12 @@ def create_revalidate_and_execute_node(
                 approval_id,
             )
 
+            result_json = result.model_dump_json()
+            _queue_tool_result(configurable, call_id, result_json)
             return {
                 "messages": [
                     ToolMessage(
-                        content=result.model_dump_json(), name=tool_name, tool_call_id=call_id
+                        content=result_json, name=tool_name, tool_call_id=call_id
                     )
                 ],
                 "pending_approval": None,
@@ -681,6 +716,7 @@ def create_revalidate_and_execute_node(
             )
             err_msg = _format_tool_error(exc)
             await finish_record(TOOL_FAILED, error_code=type(exc).__name__[:100])
+            _queue_tool_result(configurable, call_id, err_msg)
             return {
                 "messages": [
                     ToolMessage(
@@ -714,6 +750,7 @@ def create_execute_tool_node(registry: ToolRegistry):
             correlation_id=correlation_id,
             store=store,
             execution_mode=execution_mode,
+            a2ui_catalog=configurable.get("a2ui_catalog"),
         )
 
         last_message = state["messages"][-1]
@@ -750,6 +787,29 @@ def create_execute_tool_node(registry: ToolRegistry):
                     logger.info(
                         "%s [EXECUTE_TOOL:SUCCESS] tool '%s' finished in %.2fs", tag, name, elapsed
                     )
+                    if name == "render_a2ui":
+                        a2ui_sink = configurable.get("a2ui_events")
+                        a2ui_ops = getattr(result, "a2ui_operations", None)
+                        surface_id = str(getattr(result, "surfaceId", "surface"))
+                        if isinstance(a2ui_sink, list) and isinstance(a2ui_ops, list) and a2ui_ops:
+                            a2ui_sink.append(
+                                ActivitySnapshotEvent(
+                                    type=EventType.ACTIVITY_SNAPSHOT,
+                                    # Match @ag-ui/a2ui-middleware's messageId so the rendered surface replaces the "building" skeleton in place.
+                                    message_id=f"a2ui-surface-{call_id}",
+                                    activity_type="a2ui-surface",
+                                    content={A2UI_OPERATIONS_KEY: a2ui_ops},
+                                    replace=True,
+                                )
+                            )
+                        # Omit a2ui_operations here so A2UIMiddleware closes the call without emitting a duplicate snapshot.
+                        _queue_tool_result(
+                            configurable,
+                            call_id,
+                            json.dumps({"status": "rendered", "surfaceId": surface_id}),
+                        )
+                    else:
+                        _queue_tool_result(configurable, call_id, result.model_dump_json())
                     tool_messages.append(
                         ToolMessage(content=result.model_dump_json(), name=name, tool_call_id=call_id)
                     )
@@ -765,6 +825,19 @@ def create_execute_tool_node(registry: ToolRegistry):
                         exc,
                     )
                     err_msg = _format_tool_error(exc)
+                    if name == "render_a2ui":
+                        a2ui_sink = configurable.get("a2ui_events")
+                        if isinstance(a2ui_sink, list):
+                            a2ui_sink.append(
+                                ActivitySnapshotEvent(
+                                    type=EventType.ACTIVITY_SNAPSHOT,
+                                    message_id=f"a2ui-surface-{call_id}",
+                                    activity_type="a2ui-surface",
+                                    content={"status": "failed", "error": err_msg},
+                                    replace=True,
+                                )
+                            )
+                    _queue_tool_result(configurable, call_id, err_msg)
                     tool_messages.append(
                         ToolMessage(content=err_msg, name=name, status="error", tool_call_id=call_id)
                     )
