@@ -1,0 +1,148 @@
+// LogiX Demand Forecast (logix_forecast)
+// Auto-generated from live PostgreSQL schema (logix_forecast) — Ready for https://dbdiagram.io
+
+Table "forecast"."demand_observations" [headercolor: #0F766E] {
+  "warehouse_id" uuid [not null]
+  "product_id" uuid [not null]
+  "demand_date" date [not null]
+  "fulfilled_quantity" decimal(18,3) [not null]
+  "source_event_id" uuid [not null]
+  "source_order_id" uuid [not null]
+  "source_version" bigint [not null]
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "forecast"."forecast_metrics" [headercolor: #0F766E] {
+  "forecast_series_id" uuid [not null]
+  "metric_name" varchar(20) [not null]
+  "metric_value" decimal(18,6)
+  "method_type" varchar(20) [not null]
+  "method_name" varchar(100) [not null]
+  "evaluation_start_date" date [not null]
+  "evaluation_end_date" date [not null]
+  "zero_actual_policy" varchar(50) [not null]
+  "eligible_point_count" int [not null]
+  "total_point_count" int [not null]
+  "calculated_at" timestamptz [not null]
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "forecast"."forecast_results" [headercolor: #0F766E] {
+  "forecast_series_id" uuid [not null]
+  "forecast_date" date [not null]
+  "predicted_quantity" decimal(18,3) [not null]
+  "lower_bound" decimal(18,3)
+  "upper_bound" decimal(18,3)
+  "baseline_naive" decimal(18,3)
+  "baseline_moving_average_7" decimal(18,3)
+  "actual_quantity" decimal(18,3)
+  "confidence_level" decimal(5,4) [not null]
+  "model_metadata" jsonb [not null]
+  "actual_updated_at" timestamptz
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "forecast"."forecast_runs" [headercolor: #0F766E] {
+  "status" varchar(30) [not null]
+  "trigger_type" varchar(50) [not null]
+  "requested_by" uuid
+  "horizon_days" int [not null]
+  "training_start_date" date [not null]
+  "training_end_date" date [not null]
+  "model_name" varchar(100) [not null]
+  "model_version" varchar(100) [not null]
+  "baseline_name" varchar(100) [not null]
+  "parameters" jsonb [not null]
+  "dataset_hash" varchar(64) [not null]
+  "random_seed" int [not null]
+  "correlation_id" uuid [not null]
+  "idempotency_key" varchar(100)
+  "started_at" timestamptz
+  "completed_at" timestamptz
+  "latency_ms" int
+  "error_code" varchar(100)
+  "error_message_sanitized" text
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "forecast"."forecast_series" [headercolor: #0F766E] {
+  "forecast_run_id" uuid [not null]
+  "warehouse_id" uuid [not null]
+  "product_id" uuid [not null]
+  "status" varchar(30) [not null]
+  "observation_count" int [not null]
+  "confidence_level" decimal(5,4) [not null]
+  "used_fallback" bool [not null]
+  "fallback_reason" varchar(200)
+  "model_artifact_uri" varchar(500)
+  "model_artifact_checksum" varchar(64)
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "forecast"."inbox_events" [headercolor: #0F766E] {
+  "event_id" uuid [not null]
+  "consumer_name" varchar(100) [not null]
+  "event_type" varchar(100) [not null]
+  "aggregate_id" uuid
+  "aggregate_version" bigint
+  "processed_at" timestamptz [not null]
+  "outcome" varchar(30) [not null]
+  "error_code" varchar(100)
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "forecast"."outbox_events" [headercolor: #0F766E] {
+  "event_type" varchar(100) [not null]
+  "event_version" int [not null]
+  "aggregate_type" varchar(100) [not null]
+  "aggregate_id" uuid [not null]
+  "aggregate_version" bigint [not null]
+  "correlation_id" uuid [not null]
+  "causation_id" uuid
+  "payload" jsonb [not null]
+  "occurred_at" timestamptz [not null]
+  "published_at" timestamptz
+  "attempt_count" int [not null]
+  "next_attempt_at" timestamptz [not null]
+  "last_error" text
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Ref: "forecast"."forecast_metrics".("tenant_id", "forecast_series_id") > "forecast"."forecast_series".("tenant_id", "id")
+Ref: "forecast"."forecast_results".("tenant_id", "forecast_series_id") > "forecast"."forecast_series".("tenant_id", "id")
+Ref: "forecast"."forecast_series".("tenant_id", "forecast_run_id") > "forecast"."forecast_runs".("tenant_id", "id")

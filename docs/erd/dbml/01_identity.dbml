@@ -1,0 +1,211 @@
+// LogiX Identity & RBAC (logix_identity)
+// Auto-generated from live PostgreSQL schema (logix_identity) — Ready for https://dbdiagram.io
+
+Table "identity"."contact_leads" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "full_name" varchar(200) [not null]
+  "email" varchar(320) [not null]
+  "phone_number" varchar(50)
+  "company_name" varchar(255) [not null]
+  "needs" "varchar(50)[]"
+  "other_need_detail" text
+  "status" varchar(30) [not null]
+  "contacted_at" timestamptz
+  "contacted_by" uuid
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+}
+
+Table "identity"."outbox_events" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "event_type" varchar(100) [not null]
+  "event_version" int [not null]
+  "aggregate_type" varchar(100) [not null]
+  "aggregate_id" uuid [not null]
+  "aggregate_version" bigint [not null]
+  "correlation_id" uuid [not null]
+  "causation_id" uuid
+  "payload" jsonb [not null]
+  "occurred_at" timestamptz [not null]
+  "published_at" timestamptz
+  "attempt_count" int [not null]
+  "next_attempt_at" timestamptz [not null]
+  "last_error" text
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "identity"."password_reset_tokens" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "user_id" uuid [not null]
+  "token_hash" varchar(255) [not null]
+  "expires_at" timestamptz [not null]
+  "is_used" bool [not null]
+  "used_at" timestamptz
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+}
+
+Table "identity"."permissions" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "code" varchar(100) [not null]
+  "description" text
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+  "action" varchar(50) [not null]
+  "module" varchar(50) [not null]
+  "name" varchar(150) [not null]
+  "resource" varchar(50) [not null]
+}
+
+Table "identity"."role_permissions" [headercolor: #15803D] {
+  "role_id" uuid [not null]
+  "permission_id" uuid [not null]
+  "granted_at" timestamptz [not null]
+  "granted_by" uuid
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "identity"."roles" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "code" varchar(50) [not null]
+  "name" varchar(100) [not null]
+  "description" text
+  "is_system" bool [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "identity"."sessions" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "user_id" uuid [not null]
+  "refresh_token_hash" varchar(128) [not null]
+  "device_id" varchar(200)
+  "ip_hash" varchar(64)
+  "user_agent" text
+  "issued_at" timestamptz [not null]
+  "expires_at" timestamptz [not null]
+  "revoked_at" timestamptz
+  "revoke_reason" text
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "identity"."tenant_invitations" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "email" varchar(320) [not null]
+  "role_ids" "uuid[]"
+  "inviter_id" uuid [not null]
+  "token" varchar(255) [not null]
+  "status" varchar(50) [not null]
+  "expires_at" timestamptz [not null]
+  "accepted_at" timestamptz
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "deleted_at" timestamptz
+}
+
+Table "identity"."tenants" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "code" varchar(50) [not null]
+  "name" varchar(200) [not null]
+  "status" varchar(20) [not null]
+  "settings" jsonb [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+  "logo_url" text
+  "address_line" text
+  "district" varchar(100)
+  "legal_name" varchar(255)
+  "phone" varchar(30)
+  "postal_code" varchar(20)
+  "province" varchar(100)
+  "tax_code" varchar(50)
+  "ward" varchar(100)
+  "ai_custom_instructions" text
+  "ai_instructions_enabled" bool [not null]
+  "ai_instructions_updated_at" timestamptz
+  "ai_instructions_updated_by" uuid
+}
+
+Table "identity"."user_roles" [headercolor: #15803D] {
+  "tenant_id" uuid [not null]
+  "user_id" uuid [not null]
+  "role_id" uuid [not null]
+  "granted_at" timestamptz [not null]
+  "granted_by" uuid
+  "id" uuid [pk]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "identity"."user_tenants" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "user_id" uuid [not null]
+  "tenant_id" uuid [not null]
+  "role" varchar(50) [not null]
+  "is_default" bool [not null]
+  "status" varchar(20) [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "deleted_at" timestamptz
+}
+
+Table "identity"."users" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "email" varchar(320) [not null]
+  "password_hash" text [not null]
+  "display_name" varchar(200) [not null]
+  "status" varchar(20) [not null]
+  "token_version" bigint [not null]
+  "last_login_at" timestamptz
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+  "avatar_url" text
+  "phone_number" varchar(50)
+  "is_super_admin" bool [not null]
+}
+
+Ref: "identity"."contact_leads"."contacted_by" > "identity"."users"."id"
+Ref: "identity"."password_reset_tokens"."tenant_id" > "identity"."tenants"."id"
+Ref: "identity"."password_reset_tokens"."user_id" > "identity"."users"."id"
+Ref: "identity"."role_permissions"."granted_by" > "identity"."users"."id"
+Ref: "identity"."role_permissions"."permission_id" > "identity"."permissions"."id"
+Ref: "identity"."role_permissions"."role_id" > "identity"."roles"."id"
+Ref: "identity"."role_permissions"."tenant_id" > "identity"."tenants"."id"
+Ref: "identity"."roles"."tenant_id" > "identity"."tenants"."id"
+Ref: "identity"."sessions"."tenant_id" > "identity"."tenants"."id"
+Ref: "identity"."sessions"."user_id" > "identity"."users"."id"
+Ref: "identity"."tenant_invitations"."inviter_id" > "identity"."users"."id"
+Ref: "identity"."tenant_invitations"."tenant_id" > "identity"."tenants"."id"
+Ref: "identity"."tenants"."ai_instructions_updated_by" > "identity"."users"."id"
+Ref: "identity"."user_roles"."granted_by" > "identity"."users"."id"
+Ref: "identity"."user_roles"."role_id" > "identity"."roles"."id"
+Ref: "identity"."user_roles"."tenant_id" > "identity"."tenants"."id"
+Ref: "identity"."user_roles"."user_id" > "identity"."users"."id"
+Ref: "identity"."user_tenants"."tenant_id" > "identity"."tenants"."id"
+Ref: "identity"."user_tenants"."user_id" > "identity"."users"."id"

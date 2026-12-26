@@ -1,0 +1,258 @@
+// LogiX Transport & Delivery (logix_transport)
+// Auto-generated from live PostgreSQL schema (logix_transport) — Ready for https://dbdiagram.io
+
+Table "transport"."delivery_attempts" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "trip_stop_id" uuid [not null]
+  "shipment_id" uuid [not null]
+  "attempt_number" int [not null]
+  "status" varchar(20) [not null]
+  "reason" text
+  "actor_driver_id" uuid [not null]
+  "occurred_at" timestamptz [not null]
+  "correlation_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+  "acting_reason" text
+  "assignee_user_id" uuid
+  "actor_mode" varchar(20)
+  "actor_user_id" uuid
+  "payload_hash" varchar(64)
+  "receipt" jsonb
+  "request_id" uuid
+  "pod_public_id" varchar(255)
+  "pod_asset_version" varchar(40)
+  "pod_format" varchar(20)
+  "pod_bytes" int
+  "pod_width" int
+  "pod_height" int
+  "pod_captured_at" timestamptz
+}
+
+Table "transport"."delivery_trips" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "trip_number" varchar(50) [not null]
+  "warehouse_id" uuid [not null]
+  "vehicle_id" uuid
+  "driver_id" uuid
+  "status" varchar(20) [not null]
+  "planned_start_at" timestamptz [not null]
+  "actual_start_at" timestamptz
+  "completed_at" timestamptz
+  "total_weight" decimal(18,3) [not null]
+  "total_volume" decimal(18,6) [not null]
+  "approved_route_plan_id" uuid
+  "dispatch_version" bigint [not null]
+  "dispatched_at" timestamptz
+  "canceled_at" timestamptz
+  "cancel_reason" text
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+  "depot_snapshot" jsonb [not null]
+  "driver_snapshot" jsonb
+  "vehicle_snapshot" jsonb
+  "driver_user_id" uuid
+  "driver_version" bigint
+}
+
+Table "transport"."inbox_events" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "event_id" uuid [not null]
+  "consumer_name" varchar(100) [not null]
+  "event_type" varchar(100) [not null]
+  "aggregate_id" uuid
+  "aggregate_version" bigint
+  "processed_at" timestamptz [not null]
+  "outcome" varchar(30) [not null]
+  "error_code" varchar(100)
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "transport"."outbox_events" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "event_type" varchar(100) [not null]
+  "event_version" int [not null]
+  "aggregate_type" varchar(100) [not null]
+  "aggregate_id" uuid [not null]
+  "aggregate_version" bigint [not null]
+  "correlation_id" uuid [not null]
+  "causation_id" uuid
+  "payload" jsonb [not null]
+  "occurred_at" timestamptz [not null]
+  "published_at" timestamptz
+  "attempt_count" int [not null]
+  "next_attempt_at" timestamptz [not null]
+  "last_error" text
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "transport"."route_plan_stops" [headercolor: #15803D] {
+  "route_plan_id" uuid [not null]
+  "tenant_id" uuid [not null]
+  "trip_stop_id" uuid [not null]
+  "sequence" int [not null]
+  "distance_from_previous" decimal(18,3)
+  "cumulative_distance" decimal(18,3)
+  "estimated_arrival_at" timestamptz
+  "id" uuid [pk]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+  "leg_duration_seconds" int
+}
+
+Table "transport"."route_plans" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "trip_id" uuid [not null]
+  "plan_version" bigint [not null]
+  "route_request_id" uuid [not null]
+  "source" varchar(30) [not null]
+  "input_hash" varchar(64) [not null]
+  "solver_name" varchar(100)
+  "solver_version" varchar(50)
+  "objective" varchar(100)
+  "total_distance" decimal(18,3)
+  "estimated_cost" decimal(18,2)
+  "metrics" jsonb
+  "original_plan_id" uuid
+  "override_reason" text
+  "approved_by" uuid
+  "approved_at" timestamptz
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+  "input_snapshot" jsonb [not null]
+  "approval_hash" varchar(64)
+  "approval_receipt" jsonb
+  "approval_request_id" uuid
+  "driver_snapshot" jsonb
+  "optimization_run_id" uuid
+  "optimizer_request" jsonb
+  "optimizer_response" jsonb
+  "request_actor_id" uuid
+  "request_hash" varchar(64)
+  "vehicle_snapshot" jsonb
+}
+
+Table "transport"."trip_dispatches" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "trip_id" uuid [not null]
+  "dispatch_version" bigint [not null]
+  "idempotency_key" varchar(100) [not null]
+  "status" varchar(20) [not null]
+  "requested_by" uuid [not null]
+  "requested_at" timestamptz [not null]
+  "completed_at" timestamptz
+  "correlation_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+  "attempt_count" int [not null]
+  "command" jsonb
+  "last_error" varchar(100)
+  "next_attempt_at" timestamptz [not null]
+  "payload" jsonb
+  "payload_hash" varchar(64)
+  "receipt" jsonb
+  "result" jsonb
+  "stage" varchar(30) [not null]
+}
+
+Table "transport"."trip_operations" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "trip_id" uuid
+  "request_id" uuid [not null]
+  "actor_id" uuid [not null]
+  "kind" varchar(30) [not null]
+  "status" varchar(30) [not null]
+  "payload_hash" varchar(64) [not null]
+  "payload" jsonb [not null]
+  "result" jsonb
+  "active_lock" varchar(80)
+  "attempt_count" int [not null]
+  "next_attempt_at" timestamptz [not null]
+  "locked_until" timestamptz
+  "last_error" text
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+}
+
+Table "transport"."trip_shipments" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "trip_id" uuid [not null]
+  "shipment_id" uuid [not null]
+  "warehouse_id" uuid [not null]
+  "weight" decimal(18,3) [not null]
+  "volume" decimal(18,6) [not null]
+  "assigned_at" timestamptz [not null]
+  "removed_at" timestamptz
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+  "claim_receipt" jsonb
+  "claim_request" jsonb
+  "expected_shipment_version" bigint
+  "order_id" uuid
+  "order_version" bigint
+  "release_receipt" jsonb
+  "release_request" jsonb
+  "shipment_snapshot" jsonb
+  "shipment_version" bigint
+  "state" varchar(30) [not null]
+  "operation_id" uuid
+}
+
+Table "transport"."trip_stops" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "trip_id" uuid [not null]
+  "shipment_id" uuid [not null]
+  "delivery_address_id" uuid [not null]
+  "address_snapshot" jsonb [not null]
+  "latitude" decimal(9,6)
+  "longitude" decimal(9,6)
+  "planned_sequence" int [not null]
+  "approved_sequence" int
+  "status" varchar(20) [not null]
+  "current_attempt" int [not null]
+  "arrived_at" timestamptz
+  "completed_at" timestamptz
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Ref: "transport"."delivery_attempts"."trip_stop_id" > "transport"."trip_stops"."id"
+Ref: "transport"."delivery_trips"."approved_route_plan_id" > "transport"."route_plans"."id"
+Ref: "transport"."route_plan_stops"."route_plan_id" > "transport"."route_plans"."id"
+Ref: "transport"."route_plan_stops"."trip_stop_id" > "transport"."trip_stops"."id"
+Ref: "transport"."route_plans"."original_plan_id" > "transport"."route_plans"."id"
+Ref: "transport"."route_plans"."trip_id" > "transport"."delivery_trips"."id"
+Ref: "transport"."trip_dispatches"."trip_id" > "transport"."delivery_trips"."id"
+Ref: "transport"."trip_shipments"."operation_id" > "transport"."trip_operations"."id"
+Ref: "transport"."trip_shipments"."trip_id" > "transport"."delivery_trips"."id"
+Ref: "transport"."trip_stops"."trip_id" > "transport"."delivery_trips"."id"
