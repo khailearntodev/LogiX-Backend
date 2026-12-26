@@ -18,7 +18,12 @@ def get_database_url() -> str:
 
 
 def create_engine(database_url: str | None = None) -> AsyncEngine:
-    return create_async_engine(database_url or get_database_url(), pool_pre_ping=True)
+    url = database_url or get_database_url()
+    engine_kwargs: dict[str, object] = {"pool_pre_ping": True}
+    if not url.startswith("sqlite"):
+        engine_kwargs["pool_size"] = int(os.getenv("DB_POOL_SIZE", "5"))
+        engine_kwargs["max_overflow"] = int(os.getenv("DB_MAX_OVERFLOW", "5"))
+    return create_async_engine(url, **engine_kwargs)
 
 
 def create_session_factory(

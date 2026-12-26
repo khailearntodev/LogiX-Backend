@@ -30,7 +30,11 @@ async def open_store(settings: AgentSettings) -> AsyncIterator[BaseStore]:
 
     from langgraph.store.postgres import AsyncPostgresStore
 
-    async with open_postgres_pool(settings.database_url, max_size=5, label="store") as pool:
+    async with open_postgres_pool(
+        settings.database_url,
+        max_size=settings.store_pool_max_size,
+        label="store",
+    ) as pool:
         store = AsyncPostgresStore(conn=pool)
         try:
             await store.setup()  # idempotent: creates/migrates LangGraph store tables

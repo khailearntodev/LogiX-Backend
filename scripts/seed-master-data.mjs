@@ -9,11 +9,14 @@ const __dirname = dirname(__filename);
 const require = createRequire(resolve(__dirname, '../apps/master-data-service/package.json'));
 const { Client } = require('pg');
 
+const PGSSLMODE = process.env.PGSSLMODE || 'disable';
+
 const DB_CONFIG = {
   host: process.env.PGHOST || 'localhost',
   port: parseInt(process.env.PGPORT || '5433', 10),
   user: process.env.PGUSER || 'postgres',
   password: process.env.PGPASSWORD || 'postgres',
+  ssl: PGSSLMODE && PGSSLMODE !== 'disable' ? { rejectUnauthorized: false } : undefined,
 };
 
 const SAMPLE_WAREHOUSES = [

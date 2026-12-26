@@ -23,6 +23,10 @@ import { ForecastProxyMiddleware } from './proxy/forecast-proxy.middleware.js';
 import { AuditProxyMiddleware } from './proxy/audit-proxy.middleware.js';
 import { NotificationProxyMiddleware } from './proxy/notification-proxy.middleware.js';
 
+const parsedThrottleLimit = Number.parseInt(process.env.THROTTLE_LIMIT ?? '80', 10);
+const throttleLimit =
+  Number.isFinite(parsedThrottleLimit) && parsedThrottleLimit > 0 ? parsedThrottleLimit : 80;
+
 @Module({
   imports: [
     LogixConfigModule.forRoot({
@@ -41,7 +45,7 @@ import { NotificationProxyMiddleware } from './proxy/notification-proxy.middlewa
       {
         name: 'short',
         ttl: 60000,
-        limit: 80,
+        limit: throttleLimit,
       },
     ]),
   ],

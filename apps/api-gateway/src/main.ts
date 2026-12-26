@@ -8,6 +8,20 @@ import { NotificationProxyMiddleware } from './proxy/notification-proxy.middlewa
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
 
+  const trustProxyRaw = process.env.TRUST_PROXY;
+  if (trustProxyRaw !== undefined) {
+    app.set(
+      'trust proxy',
+      trustProxyRaw === 'true'
+        ? true
+        : trustProxyRaw === 'false'
+          ? false
+          : Number(trustProxyRaw) || 1,
+    );
+  } else if (process.env.NODE_ENV === 'production') {
+    app.set('trust proxy', 1);
+  }
+
   // Allow Base64 organization logos (<= 500 KB raw -> ~700 KB encoded) with safe 1 MB ceiling
   app.useBodyParser('json', { limit: '1mb' });
   app.useBodyParser('urlencoded', { extended: true, limit: '1mb' });
@@ -21,8 +35,13 @@ async function bootstrap() {
   app.use(cookieParser());
 
   // Cấu hình CORS để Frontend (Next.js) gửi Request & Cookie an toàn
+  const corsOrigins = (process.env.FRONTEND_URL || 'http://localhost:3009')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
   app.enableCors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:3009',
+    origin: corsOrigins.length === 1 ? corsOrigins[0] : corsOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: [

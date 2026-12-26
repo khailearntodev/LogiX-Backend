@@ -14,6 +14,10 @@ class AgentSettings(BaseSettings):
     port: int = 8001
     environment: str = "development"
     database_url: str | None = None
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
+    checkpointer_pool_max_size: int = 10
+    store_pool_max_size: int = 5
     log_level: str = "INFO"
 
     # ── Auth ─────────────────────────────────────────────────────
