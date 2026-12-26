@@ -1,0 +1,161 @@
+// LogiX Master Data (logix_master_data)
+// Auto-generated from live PostgreSQL schema (logix_master_data) — Ready for https://dbdiagram.io
+
+Table "master_data"."customer_addresses" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "customer_id" uuid [not null]
+  "label" varchar(100)
+  "recipient_name" varchar(200) [not null]
+  "phone" varchar(30)
+  "address_line" text [not null]
+  "ward" varchar(100)
+  "district" varchar(100)
+  "province" varchar(100) [not null]
+  "postal_code" varchar(20)
+  "latitude" decimal(9,6)
+  "longitude" decimal(9,6)
+  "is_default" bool [not null]
+  "status" varchar(20) [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+  "address_type" varchar(20) [not null]
+  "delivery_note" text
+}
+
+Table "master_data"."customers" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "code" varchar(50) [not null]
+  "name" varchar(200) [not null]
+  "tax_code" varchar(50)
+  "phone" varchar(30)
+  "email" varchar(320)
+  "status" varchar(20) [not null]
+  "disabled_at" timestamptz
+  "disabled_reason" text
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "master_data"."drivers" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "code" varchar(50) [not null]
+  "user_id" uuid [not null]
+  "license_number" varchar(100) [not null]
+  "license_expiry" date [not null]
+  "phone" varchar(30)
+  "status" varchar(20) [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+  "link_locked_at" timestamptz
+}
+
+Table "master_data"."master_data_code_sequences" [headercolor: #15803D] {
+  "tenant_id" uuid [pk]
+  "code_type" varchar(20) [pk]
+  "last_value" bigint [not null]
+  "updated_at" timestamptz [not null]
+}
+
+Table "master_data"."outbox_events" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "event_type" varchar(100) [not null]
+  "event_version" int [not null]
+  "aggregate_type" varchar(100) [not null]
+  "aggregate_id" uuid [not null]
+  "aggregate_version" bigint [not null]
+  "correlation_id" uuid [not null]
+  "causation_id" uuid
+  "payload" jsonb [not null]
+  "occurred_at" timestamptz [not null]
+  "published_at" timestamptz
+  "attempt_count" int [not null]
+  "next_attempt_at" timestamptz [not null]
+  "last_error" text
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "master_data"."products" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "sku" varchar(100) [not null]
+  "name" varchar(200) [not null]
+  "base_unit" varchar(30) [not null]
+  "weight" decimal(18,3) [not null]
+  "volume" decimal(18,6) [not null]
+  "status" varchar(20) [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "master_data"."suppliers" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "code" varchar(50) [not null]
+  "name" varchar(200) [not null]
+  "tax_code" varchar(50)
+  "contact_name" varchar(200)
+  "phone" varchar(30)
+  "email" varchar(320)
+  "address_line" text [not null]
+  "ward" varchar(100)
+  "district" varchar(100)
+  "province" varchar(100) [not null]
+  "postal_code" varchar(20)
+  "latitude" decimal(9,6)
+  "longitude" decimal(9,6)
+  "status" varchar(20) [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "master_data"."vehicles" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "code" varchar(50) [not null]
+  "license_plate" varchar(30) [not null]
+  "capacity_weight" decimal(18,3) [not null]
+  "capacity_volume" decimal(18,6) [not null]
+  "status" varchar(20) [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "master_data"."warehouses" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "code" varchar(50) [not null]
+  "name" varchar(200) [not null]
+  "address_line" text [not null]
+  "ward" varchar(100)
+  "district" varchar(100)
+  "province" varchar(100) [not null]
+  "postal_code" varchar(20)
+  "latitude" decimal(9,6)
+  "longitude" decimal(9,6)
+  "status" varchar(20) [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Ref: "master_data"."customer_addresses"."customer_id" > "master_data"."customers"."id"

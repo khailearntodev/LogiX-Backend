@@ -1,0 +1,291 @@
+// LogiX Agentic AI (logix_agent)
+// Auto-generated from live PostgreSQL schema (logix_agent) — Ready for https://dbdiagram.io
+
+Table "agent"."agent_executions" [headercolor: #0F766E] {
+  "user_id" uuid [not null]
+  "conversation_id" uuid
+  "thread_id" varchar(200) [not null]
+  "agent_type" varchar(100) [not null]
+  "status" varchar(30) [not null]
+  "intent" jsonb [not null]
+  "provider" varchar(100)
+  "model" varchar(200)
+  "model_version" varchar(100)
+  "prompt_policy_version" varchar(100) [not null]
+  "input_summary" text
+  "output_summary" text
+  "correlation_id" uuid [not null]
+  "idempotency_key" varchar(100)
+  "started_at" timestamptz
+  "finished_at" timestamptz
+  "latency_ms" int
+  "error_code" varchar(100)
+  "error_message_sanitized" text
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "agent"."agent_model_calls" [headercolor: #0F766E] {
+  "agent_execution_id" uuid [not null]
+  "sequence" int [not null]
+  "model_profile" varchar(100) [not null]
+  "gateway_backend" varchar(50) [not null]
+  "provider" varchar(100) [not null]
+  "model" varchar(200) [not null]
+  "model_version" varchar(100)
+  "prompt_policy_version" varchar(100) [not null]
+  "attempt_count" int [not null]
+  "fallback_from_call_id" uuid
+  "input_tokens" int
+  "output_tokens" int
+  "cost_amount" decimal(18,6)
+  "latency_ms" int
+  "status" varchar(30) [not null]
+  "error_code" varchar(100)
+  "provider_request_id" varchar(200)
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "agent"."agent_schedule_runs" [headercolor: #0F766E] {
+  "schedule_id" uuid [not null]
+  "user_id" uuid [not null]
+  "scheduled_for" timestamptz [not null]
+  "status" varchar(20) [not null]
+  "execution_id" uuid
+  "thread_id" varchar(200)
+  "output_summary" text
+  "error_code" varchar(100)
+  "error_message_sanitized" text
+  "started_at" timestamptz [not null]
+  "finished_at" timestamptz
+  "latency_ms" int
+  "worker_id" varchar(100)
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "agent"."agent_schedules" [headercolor: #0F766E] {
+  "user_id" uuid [not null]
+  "name" varchar(200) [not null]
+  "task_mode" varchar(20) [not null]
+  "prompt" text [not null]
+  "schedule_type" varchar(20) [not null]
+  "cron_expression" varchar(100)
+  "run_at" timestamptz
+  "timezone" varchar(64) [not null]
+  "status" varchar(20) [not null]
+  "next_run_at" timestamptz
+  "last_run_at" timestamptz
+  "last_run_status" varchar(20)
+  "last_error_code" varchar(100)
+  "run_count" int [not null]
+  "max_runs" int
+  "consecutive_failures" int [not null]
+  "dedicated_thread_id" varchar(200)
+  "locked_by" varchar(100)
+  "locked_until" timestamptz
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "agent"."confirmation_requests" [headercolor: #0F766E] {
+  "user_id" uuid [not null]
+  "agent_execution_id" uuid [not null]
+  "tool_call_id" uuid [not null]
+  "action_type" varchar(100) [not null]
+  "target_type" varchar(100) [not null]
+  "target_id" uuid [not null]
+  "expected_target_version" bigint [not null]
+  "preview_payload_sanitized" jsonb [not null]
+  "context_hash" varchar(64) [not null]
+  "status" varchar(30) [not null]
+  "expires_at" timestamptz [not null]
+  "confirmed_at" timestamptz
+  "consumed_at" timestamptz
+  "decision_at" timestamptz
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "agent"."conversation_messages" [headercolor: #0F766E] {
+  "conversation_id" uuid [not null]
+  "role" varchar(20) [not null]
+  "content" text
+  "content_redacted" text [not null]
+  "model_message_id" varchar(200)
+  "sequence" int [not null]
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "agent"."conversations" [headercolor: #0F766E] {
+  "user_id" uuid [not null]
+  "title" varchar(200)
+  "status" varchar(20) [not null]
+  "context_summary" text
+  "last_message_at" timestamptz [not null]
+  "expires_at" timestamptz
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+  "thread_id" varchar(200)
+}
+
+Table "agent"."inbox_events" [headercolor: #0F766E] {
+  "event_id" uuid [not null]
+  "consumer_name" varchar(100) [not null]
+  "event_type" varchar(100) [not null]
+  "aggregate_id" uuid
+  "aggregate_version" bigint
+  "processed_at" timestamptz [not null]
+  "outcome" varchar(30) [not null]
+  "error_code" varchar(100)
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "agent"."llm_provider_configs" [headercolor: #0F766E] {
+  "id" uuid [pk]
+  "tenant_id" uuid
+  "provider" varchar(100) [not null]
+  "model" varchar(200) [not null]
+  "endpoint_alias" varchar(100)
+  "parameters" jsonb [not null]
+  "credential_ref" varchar(300)
+  "is_active" bool [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "agent"."outbox_events" [headercolor: #0F766E] {
+  "event_type" varchar(100) [not null]
+  "event_version" int [not null]
+  "aggregate_type" varchar(100) [not null]
+  "aggregate_id" uuid [not null]
+  "aggregate_version" bigint [not null]
+  "correlation_id" uuid [not null]
+  "causation_id" uuid
+  "payload" jsonb [not null]
+  "occurred_at" timestamptz [not null]
+  "published_at" timestamptz
+  "attempt_count" int [not null]
+  "next_attempt_at" timestamptz [not null]
+  "last_error" text
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "agent"."tool_calls" [headercolor: #0F766E] {
+  "agent_execution_id" uuid [not null]
+  "sequence" int [not null]
+  "tool_name" varchar(100) [not null]
+  "tool_version" varchar(50) [not null]
+  "required_permission" varchar(100) [not null]
+  "risk_level" varchar(30) [not null]
+  "input_sanitized" jsonb [not null]
+  "output_sanitized" jsonb
+  "idempotency_key" varchar(100)
+  "status" varchar(30) [not null]
+  "attempt_count" int [not null]
+  "started_at" timestamptz
+  "finished_at" timestamptz
+  "latency_ms" int
+  "target_service" varchar(100)
+  "business_entity_type" varchar(100)
+  "business_entity_id" uuid
+  "error_code" varchar(100)
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "public"."checkpoint_blobs" [headercolor: #0F766E] {
+  "thread_id" text [pk]
+  "checkpoint_ns" text [pk]
+  "channel" text [pk]
+  "version" text [pk]
+  "type" text [not null]
+  "blob" bytea
+}
+
+Table "public"."checkpoint_writes" [headercolor: #0F766E] {
+  "thread_id" text [pk]
+  "checkpoint_ns" text [pk]
+  "checkpoint_id" text [pk]
+  "task_id" text [pk]
+  "idx" int [pk]
+  "channel" text [not null]
+  "type" text
+  "blob" bytea [not null]
+  "task_path" text [not null]
+}
+
+Table "public"."checkpoints" [headercolor: #0F766E] {
+  "thread_id" text [pk]
+  "checkpoint_ns" text [pk]
+  "checkpoint_id" text [pk]
+  "parent_checkpoint_id" text
+  "type" text
+  "checkpoint" jsonb [not null]
+  "metadata" jsonb [not null]
+}
+
+Table "public"."store" [headercolor: #0F766E] {
+  "prefix" text [pk]
+  "key" text [pk]
+  "value" jsonb [not null]
+  "created_at" timestamptz
+  "updated_at" timestamptz
+  "expires_at" timestamptz
+  "ttl_minutes" int
+}
+
+Ref: "agent"."confirmation_requests".("tenant_id", "agent_execution_id") > "agent"."agent_executions".("tenant_id", "id")
+Ref: "agent"."confirmation_requests".("tenant_id", "tool_call_id") > "agent"."tool_calls".("tenant_id", "id")
+Ref: "agent"."agent_executions".("tenant_id", "conversation_id") > "agent"."conversations".("tenant_id", "id")
+Ref: "agent"."conversation_messages".("tenant_id", "conversation_id") > "agent"."conversations".("tenant_id", "id")
+Ref: "agent"."agent_model_calls".("tenant_id", "fallback_from_call_id") > "agent"."agent_model_calls".("tenant_id", "id")
+Ref: "agent"."agent_model_calls".("tenant_id", "agent_execution_id") > "agent"."agent_executions".("tenant_id", "id")
+Ref: "agent"."agent_schedule_runs".("tenant_id", "schedule_id") > "agent"."agent_schedules".("tenant_id", "id")
+Ref: "agent"."tool_calls".("tenant_id", "agent_execution_id") > "agent"."agent_executions".("tenant_id", "id")

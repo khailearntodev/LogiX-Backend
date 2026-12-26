@@ -1,0 +1,155 @@
+// LogiX Order Management (logix_order)
+// Auto-generated from live PostgreSQL schema (logix_order) — Ready for https://dbdiagram.io
+
+Table "orders"."inbox_events" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "event_id" uuid [not null]
+  "consumer_name" varchar(100) [not null]
+  "event_type" varchar(100) [not null]
+  "aggregate_id" uuid
+  "aggregate_version" bigint
+  "processed_at" timestamptz [not null]
+  "outcome" varchar(30) [not null]
+  "error_code" varchar(100)
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "orders"."order_dispatch_batches" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "payload" jsonb [not null]
+  "decision" jsonb [not null]
+  "created_at" timestamptz [not null]
+}
+
+Table "orders"."order_lines" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "order_id" uuid [not null]
+  "line_number" int [not null]
+  "product_id" uuid [not null]
+  "sku_snapshot" varchar(100) [not null]
+  "product_name_snapshot" varchar(200) [not null]
+  "unit_snapshot" varchar(30) [not null]
+  "quantity" decimal(18,3) [not null]
+  "unit_weight" decimal(18,3) [not null]
+  "unit_volume" decimal(18,6) [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "orders"."order_number_sequences" [headercolor: #15803D] {
+  "tenant_id" uuid [pk]
+  "period" char(8) [pk]
+  "last_value" bigint [not null]
+  "updated_at" timestamptz [not null]
+}
+
+Table "orders"."order_shortages" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "order_id" uuid [not null]
+  "product_id" uuid [not null]
+  "warehouse_id" uuid [not null]
+  "required_quantity" decimal(18,3) [not null]
+  "available_quantity" decimal(18,3) [not null]
+  "shortage_hash" varchar(64) [not null]
+  "detected_at" timestamptz [not null]
+  "resolved_at" timestamptz
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "orders"."order_status_history" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "order_id" uuid [not null]
+  "from_status" varchar(30)
+  "to_status" varchar(30) [not null]
+  "reason" text
+  "actor_id" uuid
+  "correlation_id" uuid [not null]
+  "order_version" bigint [not null]
+  "occurred_at" timestamptz [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "orders"."outbox_events" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "event_type" varchar(100) [not null]
+  "event_version" int [not null]
+  "aggregate_type" varchar(100) [not null]
+  "aggregate_id" uuid [not null]
+  "aggregate_version" bigint [not null]
+  "correlation_id" uuid [not null]
+  "causation_id" uuid
+  "payload" jsonb [not null]
+  "occurred_at" timestamptz [not null]
+  "published_at" timestamptz
+  "attempt_count" int [not null]
+  "next_attempt_at" timestamptz [not null]
+  "last_error" text
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "orders"."sales_orders" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "order_number" varchar(50) [not null]
+  "customer_id" uuid [not null]
+  "delivery_address_id" uuid [not null]
+  "warehouse_id" uuid [not null]
+  "currency" char(3) [not null]
+  "status" varchar(30) [not null]
+  "order_source" varchar(30) [not null]
+  "external_channel" varchar(50)
+  "external_order_id" varchar(100)
+  "idempotency_key" varchar(100)
+  "total_quantity" decimal(18,3) [not null]
+  "total_weight" decimal(18,3) [not null]
+  "total_volume" decimal(18,6) [not null]
+  "confirmed_at" timestamptz
+  "canceled_at" timestamptz
+  "completed_at" timestamptz
+  "cancel_reason" text
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+  "billing_address_snapshot" jsonb
+  "customer_snapshot" jsonb [not null]
+  "delivery_address_snapshot" jsonb [not null]
+  "warehouse_snapshot" jsonb [not null]
+  "idempotency_request_hash" varchar(64)
+  "pending_since" timestamptz
+  "reservation_group_id" uuid
+  "cancellation_actor_id" uuid
+  "cancellation_correlation_id" uuid
+  "cancellation_reason" text
+  "cancellation_requested_at" timestamptz
+  "dispatch_actor_id" uuid
+  "dispatch_correlation_id" uuid
+  "dispatch_granted_at" timestamptz
+  "dispatch_order_version" bigint
+  "dispatch_request_id" uuid
+  "dispatch_shipment_id" uuid
+}
+
+Ref: "orders"."order_lines"."order_id" > "orders"."sales_orders"."id"
+Ref: "orders"."order_shortages"."order_id" > "orders"."sales_orders"."id"
+Ref: "orders"."order_status_history"."order_id" > "orders"."sales_orders"."id"

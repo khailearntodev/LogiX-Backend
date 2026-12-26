@@ -1,0 +1,173 @@
+// LogiX Fulfillment & Shipments (logix_fulfillment)
+// Auto-generated from live PostgreSQL schema (logix_fulfillment) — Ready for https://dbdiagram.io
+
+Table "fulfillment"."inbox_events" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "event_id" uuid [not null]
+  "consumer_name" varchar(100) [not null]
+  "event_type" varchar(100) [not null]
+  "aggregate_id" uuid
+  "aggregate_version" bigint
+  "processed_at" timestamptz [not null]
+  "outcome" varchar(30) [not null]
+  "error_code" varchar(100)
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+  "attempt_count" int [not null]
+  "event_payload" jsonb
+  "last_error" varchar(100)
+  "next_attempt_at" timestamptz [not null]
+  "payload_hash" varchar(64)
+  "semantic_key" varchar(100)
+}
+
+Table "fulfillment"."outbox_events" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "event_type" varchar(100) [not null]
+  "event_version" int [not null]
+  "aggregate_type" varchar(100) [not null]
+  "aggregate_id" uuid [not null]
+  "aggregate_version" bigint [not null]
+  "correlation_id" uuid [not null]
+  "causation_id" uuid
+  "payload" jsonb [not null]
+  "occurred_at" timestamptz [not null]
+  "published_at" timestamptz
+  "attempt_count" int [not null]
+  "next_attempt_at" timestamptz [not null]
+  "last_error" text
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "fulfillment"."shipment_dispatch_batches" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "trip_id" uuid [not null]
+  "payload" jsonb [not null]
+  "payload_hash" varchar(64) [not null]
+  "status" varchar(20) [not null]
+  "stage" varchar(20) [not null]
+  "decision" jsonb
+  "response" jsonb
+  "attempt_count" int [not null]
+  "next_attempt_at" timestamptz [not null]
+  "last_error" varchar(100)
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+}
+
+Table "fulfillment"."shipment_dispatch_intents" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "shipment_id" uuid [not null]
+  "order_version" bigint [not null]
+  "shipment_version" bigint [not null]
+  "actor_id" uuid [not null]
+  "correlation_id" uuid [not null]
+  "status" varchar(20) [not null]
+  "rejection_reason" varchar(100)
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "attempt_count" int [not null]
+  "next_attempt_at" timestamptz [not null]
+  "batch_id" uuid
+  "grant_receipt" jsonb
+}
+
+Table "fulfillment"."shipment_items" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "shipment_id" uuid [not null]
+  "order_line_id" uuid [not null]
+  "product_id" uuid [not null]
+  "sku_snapshot" varchar(100) [not null]
+  "quantity" decimal(18,3) [not null]
+  "weight" decimal(18,3) [not null]
+  "volume" decimal(18,6) [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+  "product_name_snapshot" varchar(200) [not null]
+  "unit_snapshot" varchar(30) [not null]
+}
+
+Table "fulfillment"."shipment_order_cursors" [headercolor: #15803D] {
+  "tenant_id" uuid [pk]
+  "order_id" uuid [pk]
+  "order_version" bigint [not null]
+  "canceled" bool [not null]
+}
+
+Table "fulfillment"."shipment_status_history" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "shipment_id" uuid [not null]
+  "from_status" varchar(20)
+  "to_status" varchar(20) [not null]
+  "reason" text
+  "actor_id" uuid
+  "correlation_id" uuid [not null]
+  "shipment_version" bigint [not null]
+  "occurred_at" timestamptz [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "fulfillment"."shipment_trip_receipts" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "request_id" uuid [not null]
+  "shipment_id" uuid [not null]
+  "trip_id" uuid [not null]
+  "claim_id" uuid [not null]
+  "actor_id" uuid [not null]
+  "operation" varchar(10) [not null]
+  "request_payload" jsonb [not null]
+  "response_payload" jsonb [not null]
+  "created_at" timestamptz [not null]
+}
+
+Table "fulfillment"."shipments" [headercolor: #15803D] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "shipment_number" varchar(50) [not null]
+  "order_id" uuid [not null]
+  "warehouse_id" uuid [not null]
+  "delivery_address_id" uuid [not null]
+  "status" varchar(20) [not null]
+  "total_weight" decimal(18,3) [not null]
+  "total_volume" decimal(18,6) [not null]
+  "reservation_group_id" uuid [not null]
+  "assigned_trip_id" uuid
+  "dispatch_issued_at" timestamptz
+  "ready_at" timestamptz
+  "delivered_at" timestamptz
+  "failed_at" timestamptz
+  "failure_reason" text
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+  "customer_snapshot" jsonb [not null]
+  "delivery_address_snapshot" jsonb [not null]
+  "issuer_snapshot" jsonb
+  "confirmed_order_version" bigint [not null]
+  "order_number" varchar(50) [not null]
+  "warehouse_snapshot" jsonb [not null]
+  "trip_claim_id" uuid
+}
+
+Ref: "fulfillment"."shipment_dispatch_intents"."shipment_id" > "fulfillment"."shipments"."id"
+Ref: "fulfillment"."shipment_items"."shipment_id" > "fulfillment"."shipments"."id"
+Ref: "fulfillment"."shipment_status_history"."shipment_id" > "fulfillment"."shipments"."id"
+Ref: "fulfillment"."shipment_trip_receipts"."shipment_id" > "fulfillment"."shipments"."id"

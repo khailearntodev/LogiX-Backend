@@ -1,0 +1,44 @@
+// LogiX Audit Trail (logix_audit)
+// Auto-generated from live PostgreSQL schema (logix_audit) — Ready for https://dbdiagram.io
+
+Table "audit"."audit_logs" [headercolor: #0F5132] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "actor_id" uuid
+  "actor_type" varchar(30) [not null]
+  "action" varchar(100) [not null]
+  "entity_type" varchar(100) [not null]
+  "entity_id" uuid
+  "outcome" varchar(30) [not null]
+  "before_data" jsonb
+  "after_data" jsonb
+  "metadata" jsonb [not null]
+  "correlation_id" uuid [not null]
+  "causation_id" uuid
+  "source_service" varchar(100) [not null]
+  "source_event_id" uuid
+  "occurred_at" timestamptz [not null]
+  "ingested_at" timestamptz [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
+Table "audit"."inbox_events" [headercolor: #0F5132] {
+  "id" uuid [pk]
+  "tenant_id" uuid [not null]
+  "event_id" uuid [not null]
+  "consumer_name" varchar(100) [not null]
+  "event_type" varchar(100) [not null]
+  "aggregate_id" uuid
+  "aggregate_version" bigint
+  "processed_at" timestamptz [not null]
+  "outcome" varchar(30) [not null]
+  "error_code" varchar(100)
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "version" bigint [not null]
+  "deleted_at" timestamptz
+}
+
