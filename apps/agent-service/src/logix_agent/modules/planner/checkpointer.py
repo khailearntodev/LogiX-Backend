@@ -6,6 +6,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
@@ -17,7 +18,22 @@ logger = logging.getLogger(__name__)
 
 def _psycopg_conninfo(database_url: str) -> str:
     """LangGraph's Postgres persistence uses psycopg, not the asyncpg driver of the ORM URL."""
-    return database_url.replace("postgresql+asyncpg://", "postgresql://", 1)
+    url = database_url.replace("postgresql+asyncpg://", "postgresql://", 1)
+    parts = urlsplit(url)
+    if not parts.query:
+        return url
+
+    params = parse_qsl(parts.query, keep_blank_values=True)
+    has_sslmode = any(key == "sslmode" for key, _ in params)
+    normalized: list[tuple[str, str]] = []
+    for key, value in params:
+        if key == "ssl":
+            if not has_sslmode:
+                normalized.append(("sslmode", value))
+                has_sslmode = True
+            continue
+        normalized.append((key, value))
+    return urlunsplit(parts._replace(query=urlencode(normalized)))
 
 
 @asynccontextmanager
@@ -63,7 +79,9 @@ async def open_checkpointer(settings: AgentSettings) -> AsyncIterator[BaseCheckp
     from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
     async with open_postgres_pool(
-        settings.database_url, max_size=10, label="checkpointer"
+        settings.database_url,
+        max_size=settings.checkpointer_pool_max_size,
+        label="checkpointer",
     ) as pool:
         saver = AsyncPostgresSaver(pool)
         try:

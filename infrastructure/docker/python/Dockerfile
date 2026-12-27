@@ -42,7 +42,10 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # ------------------------------------------------------------- runtime
 FROM python:${PYTHON_VERSION} AS runtime
 
-RUN useradd --create-home --uid 10001 app
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --create-home --uid 10001 app
 
 # Copy uv binary into runtime for CLI operations / debugging
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv

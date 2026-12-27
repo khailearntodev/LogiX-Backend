@@ -1,0 +1,122 @@
+# Next.js Frontend (LogiX-Frontend standalone) with persistent SQLite thread replay store.
+# Included only by cloud overlays (e.g. overlays/aks); local dev runs `pnpm dev` outside k3d.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: logix-frontend-data
+  namespace: logix
+  labels:
+    app: logix-frontend
+    app.kubernetes.io/component: frontend
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logix-frontend
+  namespace: logix
+  labels:
+    app: logix-frontend
+    app.kubernetes.io/component: frontend
+spec:
+  # Keep replicas at 1 with Recreate because SQLite resides on a ReadWriteOnce disk.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: logix-frontend
+  template:
+    metadata:
+      labels:
+        app: logix-frontend
+        app.kubernetes.io/component: frontend
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        fsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: logix-frontend
+          image: logix/frontend:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3009
+          env:
+            - name: PORT
+              value: "3009"
+            - name: HOSTNAME
+              value: "0.0.0.0"
+            - name: LOGIX_AGUI_BASE_URL
+              value: "http://api-gateway:3000/api/v1/agent"
+            - name: COPILOTKIT_SQLITE_PATH
+              value: "/app/.data/threads.db"
+            - name: OSRM_BASE_URL
+              value: "https://router.project-osrm.org"
+            - name: COPILOTKIT_TELEMETRY_DISABLED
+              value: "true"
+            - name: DO_NOT_TRACK
+              value: "1"
+            - name: NEXT_TELEMETRY_DISABLED
+              value: "1"
+          volumeMounts:
+            - name: frontend-data
+              mountPath: /app/.data
+          resources:
+            requests:
+              cpu: "150m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: 3009
+            failureThreshold: 18
+            periodSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3009
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3009
+            periodSeconds: 20
+            timeoutSeconds: 3
+      volumes:
+        - name: frontend-data
+          persistentVolumeClaim:
+            claimName: logix-frontend-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: logix-frontend
+  namespace: logix
+  labels:
+    app: logix-frontend
+    app.kubernetes.io/component: frontend
+spec:
+  type: ClusterIP
+  selector:
+    app: logix-frontend
+  ports:
+    - name: http
+      port: 3009
+      targetPort: 3009

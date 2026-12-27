@@ -1,0 +1,215 @@
+name: Build and Push Backend Images (GHCR)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/**"
+      - "libs/**"
+      - "scripts/**"
+      - "infrastructure/docker/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/build-push-ghcr.yml"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Additional image tag to publish"
+        required: false
+        default: "latest"
+        type: string
+      target:
+        description: "Which image group to build"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - tools
+          - node
+          - python
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: backend-ghcr-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build-tools:
+    name: Build & Push tools
+    if: github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'tools'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/logix-tools
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ inputs.tag }},enable=${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' }}
+
+      - name: Build and push logix-tools
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/tools/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=logix-tools
+          cache-to: type=gha,mode=max,scope=logix-tools
+
+  build-node:
+    name: Build & Push ${{ matrix.service }}
+    if: github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'node'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: api-gateway
+            port: 3000
+          - service: identity-service
+            port: 3001
+          - service: order-service
+            port: 3002
+          - service: master-data-service
+            port: 3003
+          - service: inventory-service
+            port: 3004
+          - service: fulfillment-service
+            port: 3005
+          - service: transport-service
+            port: 3006
+          - service: notification-service
+            port: 3007
+          - service: audit-service
+            port: 3008
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/logix-${{ matrix.service }}
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ inputs.tag }},enable=${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' }}
+
+      - name: Build and push logix-${{ matrix.service }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/node/Dockerfile
+          push: true
+          build-args: |
+            SERVICE=${{ matrix.service }}
+            PORT=${{ matrix.port }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: |
+            type=gha,scope=logix-node-${{ matrix.service }}
+            type=gha,scope=logix-node-shared
+          cache-to: type=gha,mode=max,scope=logix-node-${{ matrix.service }}
+
+  build-python:
+    name: Build & Push ${{ matrix.service }}
+    if: github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'python'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: agent-service
+            package: logix_agent
+            port: 8001
+            extras: ""
+          - service: forecast-service
+            package: logix_forecast
+            port: 8002
+            extras: ""
+          - service: route-optimizer-service
+            package: logix_route_optimizer
+            port: 8003
+            extras: optimization
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/logix-${{ matrix.service }}
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ inputs.tag }},enable=${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' }}
+
+      - name: Build and push logix-${{ matrix.service }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/python/Dockerfile
+          push: true
+          build-args: |
+            SERVICE=${{ matrix.service }}
+            PACKAGE=${{ matrix.package }}
+            PORT=${{ matrix.port }}
+            EXTRAS=${{ matrix.extras }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=logix-python-${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=logix-python-${{ matrix.service }}

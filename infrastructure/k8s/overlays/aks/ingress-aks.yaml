@@ -1,0 +1,44 @@
+# JSON6902 patch replacing the base k3d Ingress spec with Azure AKS NGINX + Let's Encrypt TLS.
+# Placeholders `logix.example.com` are substituted dynamically by `aks.ps1 deploy -Domain ...`.
+- op: add
+  path: /metadata/annotations
+  value:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+- op: replace
+  path: /spec
+  value:
+    ingressClassName: nginx
+    tls:
+      - hosts:
+          - logix.example.com
+        secretName: logix-tls-cert
+    rules:
+      - host: logix.example.com
+        http:
+          paths:
+            - path: /api/v1
+              pathType: Prefix
+              backend:
+                service:
+                  name: api-gateway
+                  port:
+                    number: 3000
+            - path: /ws/notifications
+              pathType: Prefix
+              backend:
+                service:
+                  name: api-gateway
+                  port:
+                    number: 3000
+            - path: /
+              pathType: Prefix
+              backend:
+                service:
+                  name: logix-frontend
+                  port:
+                    number: 3009

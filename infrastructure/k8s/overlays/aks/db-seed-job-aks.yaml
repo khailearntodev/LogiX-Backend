@@ -1,0 +1,60 @@
+# Manual one-shot Job for seeding demo records on Azure AKS.
+# Invoked via `aks.ps1 deploy -Seed` or applied manually after db-init & db-migrate complete.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-seed
+  namespace: logix
+  labels:
+    app: db-seed
+    environment: aks
+spec:
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        app: db-seed
+        environment: aks
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+        - name: db-seed
+          image: ghcr.io/khailearntodev/logix-tools:latest
+          imagePullPolicy: Always
+          command:
+            - "node"
+            - "scripts/seed-demo-all.mjs"
+          env:
+            - name: PGHOST
+              valueFrom:
+                configMapKeyRef:
+                  name: logix-common-config
+                  key: POSTGRES_HOST
+            - name: PGPORT
+              valueFrom:
+                configMapKeyRef:
+                  name: logix-common-config
+                  key: POSTGRES_PORT
+            - name: PGSSLMODE
+              valueFrom:
+                configMapKeyRef:
+                  name: logix-common-config
+                  key: PGSSLMODE
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: logix-secrets
+                  key: POSTGRES_USER
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: logix-secrets
+                  key: POSTGRES_PASSWORD
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
