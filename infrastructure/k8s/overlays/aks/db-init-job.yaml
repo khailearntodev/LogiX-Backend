@@ -1,0 +1,125 @@
+# One-shot Job that creates all 11 service databases on an external managed PostgreSQL server
+# (e.g., Azure Database for PostgreSQL Flexible Server) idempotently before db-migrate runs.
+# Included only by cloud overlays because local k3d mounts /docker-entrypoint-initdb.d.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init-databases-sql
+  namespace: logix
+data:
+  10-create-node-service-databases.sql: |
+    SELECT 'CREATE DATABASE logix_identity'
+    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'logix_identity')\gexec
+
+    SELECT 'CREATE DATABASE logix_master_data'
+    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'logix_master_data')\gexec
+
+    SELECT 'CREATE DATABASE logix_inventory'
+    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'logix_inventory')\gexec
+
+    SELECT 'CREATE DATABASE logix_order'
+    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'logix_order')\gexec
+
+    SELECT 'CREATE DATABASE logix_fulfillment'
+    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'logix_fulfillment')\gexec
+
+    SELECT 'CREATE DATABASE logix_transport'
+    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'logix_transport')\gexec
+
+    SELECT 'CREATE DATABASE logix_audit'
+    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'logix_audit')\gexec
+
+    SELECT 'CREATE DATABASE logix_notification'
+    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'logix_notification')\gexec
+  20-create-python-service-databases.sql: |
+    SELECT 'CREATE DATABASE logix_agent'
+    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'logix_agent')\gexec
+
+    SELECT 'CREATE DATABASE logix_forecast'
+    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'logix_forecast')\gexec
+
+    SELECT 'CREATE DATABASE logix_route_optimizer'
+    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'logix_route_optimizer')\gexec
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-init
+  namespace: logix
+  labels:
+    app: db-init
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app: db-init
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      containers:
+        - name: db-init
+          image: postgres:17-bookworm
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PGHOST
+              valueFrom:
+                configMapKeyRef:
+                  name: logix-common-config
+                  key: POSTGRES_HOST
+            - name: PGPORT
+              valueFrom:
+                configMapKeyRef:
+                  name: logix-common-config
+                  key: POSTGRES_PORT
+            - name: PGSSLMODE
+              valueFrom:
+                configMapKeyRef:
+                  name: logix-common-config
+                  key: PGSSLMODE
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: logix-secrets
+                  key: POSTGRES_USER
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: logix-secrets
+                  key: POSTGRES_PASSWORD
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              echo ">>> [db-init] Waiting for PostgreSQL at ${PGHOST}:${PGPORT} (sslmode=${PGSSLMODE})..."
+              max_retries=30
+              retry=0
+              until pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d postgres >/dev/null 2>&1; do
+                retry=$((retry + 1))
+                if [ "$retry" -ge "$max_retries" ]; then
+                  echo ">>> [db-init] ERROR: PostgreSQL not ready after $max_retries attempts." >&2
+                  exit 1
+                fi
+                sleep 2
+              done
+              echo ">>> [db-init] Creating Node.js service databases..."
+              psql -v ON_ERROR_STOP=1 -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d postgres -f /init/10-create-node-service-databases.sql
+              echo ">>> [db-init] Creating Python service databases..."
+              psql -v ON_ERROR_STOP=1 -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d postgres -f /init/20-create-python-service-databases.sql
+              echo ">>> [db-init] All 11 databases ensured."
+          volumeMounts:
+            - name: init-sql
+              mountPath: /init
+              readOnly: true
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "128Mi"
+      volumes:
+        - name: init-sql
+          configMap:
+            name: postgres-init-databases-sql

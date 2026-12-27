@@ -1,0 +1,102 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: logix
+
+resources:
+  - ../../base
+  - ../../base/frontend
+  - db-init-job.yaml
+  - cert-issuer.yaml
+
+labels:
+  - pairs:
+      environment: aks
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+  - name: logix-common-config
+    namespace: logix
+    behavior: merge
+    literals:
+      - FRONTEND_URL=https://logix.example.com
+      - POSTGRES_HOST=pg-logix-student.postgres.database.azure.com
+      - POSTGRES_PORT=5432
+      - POSTGRES_SSL_PARAM=&sslmode=require
+      - POSTGRES_PY_SSL_PARAM=?ssl=require
+      - PGSSLMODE=require
+      - DB_POOL_MAX=3
+      - DB_POOL_SIZE=2
+      - DB_MAX_OVERFLOW=1
+      - CHECKPOINTER_POOL_MAX_SIZE=2
+      - STORE_POOL_MAX_SIZE=2
+      - THROTTLE_LIMIT=200
+
+images:
+  - name: logix/tools
+    newName: ghcr.io/khailearntodev/logix-tools
+    newTag: latest
+  - name: logix/api-gateway
+    newName: ghcr.io/khailearntodev/logix-api-gateway
+    newTag: latest
+  - name: logix/identity-service
+    newName: ghcr.io/khailearntodev/logix-identity-service
+    newTag: latest
+  - name: logix/order-service
+    newName: ghcr.io/khailearntodev/logix-order-service
+    newTag: latest
+  - name: logix/master-data-service
+    newName: ghcr.io/khailearntodev/logix-master-data-service
+    newTag: latest
+  - name: logix/inventory-service
+    newName: ghcr.io/khailearntodev/logix-inventory-service
+    newTag: latest
+  - name: logix/fulfillment-service
+    newName: ghcr.io/khailearntodev/logix-fulfillment-service
+    newTag: latest
+  - name: logix/transport-service
+    newName: ghcr.io/khailearntodev/logix-transport-service
+    newTag: latest
+  - name: logix/notification-service
+    newName: ghcr.io/khailearntodev/logix-notification-service
+    newTag: latest
+  - name: logix/audit-service
+    newName: ghcr.io/khailearntodev/logix-audit-service
+    newTag: latest
+  - name: logix/agent-service
+    newName: ghcr.io/khailearntodev/logix-agent-service
+    newTag: latest
+  - name: logix/forecast-service
+    newName: ghcr.io/khailearntodev/logix-forecast-service
+    newTag: latest
+  - name: logix/route-optimizer-service
+    newName: ghcr.io/khailearntodev/logix-route-optimizer-service
+    newTag: latest
+  - name: logix/frontend
+    newName: ghcr.io/yuhel187/logix-frontend
+    newTag: latest
+
+patches:
+  - path: ingress-aks.yaml
+    target:
+      kind: Ingress
+      name: logix-ingress
+  - path: storage-patch.yaml
+  - path: security-patch.yaml
+    target:
+      kind: Deployment
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Always
+  - target:
+      kind: Job
+      name: db-migrate
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Always

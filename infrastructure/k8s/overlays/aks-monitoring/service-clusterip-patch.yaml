@@ -1,0 +1,18 @@
+# Lock Grafana and Prometheus to ClusterIP on AKS to avoid provisioning extra Public IPs
+# and exposing unauthenticated Prometheus metrics to the Internet.
+# Access locally via: kubectl -n logix port-forward svc/grafana 3030:3030
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: logix
+spec:
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: logix
+spec:
+  type: ClusterIP
