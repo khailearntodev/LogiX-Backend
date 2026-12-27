@@ -47,6 +47,7 @@ async def open_postgres_pool(
     # autocommit for setup(), dict rows, and no prepared statements behind poolers.
     pool = AsyncConnectionPool(
         conninfo=_psycopg_conninfo(database_url),
+        min_size=min(1, max_size),
         max_size=max_size,
         kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
         open=False,
