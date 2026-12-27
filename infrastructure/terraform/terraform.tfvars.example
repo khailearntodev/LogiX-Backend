@@ -1,0 +1,12 @@
+# Copy to `terraform.tfvars` (git-ignored) and replace placeholders before running `terraform apply`.
+resource_group_name      = "rg-logix-prod"
+location                 = "southeastasia"
+aks_cluster_name         = "aks-logix"
+aks_node_vm_size         = "Standard_B4ms"
+aks_node_count           = 1
+postgres_server_name     = "pg-logix-student"
+postgres_admin_username  = "logixadmin"
+postgres_admin_password  = "CHANGE-ME-strong-password-123!"
+postgres_sku_name        = "B_Standard_B1ms"
+postgres_storage_mb      = 32768
+postgres_max_connections = "100"
