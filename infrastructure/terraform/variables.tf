@@ -34,6 +34,12 @@ variable "postgres_server_name" {
   default     = "pg-logix-student"
 }
 
+variable "postgres_location" {
+  description = "Optional Azure region override for PostgreSQL (defaults to var.location when empty)."
+  type        = string
+  default     = ""
+}
+
 variable "postgres_admin_username" {
   description = "Administrator username for Azure PostgreSQL."
   type        = string

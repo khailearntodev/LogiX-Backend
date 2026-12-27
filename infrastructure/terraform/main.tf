@@ -33,7 +33,7 @@ resource "azurerm_kubernetes_cluster" "logix" {
 resource "azurerm_postgresql_flexible_server" "logix" {
   name                          = var.postgres_server_name
   resource_group_name           = azurerm_resource_group.logix.name
-  location                      = azurerm_resource_group.logix.location
+  location                      = var.postgres_location != "" ? var.postgres_location : azurerm_resource_group.logix.location
   version                       = "17"
   administrator_login           = var.postgres_admin_username
   administrator_password        = var.postgres_admin_password

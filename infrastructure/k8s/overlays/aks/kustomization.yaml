@@ -33,10 +33,11 @@ configMapGenerator:
       - CHECKPOINTER_POOL_MAX_SIZE=4
       - STORE_POOL_MAX_SIZE=4
       - THROTTLE_LIMIT=200
-      - LLM_GATEWAY_BACKEND=openai_sdk
-      - PLANNER_DEFAULT_MODEL=openai/gpt-4.1
-      - DEFAULT_MODEL_PROVIDER=openai
-      - DEFAULT_MODEL_NAME=openai/gpt-4.1
+      - LLM_GATEWAY_BACKEND=gemini
+      - PLANNER_DEFAULT_MODEL=gemini-3.5-flash
+      - AGENT_MODEL=google_genai:gemini-3.5-flash
+      - DEFAULT_MODEL_PROVIDER=gemini
+      - DEFAULT_MODEL_NAME=gemini-3.5-flash
       - OPENAI_BASE_URL=https://notcleverk5-2456-resource.services.ai.azure.com/openai/v1
       - OPENAI_ALLOWED_MODELS=openai/gpt-4.1
 
