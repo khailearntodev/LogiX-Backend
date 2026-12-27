@@ -1,15 +1,10 @@
 # Least-privilege Pod Security hardening (PSS-aligned) applied across all app Deployments.
-# Node images run as `node` (UID 1000) and Python images run as `app` (UID 10001).
+# Numeric runAsUser/runAsGroup are patched per component in kustomization.yaml because
+# kubelet rejects runAsNonRoot: true when Dockerfiles specify non-numeric users (node / app).
 # StatefulSet `kafka` is intentionally excluded because its initContainer runs chown.
 - op: add
   path: /spec/template/spec/automountServiceAccountToken
   value: false
-- op: add
-  path: /spec/template/spec/securityContext
-  value:
-    runAsNonRoot: true
-    seccompProfile:
-      type: RuntimeDefault
 - op: add
   path: /spec/template/spec/containers/0/securityContext
   value:

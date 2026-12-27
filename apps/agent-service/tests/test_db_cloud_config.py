@@ -49,3 +49,19 @@ def test_create_engine_reads_pool_env(monkeypatch: pytest.MonkeyPatch) -> None:
         assert engine.pool._max_overflow == 1
     finally:
         engine.sync_engine.dispose()
+
+
+def test_psycopg_pool_accepts_small_max_size() -> None:
+    from psycopg_pool import AsyncConnectionPool
+
+    max_size = 2
+    pool = AsyncConnectionPool(
+        conninfo=_psycopg_conninfo(
+            "postgresql+asyncpg://user:pass@localhost:5432/logix_agent?ssl=require"
+        ),
+        min_size=min(1, max_size),
+        max_size=max_size,
+        open=False,
+    )
+    assert pool.min_size == 1
+    assert pool.max_size == 2

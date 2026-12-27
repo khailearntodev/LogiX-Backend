@@ -62,4 +62,7 @@ resource "azurerm_postgresql_flexible_server_firewall_rule" "allow_azure_service
   server_id        = azurerm_postgresql_flexible_server.logix.id
   start_ip_address = "0.0.0.0"
   end_ip_address   = "0.0.0.0"
+
+  # Wait until max_connections update finishes to avoid racing the PostgreSQL restart.
+  depends_on = [azurerm_postgresql_flexible_server_configuration.max_connections]
 }
