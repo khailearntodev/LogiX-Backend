@@ -5,6 +5,8 @@ aks_cluster_name         = "aks-logix"
 aks_node_vm_size         = "Standard_B4ms"
 aks_node_count           = 1
 postgres_server_name     = "pg-logix-student"
+# Optional: place PostgreSQL in a different allowed region if var.location lacks B1ms capacity
+# postgres_location      = "eastasia"
 postgres_admin_username  = "logixadmin"
 postgres_admin_password  = "CHANGE-ME-strong-password-123!"
 postgres_sku_name        = "B_Standard_B1ms"
