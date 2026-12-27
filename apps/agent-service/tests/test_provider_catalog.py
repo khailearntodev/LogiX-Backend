@@ -10,6 +10,7 @@ from logix_agent.modules.provider_configs.catalog import (
 from logix_agent.modules.provider_configs.model_catalog import (
     _is_usable_gemini_chat_model,
     _is_usable_openai_chat_model,
+    _list_openai_models,
     _parse_google_models,
     _parse_openai_models,
 )
@@ -158,4 +159,79 @@ def test_parse_openai_models_respects_allowlist():
 
     parsed = _parse_openai_models(payload, allowlist={"deepseek-chat", "openai/gpt-4o-mini"})
     assert [entry["id"] for entry in parsed] == ["openai/deepseek-chat", "openai/gpt-4o-mini"]
+
+
+@pytest.mark.asyncio
+async def test_list_openai_models_sends_azure_api_key_header(monkeypatch: pytest.MonkeyPatch):
+    import httpx
+
+    captured_headers: dict[str, str] = {}
+
+    class _FakeResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {"data": [{"id": "gpt-4.1"}]}
+
+    class _FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url: str, headers: dict[str, str] | None = None):
+            captured_headers.update(headers or {})
+            return _FakeResponse()
+
+    monkeypatch.setattr(httpx, "AsyncClient", _FakeClient)
+
+    settings = AgentSettings(
+        _env_file=None,
+        environment="production",
+        openai_api_key="azure-foundry-secret",
+        openai_base_url="https://demo.services.ai.azure.com/openai/v1",
+    )
+    models = await _list_openai_models(settings)
+    assert models == [{"id": "openai/gpt-4.1", "display_name": "gpt-4.1"}]
+    assert captured_headers["api-key"] == "azure-foundry-secret"
+    assert captured_headers["Authorization"] == "Bearer azure-foundry-secret"
+
+
+@pytest.mark.asyncio
+async def test_list_openai_models_falls_back_to_allowlist_on_http_error(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    import httpx
+
+    class _FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url: str, headers: dict[str, str] | None = None):
+            req = httpx.Request("GET", url)
+            resp = httpx.Response(404, request=req)
+            raise httpx.HTTPStatusError("Not Found", request=req, response=resp)
+
+    monkeypatch.setattr(httpx, "AsyncClient", _FakeClient)
+
+    settings = AgentSettings(
+        _env_file=None,
+        environment="production",
+        openai_api_key="azure-foundry-secret",
+        openai_base_url="https://demo.services.ai.azure.com/openai/v1",
+        openai_allowed_models="openai/gpt-4.1",
+    )
+    models = await _list_openai_models(settings)
+    assert models == [{"id": "openai/gpt-4.1", "display_name": "gpt-4.1"}]
 

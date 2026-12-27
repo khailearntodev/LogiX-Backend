@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from urllib.parse import urlparse
 
 import httpx
 
@@ -197,6 +198,26 @@ async def _list_gemini_models(settings: AgentSettings) -> list[dict[str, str]]:
     return sorted(by_id.values(), key=lambda item: item["id"])
 
 
+def _is_azure_openai_url(base_url: str) -> bool:
+    """Detect Azure OpenAI / Microsoft Foundry endpoints that require api-key auth."""
+    return (urlparse(base_url).hostname or "").lower().endswith(".azure.com")
+
+
+def _models_from_allowlist(allowlist: set[str]) -> list[dict[str, str]]:
+    """Build catalog options from an explicit allowlist when /models is unavailable."""
+    by_id: dict[str, dict[str, str]] = {}
+    for raw in allowlist:
+        clean_id = raw.strip().removeprefix("openai/").strip()
+        if not clean_id:
+            continue
+        prefixed_id = f"openai/{clean_id}"
+        by_id[prefixed_id] = {
+            "id": prefixed_id,
+            "display_name": clean_id,
+        }
+    return sorted(by_id.values(), key=lambda item: (item["display_name"].lower(), item["id"]))
+
+
 async def _list_openai_models(
     settings: AgentSettings,
     *,
@@ -215,17 +236,29 @@ async def _list_openai_models(
         else None
     )
 
+    headers = {"Authorization": f"Bearer {settings.openai_api_key}"}
+    if _is_azure_openai_url(effective_base):
+        headers["api-key"] = settings.openai_api_key
+
     try:
         async with httpx.AsyncClient(timeout=MODEL_CATALOG_TIMEOUT_SECONDS) as client:
             response = await client.get(
                 f"{effective_base}/models",
-                headers={"Authorization": f"Bearer {settings.openai_api_key}"},
+                headers=headers,
             )
             response.raise_for_status()
             payload = response.json()
-    except (httpx.HTTPError, ValueError, TypeError) as exc:
+        models = _parse_openai_models(payload, allowlist=allowlist)
+    except (httpx.HTTPError, ValueError, TypeError, ModelCatalogError) as exc:
+        if allowlist:
+            return _models_from_allowlist(allowlist)
+        if isinstance(exc, ModelCatalogError):
+            raise
         raise ModelCatalogError from exc
-    return _parse_openai_models(payload, allowlist=allowlist)
+
+    if not models and allowlist:
+        return _models_from_allowlist(allowlist)
+    return models
 
 
 async def list_provider_models(
