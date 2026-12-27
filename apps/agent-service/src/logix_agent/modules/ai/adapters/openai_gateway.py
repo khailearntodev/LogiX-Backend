@@ -24,6 +24,7 @@ import os
 import time
 from collections.abc import AsyncIterator, Sequence
 from typing import Any
+from urllib.parse import urlparse
 
 import openai
 from openai import AsyncOpenAI
@@ -92,6 +93,8 @@ class OpenAIModelGateway:
             client_kwargs: dict[str, Any] = {"api_key": key}
             if base_url:
                 client_kwargs["base_url"] = base_url
+                if (urlparse(base_url).hostname or "").lower().endswith(".azure.com"):
+                    client_kwargs["default_headers"] = {"api-key": key}
             self._client = AsyncOpenAI(**client_kwargs)
         return self._client
 

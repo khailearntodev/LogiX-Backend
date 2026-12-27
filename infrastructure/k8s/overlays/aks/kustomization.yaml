@@ -38,6 +38,7 @@ configMapGenerator:
       - DEFAULT_MODEL_PROVIDER=openai
       - DEFAULT_MODEL_NAME=openai/gpt-4.1
       - OPENAI_BASE_URL=https://notcleverk5-2456-resource.services.ai.azure.com/openai/v1
+      - OPENAI_ALLOWED_MODELS=openai/gpt-4.1
 
 images:
   - name: logix/tools
