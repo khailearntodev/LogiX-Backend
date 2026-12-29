@@ -207,7 +207,7 @@ async function seedIdentityExtras() {
     }
 
     console.log(`✅ [Identity] Đã seed ${seededUsers.length} demo users + ${leads.length} contact leads.`);
-    return { tenant, superAdmin, demoUsers: seededUsers };
+    return { tenant, superAdmin, demoUsers: seededUsers, roleMap };
   });
 }
 
@@ -1640,6 +1640,348 @@ async function seedNotifications(tenantId, recipientIds, orders) {
   });
 }
 
+function uniqueIds(list) {
+  return [...new Set(list.filter(Boolean))];
+}
+
+function canonicalizeBroadcastAudience(audience) {
+  if (audience.kind === 'ROLES') {
+    return { kind: 'ROLES', roleIds: [...new Set(audience.roleIds)].sort() };
+  }
+  if (audience.kind === 'USERS') {
+    return { kind: 'USERS', userIds: [...new Set(audience.userIds)].sort() };
+  }
+  return { kind: 'ALL' };
+}
+
+function hashBroadcastPayload({ title, body, severity, audience, link }) {
+  const canonical = JSON.stringify({
+    title,
+    body,
+    severity,
+    link: link ?? null,
+    audience: canonicalizeBroadcastAudience(audience),
+  });
+  return crypto.createHash('sha256').update(canonical).digest('hex');
+}
+
+async function seedBroadcasts(tenantId, superAdmin, demoUsers, roleMap) {
+  return withDb('logix_notification', async (db) => {
+    const allUserIds = uniqueIds([superAdmin.id, ...demoUsers.map((u) => u.id)]);
+    const adminUser = demoUsers.find((u) => u.email === 'admin@logix.vn') ?? superAdmin;
+    const staffUser = demoUsers.find((u) => u.email === 'staff@logix.vn');
+    const driverUsers = demoUsers.filter((u) => u.role === 'DRIVER');
+    const driver1 = driverUsers.find((u) => u.email === 'driver@logix.vn') ?? driverUsers[0];
+    const driver2 = driverUsers.find((u) => u.email === 'driver2@logix.vn') ?? driverUsers[1];
+    const driver3 = driverUsers.find((u) => u.email === 'driver3@logix.vn') ?? driverUsers[2];
+    const driver4 = driverUsers.find((u) => u.email === 'driver4@logix.vn') ?? driverUsers[3];
+    const driver5 = driverUsers.find((u) => u.email === 'driver5@logix.vn') ?? driverUsers[4];
+    const driver6 = driverUsers.find((u) => u.email === 'driver6@logix.vn') ?? driverUsers.at(-1);
+
+    const driverRoleId = roleMap.get('DRIVER');
+    const adminRoleId = roleMap.get('ADMIN');
+    const memberRoleId = roleMap.get('MEMBER');
+
+    const broadcasts = [
+      {
+        key: 'bcast-all-maintenance',
+        hoursAgo: 3,
+        completedDelayMinutes: 2,
+        senderId: superAdmin.id,
+        severity: 'CRITICAL',
+        status: 'COMPLETED',
+        link: '/transport',
+        title: 'Bảo trì định kỳ cổng đồng bộ định tuyến lúc 23:00 hôm nay',
+        body: 'Hệ thống Route Optimizer sẽ tạm ngưng trong 20 phút từ 23:00 đến 23:20 để nâng cấp bản đồ giao thông khu vực Hà Nội và TP.HCM. Vui lòng hoàn tất duyệt tuyến các chuyến DRAFT trước 22:45.',
+        audience: { kind: 'ALL' },
+        recipientIds: allUserIds,
+        readRecipientIds: uniqueIds([
+          adminUser?.id,
+          staffUser?.id,
+          driver1?.id,
+          driver2?.id,
+          driver3?.id,
+        ]),
+        failedRecipientIds: [],
+      },
+      {
+        key: 'bcast-roles-drivers-peak',
+        hoursAgo: 8,
+        completedDelayMinutes: 1,
+        senderId: adminUser.id,
+        severity: 'WARNING',
+        status: 'COMPLETED',
+        link: '/driver/trips',
+        title: 'Cảnh báo ùn tắc tuyến vành đai 3 — cập nhật quy trình xác nhận POD',
+        body: 'Lưu lượng giao thông tăng cao trên trục Xuân Thủy – Trần Duy Hưng – Nguyễn Hữu Thọ trong khung giờ 16:00–19:00. Các tài xế vui lòng chụp ảnh biên bản giao nhận rõ nét và ghi chú lý do ngay nếu khách vắng mặt.',
+        audience: { kind: 'ROLES', roleIds: uniqueIds([driverRoleId]) },
+        recipientIds: uniqueIds(driverUsers.map((u) => u.id)),
+        readRecipientIds: uniqueIds([
+          driver2?.id,
+          driver3?.id,
+          driver4?.id,
+          driver5?.id,
+        ]),
+        failedRecipientIds: [],
+      },
+      {
+        key: 'bcast-roles-ops-inventory',
+        hoursAgo: 24,
+        completedDelayMinutes: 1,
+        senderId: superAdmin.id,
+        severity: 'WARNING',
+        status: 'COMPLETED',
+        link: '/inventory',
+        title: 'Rà soát cảnh báo tồn kho thấp tại Kho Phân Phối Hà Nội',
+        body: 'Kho KHO-HN-01 đang có SKU xuống dưới ngưỡng an toàn (tồn 8 / ngưỡng 25) khiến đơn hàng bị giữ ở trạng thái PENDING_STOCK. Bộ phận vận hành cần đối chiếu kế hoạch nhập hàng và kích hoạt dự báo nhu cầu.',
+        audience: { kind: 'ROLES', roleIds: uniqueIds([adminRoleId, memberRoleId]) },
+        recipientIds: uniqueIds([adminUser?.id, staffUser?.id]),
+        readRecipientIds: uniqueIds([adminUser?.id]),
+        failedRecipientIds: [],
+      },
+      {
+        key: 'bcast-users-dispatch-brief',
+        hoursAgo: 36,
+        completedDelayMinutes: 1,
+        senderId: superAdmin.id,
+        severity: 'INFO',
+        status: 'COMPLETED',
+        link: '/orders',
+        title: 'Bàn giao kế hoạch xuất chuyến ca sáng khu vực Hà Nội',
+        body: 'Chuyến TRP-DEMO-0006 đang ở trạng thái DRAFT với 2 lô hàng đã sẵn sàng tại KHO-HN-01. Nhóm điều phối và tài xế được phân công vui lòng kiểm tra tải trọng xe trước khi tối ưu và phê duyệt tuyến.',
+        audience: {
+          kind: 'USERS',
+          userIds: uniqueIds([adminUser?.id, staffUser?.id, driver1?.id, driver2?.id]),
+        },
+        recipientIds: uniqueIds([adminUser?.id, staffUser?.id, driver1?.id, driver2?.id]),
+        readRecipientIds: uniqueIds([adminUser?.id, staffUser?.id, driver1?.id]),
+        failedRecipientIds: [],
+      },
+      {
+        key: 'bcast-all-partial-delivery',
+        hoursAgo: 54,
+        completedDelayMinutes: 4,
+        senderId: adminUser.id,
+        severity: 'WARNING',
+        status: 'PARTIAL_FAILED',
+        link: '/shipments',
+        title: 'Cập nhật biểu mẫu bàn giao hàng lỗi và hoàn kho cuối ngày',
+        body: 'Từ tuần này, mọi đơn giao thất bại (DELIVERY_FAILED) cần được đối soát mã vận đơn và xác nhận hoàn nhập kho trước 20:00 cùng ngày.',
+        audience: { kind: 'ALL' },
+        recipientIds: allUserIds,
+        failedRecipientIds: uniqueIds([driver6?.id]),
+        readRecipientIds: uniqueIds([
+          superAdmin.id,
+          adminUser?.id,
+          staffUser?.id,
+          driver1?.id,
+          driver2?.id,
+        ]),
+        lastError: '1/9 lượt phát hành In-App thất bại sau số lần thử tối đa',
+        deliveryFailureReason:
+          'Thiết bị người nhận tạm mất kết nối phiên đồng bộ in-app sau 3 lần thử',
+      },
+      {
+        key: 'bcast-all-forecast-launch',
+        hoursAgo: 96,
+        completedDelayMinutes: 2,
+        senderId: superAdmin.id,
+        severity: 'INFO',
+        status: 'COMPLETED',
+        link: '/forecast',
+        title: 'Triển khai tính năng Dự báo Nhu cầu Prophet & Trợ lý AI vận hành',
+        body: 'Phân hệ Demand Forecasting (Prophet + MA-7 Fallback) và LogiX AI Copilot đã chính thức hoạt động trên toàn hệ thống. Anh/chị có thể theo dõi dự báo 14 ngày tới và nhận cảnh báo tự động theo lịch.',
+        audience: { kind: 'ALL' },
+        recipientIds: allUserIds,
+        readRecipientIds: uniqueIds([
+          superAdmin.id,
+          adminUser?.id,
+          staffUser?.id,
+          driver1?.id,
+          driver2?.id,
+          driver3?.id,
+          driver4?.id,
+          driver5?.id,
+        ]),
+        failedRecipientIds: [],
+      },
+    ];
+
+    const nowMs = Date.now();
+    let seededBroadcasts = 0;
+    let totalRecipients = 0;
+    let totalDelivered = 0;
+    let totalRead = 0;
+
+    for (const spec of broadcasts) {
+      const recipientIds = uniqueIds(spec.recipientIds);
+      if (recipientIds.length === 0) continue;
+
+      const canonicalAudience = canonicalizeBroadcastAudience(spec.audience);
+      if (canonicalAudience.kind === 'ROLES' && canonicalAudience.roleIds.length === 0) {
+        continue;
+      }
+      if (canonicalAudience.kind === 'USERS' && canonicalAudience.userIds.length === 0) {
+        continue;
+      }
+
+      const notificationId = detUuid(`notif-bcast:${tenantId}:${spec.key}`);
+      const broadcastId = detUuid(`bcast:${tenantId}:${spec.key}`);
+      const idempotencyKey = detUuid(`bcast-idem:${tenantId}:${spec.key}`);
+      const payloadHash = hashBroadcastPayload({
+        title: spec.title,
+        body: spec.body,
+        severity: spec.severity,
+        audience: canonicalAudience,
+        link: spec.link ?? null,
+      });
+
+      const createdAt = new Date(nowMs - spec.hoursAgo * 3600 * 1000);
+      const completedAt = new Date(
+        createdAt.getTime() + (spec.completedDelayMinutes ?? 1) * 60 * 1000,
+      );
+      const requestedCount =
+        canonicalAudience.kind === 'USERS'
+          ? canonicalAudience.userIds.length
+          : null;
+      const resolvedCount = recipientIds.length;
+      const notifData = {
+        senderId: spec.senderId,
+        audience: canonicalAudience,
+        ...(spec.link ? { link: spec.link } : {}),
+        seeded: true,
+      };
+
+      await db.query(
+        `INSERT INTO notification.notifications
+           (id, tenant_id, type, title, body, severity, entity_type, entity_id, source_event_id, deduplication_key, data, created_at, updated_at)
+         VALUES ($1, $2, 'ADMIN_BROADCAST', $3, $4, $5, NULL, NULL, NULL, NULL, $6::jsonb, $7, $8)
+         ON CONFLICT (id) DO UPDATE SET
+           title = EXCLUDED.title,
+           body = EXCLUDED.body,
+           severity = EXCLUDED.severity,
+           data = EXCLUDED.data,
+           created_at = EXCLUDED.created_at,
+           updated_at = EXCLUDED.updated_at,
+           deleted_at = NULL`,
+        [
+          notificationId,
+          tenantId,
+          spec.title,
+          spec.body,
+          spec.severity,
+          JSON.stringify(notifData),
+          createdAt,
+          completedAt,
+        ],
+      );
+
+      await db.query(
+        `INSERT INTO notification.notification_broadcasts
+           (id, tenant_id, notification_id, created_by, idempotency_key, payload_hash, audience, status,
+            requested_count, resolved_count, created_at, updated_at, completed_at, last_error, version)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13, $14, 3)
+         ON CONFLICT (id) DO UPDATE SET
+           created_by = EXCLUDED.created_by,
+           payload_hash = EXCLUDED.payload_hash,
+           audience = EXCLUDED.audience,
+           status = EXCLUDED.status,
+           requested_count = EXCLUDED.requested_count,
+           resolved_count = EXCLUDED.resolved_count,
+           created_at = EXCLUDED.created_at,
+           updated_at = EXCLUDED.updated_at,
+           completed_at = EXCLUDED.completed_at,
+           last_error = EXCLUDED.last_error,
+           deleted_at = NULL`,
+        [
+          broadcastId,
+          tenantId,
+          notificationId,
+          spec.senderId,
+          idempotencyKey,
+          payloadHash,
+          JSON.stringify(canonicalAudience),
+          spec.status,
+          requestedCount,
+          resolvedCount,
+          createdAt,
+          completedAt,
+          completedAt,
+          spec.lastError ?? null,
+        ],
+      );
+
+      await db.query(
+        `DELETE FROM notification.notification_deliveries
+         WHERE notification_recipient_id IN (
+           SELECT id FROM notification.notification_recipients
+           WHERE tenant_id = $1 AND notification_id = $2
+         )`,
+        [tenantId, notificationId],
+      );
+      await db.query(
+        `DELETE FROM notification.notification_recipients
+         WHERE tenant_id = $1 AND notification_id = $2`,
+        [tenantId, notificationId],
+      );
+
+      const failedSet = new Set(spec.failedRecipientIds ?? []);
+      const readSet = new Set(spec.readRecipientIds ?? []);
+
+      for (let idx = 0; idx < recipientIds.length; idx++) {
+        const uid = recipientIds[idx];
+        const isFailed = failedSet.has(uid);
+        const isRead = !isFailed && readSet.has(uid);
+        const readAt = isRead
+          ? new Date(
+              Math.min(
+                completedAt.getTime() + (10 + idx * 7) * 60 * 1000,
+                nowMs - 60 * 1000,
+              ),
+            )
+          : null;
+        const rid = detUuid(`nbcastrec:${notificationId}:${uid}`);
+
+        await db.query(
+          `INSERT INTO notification.notification_recipients
+             (id, tenant_id, notification_id, recipient_type, recipient_id, read_at, archived_at, created_at, updated_at)
+           VALUES ($1, $2, $3, 'USER', $4, $5, NULL, $6, $7)`,
+          [rid, tenantId, notificationId, uid, readAt, createdAt, readAt ?? createdAt],
+        );
+
+        await db.query(
+          `INSERT INTO notification.notification_deliveries
+             (id, notification_recipient_id, channel, status, attempt_count, next_attempt_at, sent_at, last_error, created_at, updated_at)
+           VALUES ($1, $2, 'IN_APP', $3, $4, $5, $6, $7, $8, $9)`,
+          [
+            detUuid(`nbcastdel:${rid}`),
+            rid,
+            isFailed ? 'FAILED' : 'SENT',
+            isFailed ? 3 : 1,
+            createdAt,
+            isFailed ? null : completedAt,
+            isFailed
+              ? spec.deliveryFailureReason ?? 'In-app delivery failed'
+              : null,
+            createdAt,
+            completedAt,
+          ],
+        );
+
+        totalRecipients++;
+        if (!isFailed) totalDelivered++;
+        if (isRead) totalRead++;
+      }
+
+      seededBroadcasts++;
+    }
+
+    console.log(
+      `✅ [Broadcast] Đã seed ${seededBroadcasts} broadcasts (${totalRecipients} recipients, ${totalDelivered} delivered, ${totalRead} read).`,
+    );
+  });
+}
+
 async function seedAuditLogs(tenantId, actorId, orders) {
   return withDb('logix_audit', async (db) => {
     const sharedCorr = detUuid(`corr:audit:e2e:${tenantId}`);
@@ -1745,6 +2087,1202 @@ async function seedAuditLogs(tenantId, actorId, orders) {
   });
 }
 
+const UUID_NAMESPACE_DNS = Buffer.from('6ba7b8109dad11d180b400c04fd430c8', 'hex');
+
+function uuidv5Dns(name) {
+  const hash = crypto
+    .createHash('sha1')
+    .update(UUID_NAMESPACE_DNS)
+    .update(Buffer.from(String(name), 'utf8'))
+    .digest();
+  hash[6] = (hash[6] & 0x0f) | 0x50;
+  hash[8] = (hash[8] & 0x3f) | 0x80;
+  const hex = hash.subarray(0, 16).toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+const VN_OFFSET_MS = 7 * 3600 * 1000;
+
+function vietnamDateUtc(nowMs, dayOffset, hourVn, minuteVn) {
+  const vnNow = new Date(nowMs + VN_OFFSET_MS);
+  const utcMs =
+    Date.UTC(
+      vnNow.getUTCFullYear(),
+      vnNow.getUTCMonth(),
+      vnNow.getUTCDate() + dayOffset,
+      hourVn,
+      minuteVn,
+      0,
+    ) - VN_OFFSET_MS;
+  return new Date(utcMs);
+}
+
+function nextVietnamWeekdayUtc(nowMs, hourVn, minuteVn) {
+  for (let offset = 1; offset <= 7; offset++) {
+    const candidate = vietnamDateUtc(nowMs, offset, hourVn, minuteVn);
+    const vnDow = new Date(candidate.getTime() + VN_OFFSET_MS).getUTCDay();
+    if (vnDow >= 1 && vnDow <= 5 && candidate.getTime() > nowMs) {
+      return candidate;
+    }
+  }
+  return vietnamDateUtc(nowMs, 1, hourVn, minuteVn);
+}
+
+function nextVietnamWeeklyUtc(nowMs, targetDow, hourVn, minuteVn) {
+  for (let offset = 1; offset <= 8; offset++) {
+    const candidate = vietnamDateUtc(nowMs, offset, hourVn, minuteVn);
+    const vnDow = new Date(candidate.getTime() + VN_OFFSET_MS).getUTCDay();
+    if (vnDow === targetDow && candidate.getTime() > nowMs) {
+      return candidate;
+    }
+  }
+  return vietnamDateUtc(nowMs, 7, hourVn, minuteVn);
+}
+
+async function seedAgentConversationsAndSchedules(tenantId, superAdmin, demoUsers, orders) {
+  const adminUser = demoUsers.find((u) => u.email === 'admin@logix.vn') ?? superAdmin;
+  const staffUser = demoUsers.find((u) => u.email === 'staff@logix.vn') ?? adminUser;
+  const pendingOrder = orders.find((o) => o.key === 'ord-20') ?? orders[0];
+  const pendingOrderNum = pendingOrder?.orderNumber ?? 'SO-DEMO-000020';
+  const draftTripId = detUuid(`trip:${tenantId}:trip-draft-demo`);
+  const nowMs = Date.now();
+
+  const morningSchedId = detUuid(`agent-sched:${tenantId}:sched-morning-low-stock`);
+  const morningThreadId = `sched_${morningSchedId.replace(/-/g, '')}`;
+  const morningConvId = uuidv5Dns(morningThreadId);
+  const morningLatestExecId = detUuid(`agent-exec:${tenantId}:sched-morning-low-stock:run-1`);
+  const canceledSchedId = detUuid(`agent-sched:${tenantId}:sched-canceled-hourly-ping`);
+
+  const conversations = [
+    {
+      id: detUuid(`agent-conv:${tenantId}:conv-low-stock-hn`),
+      threadId: detUuid(`agent-conv:${tenantId}:conv-low-stock-hn`),
+      userId: superAdmin.id,
+      status: 'ACTIVE',
+      title: 'Kiểm tra tồn kho thấp và đơn PENDING_STOCK tại KHO-HN-01',
+      contextSummary:
+        'Phân tích SKU tồn thấp tại Kho Phân Phối Hà Nội và đề xuất nhập bổ sung cho đơn chờ tồn kho.',
+      lastMessageAt: new Date(nowMs - 2 * 3600 * 1000),
+      createdAt: new Date(nowMs - 2.2 * 3600 * 1000),
+      messages: [
+        {
+          role: 'USER',
+          content:
+            'Kiểm tra giúp tôi các mặt hàng đang cảnh báo tồn kho thấp tại KHO-HN-01 và đơn PENDING_STOCK bị ảnh hưởng.',
+          offsetSec: -600,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            `Tại **KHO-HN-01 (Kho Phân Phối Hà Nội)** hiện có 1 SKU xuống dưới ngưỡng an toàn:\n- Đơn **${pendingOrderNum}** đang ở trạng thái \`PENDING_STOCK\` do thiếu tồn kho khả dụng (cần 25 đơn vị, tồn khả dụng chỉ còn 8).\n\nBạn có muốn xem dự báo nhu cầu 14 ngày tới để lên kế hoạch nhập bổ sung từ nhà cung cấp **NCC-001** không?`,
+          offsetSec: -540,
+        },
+        {
+          role: 'USER',
+          content: 'Có, đề xuất giúp tôi số lượng nhập bổ sung cho 14 ngày tới.',
+          offsetSec: -300,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            'Dựa trên dự báo **Prophet (14 ngày)** kết hợp lượng tồn giữ chỗ của đơn chờ:\n- Khuyến nghị nhập bổ sung **250 – 300 đơn vị** từ **NCC-001 (Công ty CP Sản xuất Hàng tiêu dùng Việt)** để giải tỏa đơn chờ theo FIFO và duy trì tồn an toàn.\n- Sau khi tạo phiếu nhập trên `/inventory`, hệ thống sẽ tự động phân bổ giữ kho lại cho đơn `PENDING_STOCK`.',
+          offsetSec: -240,
+        },
+      ],
+      executions: [
+        {
+          id: detUuid(`agent-exec:${tenantId}:conv-low-stock-hn:1`),
+          agentType: 'copilot',
+          status: 'SUCCEEDED',
+          provider: 'google_genai',
+          model: 'gemini-2.5-flash',
+          inputSummary: 'Kiểm tra tồn kho thấp và đơn PENDING_STOCK tại KHO-HN-01',
+          outputSummary: `Phát hiện 1 SKU tồn thấp tại KHO-HN-01 ảnh hưởng đơn ${pendingOrderNum}.`,
+          latencyMs: 1840,
+          offsetSec: -600,
+          modelCall: {
+            modelProfile: 'default',
+            gatewayBackend: 'gemini',
+            inputTokens: 1420,
+            outputTokens: 385,
+            costAmount: 0.000412,
+            latencyMs: 1520,
+          },
+          toolCalls: [
+            {
+              sequence: 1,
+              toolName: 'list_inventory_balances',
+              toolVersion: 'v1',
+              requiredPermission: 'inventory:stock:read',
+              riskLevel: 'READ',
+              targetService: 'inventory-service',
+              inputSanitized: { warehouseCode: 'KHO-HN-01', lowStockOnly: true },
+              outputSanitized: { count: 1, warehouseCode: 'KHO-HN-01' },
+              latencyMs: 142,
+            },
+            {
+              sequence: 2,
+              toolName: 'list_sales_orders',
+              toolVersion: 'v1',
+              requiredPermission: 'order:sales-order:read',
+              riskLevel: 'READ',
+              targetService: 'order-service',
+              businessEntityType: 'SalesOrder',
+              businessEntityId: pendingOrder?.id ?? null,
+              inputSanitized: { status: 'PENDING_STOCK', warehouseCode: 'KHO-HN-01' },
+              outputSanitized: { count: 1, orderNumber: pendingOrderNum },
+              latencyMs: 168,
+            },
+          ],
+        },
+        {
+          id: detUuid(`agent-exec:${tenantId}:conv-low-stock-hn:2`),
+          agentType: 'copilot',
+          status: 'SUCCEEDED',
+          provider: 'google_genai',
+          model: 'gemini-2.5-flash',
+          inputSummary: 'Đề xuất số lượng nhập bổ sung cho 14 ngày tới',
+          outputSummary: 'Đề xuất nhập bổ sung 250–300 đơn vị từ NCC-001.',
+          latencyMs: 2190,
+          offsetSec: -300,
+          modelCall: {
+            modelProfile: 'default',
+            gatewayBackend: 'gemini',
+            inputTokens: 1890,
+            outputTokens: 440,
+            costAmount: 0.000518,
+            latencyMs: 1760,
+          },
+          toolCalls: [
+            {
+              sequence: 1,
+              toolName: 'get_demand_forecast',
+              toolVersion: 'v1',
+              requiredPermission: 'forecast:read',
+              riskLevel: 'READ',
+              targetService: 'forecast-service',
+              inputSanitized: { warehouseCode: 'KHO-HN-01', horizonDays: 14 },
+              outputSanitized: { model: 'prophet', recommendedQty: 280 },
+              latencyMs: 412,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: detUuid(`agent-conv:${tenantId}:conv-route-draft-trip`),
+      threadId: detUuid(`agent-conv:${tenantId}:conv-route-draft-trip`),
+      userId: superAdmin.id,
+      status: 'ACTIVE',
+      title: 'Đánh giá tải trọng và tối ưu tuyến cho chuyến TRP-DEMO-0006',
+      contextSummary:
+        'Kiểm tra điều kiện tải trọng xe XE-HN-03, tài xế TX-004 và quy trình tối ưu tuyến chuyến DRAFT.',
+      lastMessageAt: new Date(nowMs - 6 * 3600 * 1000),
+      createdAt: new Date(nowMs - 6.1 * 3600 * 1000),
+      messages: [
+        {
+          role: 'USER',
+          content: 'Chuyến TRP-DEMO-0006 hiện đã đủ điều kiện tối ưu tuyến và điều phối chưa?',
+          offsetSec: -180,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            'Chuyến **TRP-DEMO-0006** đang ở trạng thái `DRAFT` với 2 điểm dừng đã sẵn sàng tại **KHO-HN-01**:\n- Phương tiện phân công: **XE-HN-03** (tải trọng 3.000 kg / 15 m³) — đạt ngưỡng an toàn.\n- Tài xế: **TX-004** (không vướng chuyến đang hoạt động).\n\nBạn có thể mở `/transport`, chọn **Tối ưu tuyến (OR-Tools CVRP)** → **Phê duyệt tuyến** → **Điều phối chuyến**.',
+          offsetSec: -120,
+        },
+      ],
+      executions: [
+        {
+          id: detUuid(`agent-exec:${tenantId}:conv-route-draft-trip:1`),
+          agentType: 'copilot',
+          status: 'SUCCEEDED',
+          provider: 'google_genai',
+          model: 'gemini-2.5-flash',
+          inputSummary: 'Kiểm tra điều kiện tối ưu tuyến chuyến TRP-DEMO-0006',
+          outputSummary: 'XE-HN-03 và TX-004 hợp lệ, chuyến sẵn sàng tối ưu OR-Tools CVRP.',
+          latencyMs: 1620,
+          offsetSec: -180,
+          modelCall: {
+            modelProfile: 'default',
+            gatewayBackend: 'gemini',
+            inputTokens: 1180,
+            outputTokens: 310,
+            costAmount: 0.000338,
+            latencyMs: 1450,
+          },
+          toolCalls: [
+            {
+              sequence: 1,
+              toolName: 'get_trip_detail',
+              toolVersion: 'v1',
+              requiredPermission: 'transport:trip:read',
+              riskLevel: 'READ',
+              targetService: 'transport-service',
+              businessEntityType: 'DeliveryTrip',
+              businessEntityId: draftTripId,
+              inputSanitized: { tripNumber: 'TRP-DEMO-0006' },
+              outputSanitized: { status: 'DRAFT', stopCount: 2, vehicleCode: 'XE-HN-03' },
+              latencyMs: 135,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: detUuid(`agent-conv:${tenantId}:conv-delivery-failed-ops`),
+      threadId: detUuid(`agent-conv:${tenantId}:conv-delivery-failed-ops`),
+      userId: adminUser.id,
+      status: 'ACTIVE',
+      title: 'Tổng hợp đơn giao thất bại và tỷ lệ hoàn thành chuyến trong tuần',
+      contextSummary:
+        'Rà soát sự cố giao thất bại trên chuyến TRP-DEMO-0004 và soạn nội dung thông báo Broadcast cho đội xe.',
+      lastMessageAt: new Date(nowMs - 14 * 3600 * 1000),
+      createdAt: new Date(nowMs - 14.2 * 3600 * 1000),
+      messages: [
+        {
+          role: 'USER',
+          content: 'Tuần này có chuyến giao hàng nào ghi nhận điểm dừng thất bại không?',
+          offsetSec: -420,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            'Ghi nhận **1 điểm dừng giao thất bại (`DELIVERY_FAILED`)** trên chuyến **TRP-DEMO-0004**:\n- Lý do: *Khách hàng vắng mặt tại địa chỉ giao hàng*.\n- 2 điểm dừng còn lại của chuyến đều giao thành công (`DELIVERED`).',
+          offsetSec: -360,
+        },
+        {
+          role: 'USER',
+          content: 'Soạn ngắn gọn giúp tôi nội dung nhắc tài xế gửi Broadcast trên hệ thống.',
+          offsetSec: -200,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            '**Tiêu đề gợi ý:** Cập nhật quy trình xác nhận giao hàng lỗi (DELIVERY_FAILED)\n**Nội dung:** *Anh/chị tài xế vui lòng chụp rõ ảnh biên bản giao nhận (POD) và ghi chú đầy đủ lý do ngay khi khách vắng mặt để bộ phận điều phối kịp thời liên hệ giao lại.*',
+          offsetSec: -150,
+        },
+      ],
+      executions: [
+        {
+          id: detUuid(`agent-exec:${tenantId}:conv-delivery-failed-ops:1`),
+          agentType: 'copilot',
+          status: 'SUCCEEDED',
+          provider: 'google_genai',
+          model: 'gemini-2.5-flash',
+          inputSummary: 'Tra cứu chuyến giao hàng có điểm dừng FAILED',
+          outputSummary: 'Tìm thấy 1 điểm dừng FAILED trên chuyến TRP-DEMO-0004.',
+          latencyMs: 1950,
+          offsetSec: -420,
+          modelCall: {
+            modelProfile: 'default',
+            gatewayBackend: 'gemini',
+            inputTokens: 1360,
+            outputTokens: 340,
+            costAmount: 0.000382,
+            latencyMs: 1710,
+          },
+          toolCalls: [
+            {
+              sequence: 1,
+              toolName: 'list_delivery_trips',
+              toolVersion: 'v1',
+              requiredPermission: 'transport:trip:read',
+              riskLevel: 'READ',
+              targetService: 'transport-service',
+              inputSanitized: { hasFailedStops: true },
+              outputSanitized: { count: 1, tripNumber: 'TRP-DEMO-0004' },
+              latencyMs: 158,
+            },
+          ],
+        },
+        {
+          id: detUuid(`agent-exec:${tenantId}:conv-delivery-failed-ops:2`),
+          agentType: 'copilot',
+          status: 'SUCCEEDED',
+          provider: 'google_genai',
+          model: 'gemini-2.5-flash',
+          inputSummary: 'Soạn nội dung thông báo Broadcast cho tài xế',
+          outputSummary: 'Đã đề xuất tiêu đề và nội dung Broadcast nhắc quy trình POD.',
+          latencyMs: 1480,
+          offsetSec: -200,
+          modelCall: {
+            modelProfile: 'default',
+            gatewayBackend: 'gemini',
+            inputTokens: 1640,
+            outputTokens: 295,
+            costAmount: 0.000419,
+            latencyMs: 1420,
+          },
+          toolCalls: [],
+        },
+      ],
+    },
+    {
+      id: detUuid(`agent-conv:${tenantId}:conv-forecast-fallback-check`),
+      threadId: detUuid(`agent-conv:${tenantId}:conv-forecast-fallback-check`),
+      userId: staffUser.id,
+      status: 'ACTIVE',
+      title: 'Giải thích lý do SP-TV-55IN và SP-GAY-A4 dùng mô hình MA-7 Fallback',
+      contextSummary:
+        'Giải thích điều kiện chuyển sang MA-7 Fallback đối với chuỗi ngắn (<14 ngày) và chuỗi thưa (>85% bằng 0).',
+      lastMessageAt: new Date(nowMs - 26 * 3600 * 1000),
+      createdAt: new Date(nowMs - 26.1 * 3600 * 1000),
+      messages: [
+        {
+          role: 'USER',
+          content: 'Vì sao hai mã SP-TV-55IN và SP-GAY-A4 không dùng Meta Prophet mà chuyển sang MA-7?',
+          offsetSec: -180,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            'Hệ thống tự động kích hoạt **MA-7 Fallback** (hạ độ tin cậy xuống ~50%) để đảm bảo dự báo an toàn trong 2 trường hợp:\n1. **`SP-TV-55IN`**: chỉ có 10 ngày lịch sử giao dịch (`< 14 ngày` tối thiểu cho Prophet).\n2. **`SP-GAY-A4`**: chuỗi 30 ngày có tỷ lệ ngày bằng 0 vượt 85% (`EXTREME_ZERO_SPARSITY`).',
+          offsetSec: -120,
+        },
+      ],
+      executions: [
+        {
+          id: detUuid(`agent-exec:${tenantId}:conv-forecast-fallback-check:1`),
+          agentType: 'copilot',
+          status: 'SUCCEEDED',
+          provider: 'google_genai',
+          model: 'gemini-2.5-flash',
+          inputSummary: 'Giải thích cơ chế fallback trên SP-TV-55IN và SP-GAY-A4',
+          outputSummary: 'Chuỗi ngắn <14 ngày và tỷ lệ 0 >85% kích hoạt MA-7 Fallback.',
+          latencyMs: 1390,
+          offsetSec: -180,
+          modelCall: {
+            modelProfile: 'default',
+            gatewayBackend: 'gemini',
+            inputTokens: 980,
+            outputTokens: 265,
+            costAmount: 0.000279,
+            latencyMs: 1090,
+          },
+          toolCalls: [
+            {
+              sequence: 1,
+              toolName: 'get_demand_forecast',
+              toolVersion: 'v1',
+              requiredPermission: 'forecast:read',
+              riskLevel: 'READ',
+              targetService: 'forecast-service',
+              inputSanitized: { skus: ['SP-TV-55IN', 'SP-GAY-A4'] },
+              outputSanitized: { usedFallback: true, model: 'ma7_fallback' },
+              latencyMs: 295,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: detUuid(`agent-conv:${tenantId}:conv-archived-q4-review`),
+      threadId: detUuid(`agent-conv:${tenantId}:conv-archived-q4-review`),
+      userId: adminUser.id,
+      status: 'ARCHIVED',
+      title: 'Đối soát năng lực kho và đội xe trước đợt cao điểm tháng 12',
+      contextSummary:
+        'Thống kê 6 kho bãi, 7 phương tiện và 6 tài xế đang hoạt động trên toàn hệ thống LogiX.',
+      lastMessageAt: new Date(nowMs - 72 * 3600 * 1000),
+      createdAt: new Date(nowMs - 72.1 * 3600 * 1000),
+      messages: [
+        {
+          role: 'USER',
+          content: 'Liệt kê tổng số kho bãi hiện đang hoạt động của tổ chức.',
+          offsetSec: -180,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            'Hiện tổ chức đang vận hành **6 kho bãi ACTIVE** trên toàn quốc:\n- Miền Bắc: `KHO-HN-01`, `KHO-HP-01`\n- Miền Trung: `KHO-DN-01`\n- Miền Nam: `KHO-HCM-01`, `KHO-BD-01`, `KHO-CT-01`',
+          offsetSec: -120,
+        },
+      ],
+      executions: [
+        {
+          id: detUuid(`agent-exec:${tenantId}:conv-archived-q4-review:1`),
+          agentType: 'copilot',
+          status: 'SUCCEEDED',
+          provider: 'google_genai',
+          model: 'gemini-2.5-flash',
+          inputSummary: 'Liệt kê các kho bãi đang hoạt động',
+          outputSummary: 'Tổng cộng 6 kho ACTIVE trên 3 miền.',
+          latencyMs: 1120,
+          offsetSec: -180,
+          modelCall: {
+            modelProfile: 'default',
+            gatewayBackend: 'gemini',
+            inputTokens: 860,
+            outputTokens: 190,
+            costAmount: 0.000224,
+            latencyMs: 1010,
+          },
+          toolCalls: [
+            {
+              sequence: 1,
+              toolName: 'list_warehouses',
+              toolVersion: 'v1',
+              requiredPermission: 'inventory:warehouse:read',
+              riskLevel: 'READ',
+              targetService: 'master-data-service',
+              inputSanitized: { status: 'ACTIVE' },
+              outputSanitized: { count: 6 },
+              latencyMs: 94,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: morningConvId,
+      threadId: morningThreadId,
+      userId: superAdmin.id,
+      status: 'ACTIVE',
+      title: 'Báo cáo tồn kho thấp & đơn PENDING_STOCK mỗi sáng',
+      contextSummary:
+        'Luồng thực thi định kỳ tự động của lịch báo cáo tồn kho thấp mỗi sáng.',
+      lastMessageAt: vietnamDateUtc(nowMs, -1, 8, 0),
+      createdAt: vietnamDateUtc(nowMs, -3, 8, 0),
+      messages: [
+        {
+          role: 'USER',
+          content:
+            'Tổng hợp các SKU đang dưới ngưỡng tồn kho tối thiểu tại tất cả kho và liệt kê đơn hàng ở trạng thái PENDING_STOCK cần ưu tiên xử lý trong ngày.',
+          offsetSec: -10,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            `**Báo cáo tồn kho sáng (08:00 GMT+7)**\n- **KHO-HN-01**: 1 SKU dưới ngưỡng an toàn (tồn 8 / ngưỡng 25).\n- **Đơn hàng chờ tồn kho**: \`${pendingOrderNum}\` (\`PENDING_STOCK\`).\n- **Hành động đề xuất**: Xác nhận lịch giao hàng từ **NCC-001** và kiểm tra dự báo 14 ngày tại \`/forecast\`.`,
+          offsetSec: 0,
+        },
+      ],
+      executions: [
+        {
+          id: morningLatestExecId,
+          agentType: 'scheduler',
+          status: 'SUCCEEDED',
+          provider: 'google_genai',
+          model: 'gemini-2.5-flash',
+          inputSummary: 'Lịch định kỳ: Báo cáo tồn kho thấp & đơn PENDING_STOCK mỗi sáng',
+          outputSummary: `1 SKU tồn thấp tại KHO-HN-01; đơn ${pendingOrderNum} đang ở trạng thái PENDING_STOCK.`,
+          latencyMs: 3420,
+          offsetSec: -10,
+          modelCall: {
+            modelProfile: 'default',
+            gatewayBackend: 'gemini',
+            inputTokens: 1510,
+            outputTokens: 410,
+            costAmount: 0.000442,
+            latencyMs: 3120,
+          },
+          toolCalls: [
+            {
+              sequence: 1,
+              toolName: 'list_inventory_balances',
+              toolVersion: 'v1',
+              requiredPermission: 'inventory:stock:read',
+              riskLevel: 'READ',
+              targetService: 'inventory-service',
+              inputSanitized: { lowStockOnly: true },
+              outputSanitized: { lowStockCount: 1 },
+              latencyMs: 175,
+            },
+          ],
+        },
+      ],
+    },
+  ];
+
+  const schedules = [
+    {
+      id: morningSchedId,
+      key: 'sched-morning-low-stock',
+      userId: superAdmin.id,
+      name: 'Báo cáo tồn kho thấp & đơn PENDING_STOCK mỗi sáng',
+      taskMode: 'AGENT_PROMPT',
+      prompt:
+        'Tổng hợp các SKU đang dưới ngưỡng tồn kho tối thiểu tại tất cả kho và liệt kê đơn hàng ở trạng thái PENDING_STOCK cần ưu tiên xử lý trong ngày.',
+      scheduleType: 'CRON',
+      cronExpression: '0 8 * * 1-5',
+      runAt: null,
+      timezone: 'Asia/Ho_Chi_Minh',
+      status: 'ACTIVE',
+      nextRunAt: nextVietnamWeekdayUtc(nowMs, 8, 0),
+      lastRunAt: vietnamDateUtc(nowMs, -1, 8, 0),
+      lastRunStatus: 'SUCCEEDED',
+      lastErrorCode: null,
+      runCount: 3,
+      maxRuns: null,
+      consecutiveFailures: 0,
+      dedicatedThreadId: morningThreadId,
+      runs: [
+        {
+          id: detUuid(`agent-srun:${tenantId}:sched-morning-low-stock:1`),
+          scheduledFor: vietnamDateUtc(nowMs, -1, 8, 0),
+          status: 'SUCCEEDED',
+          executionId: morningLatestExecId,
+          outputSummary: `**Báo cáo tồn kho sáng (08:00 GMT+7)**\n- **KHO-HN-01**: 1 SKU dưới ngưỡng an toàn (tồn 8 / ngưỡng 25).\n- **Đơn hàng chờ tồn kho**: \`${pendingOrderNum}\` (\`PENDING_STOCK\`).\n- **Đề xuất**: Xác nhận lịch nhập hàng từ **NCC-001** và kiểm tra dự báo 14 ngày tại \`/forecast\`.`,
+          errorCode: null,
+          errorMessageSanitized: null,
+          latencyMs: 3420,
+        },
+        {
+          id: detUuid(`agent-srun:${tenantId}:sched-morning-low-stock:2`),
+          scheduledFor: vietnamDateUtc(nowMs, -2, 8, 0),
+          status: 'SUCCEEDED',
+          executionId: null,
+          outputSummary:
+            '**Báo cáo tồn kho sáng (08:00 GMT+7)**\n- Tất cả 6 kho vận hành ổn định, tồn kho khả dụng đáp ứng 100% đơn đã xác nhận.\n- Lưu ý theo dõi nhóm SKU có tốc độ tiêu thụ cao (`SP-XM-50K`, `SP-BIA-24L`).',
+          errorCode: null,
+          errorMessageSanitized: null,
+          latencyMs: 2980,
+        },
+        {
+          id: detUuid(`agent-srun:${tenantId}:sched-morning-low-stock:3`),
+          scheduledFor: vietnamDateUtc(nowMs, -3, 8, 0),
+          status: 'SUCCEEDED',
+          executionId: null,
+          outputSummary:
+            '**Báo cáo tồn kho sáng (08:00 GMT+7)**\n- Chưa phát sinh đơn `PENDING_STOCK` mới.\n- Phiếu nhập `GR-DEMO-0001` đã hoàn tất ghi nhận vào KHO-HN-01.',
+          errorCode: null,
+          errorMessageSanitized: null,
+          latencyMs: 3150,
+        },
+      ],
+    },
+    {
+      id: detUuid(`agent-sched:${tenantId}:sched-weekly-forecast-brief`),
+      key: 'sched-weekly-forecast-brief',
+      userId: superAdmin.id,
+      name: 'Cảnh báo thiếu hụt dự báo nhu cầu 14 ngày đầu tuần',
+      taskMode: 'AGENT_PROMPT',
+      prompt:
+        'Kiểm tra dự báo nhu cầu 14 ngày tới cho nhóm SKU chủ lực tại KHO-HN-01 và KHO-HCM-01, cảnh báo các mặt hàng có nguy cơ thiếu hụt nghiêm trọng.',
+      scheduleType: 'CRON',
+      cronExpression: '30 7 * * 1',
+      runAt: null,
+      timezone: 'Asia/Ho_Chi_Minh',
+      status: 'ACTIVE',
+      nextRunAt: nextVietnamWeeklyUtc(nowMs, 1, 7, 30),
+      lastRunAt: vietnamDateUtc(nowMs, -2, 7, 30),
+      lastRunStatus: 'SUCCEEDED',
+      lastErrorCode: null,
+      runCount: 2,
+      maxRuns: null,
+      consecutiveFailures: 0,
+      dedicatedThreadId: `sched_${detUuid(`agent-sched:${tenantId}:sched-weekly-forecast-brief`).replace(/-/g, '')}`,
+      runs: [
+        {
+          id: detUuid(`agent-srun:${tenantId}:sched-weekly-forecast-brief:1`),
+          scheduledFor: vietnamDateUtc(nowMs, -2, 7, 30),
+          status: 'SUCCEEDED',
+          executionId: null,
+          outputSummary:
+            '**Cảnh báo dự báo 14 ngày (KHO-HN-01 & KHO-HCM-01)**\n- Nhóm nguy cơ thiếu hụt cao: `SP-XM-50K`, `SP-BIA-24L`, `SP-NUOC-24C`.\n- Nhóm đang sử dụng `MA-7 Fallback`: `SP-TV-55IN` (10 ngày lịch sử), `SP-GAY-A4` (chuỗi thưa).\n- Khuyến nghị mở `/forecast` để chạy lại dự báo trước khi chốt đơn nhập.',
+          errorCode: null,
+          errorMessageSanitized: null,
+          latencyMs: 4210,
+        },
+        {
+          id: detUuid(`agent-srun:${tenantId}:sched-weekly-forecast-brief:2`),
+          scheduledFor: vietnamDateUtc(nowMs, -9, 7, 30),
+          status: 'TIMED_OUT',
+          executionId: null,
+          outputSummary: null,
+          errorCode: 'RUN_TIMEOUT',
+          errorMessageSanitized:
+            'Tác vụ vượt quá thời gian xử lý cho phép (60s) do độ trễ phản hồi dịch vụ dự báo.',
+          latencyMs: 60012,
+        },
+      ],
+    },
+    {
+      id: detUuid(`agent-sched:${tenantId}:sched-once-trip-dispatch-reminder`),
+      key: 'sched-once-trip-dispatch-reminder',
+      userId: superAdmin.id,
+      name: 'Nhắc phê duyệt & điều phối chuyến TRP-DEMO-0006',
+      taskMode: 'REMINDER',
+      prompt:
+        'Kiểm tra lại tuyến tối ưu OR-Tools CVRP cho chuyến TRP-DEMO-0006 (xe XE-HN-03, tài xế TX-004) và xác nhận điều phối trước giờ cao điểm chiều.',
+      scheduleType: 'ONCE',
+      cronExpression: null,
+      runAt: vietnamDateUtc(nowMs, 2, 16, 30),
+      timezone: 'Asia/Ho_Chi_Minh',
+      status: 'ACTIVE',
+      nextRunAt: vietnamDateUtc(nowMs, 2, 16, 30),
+      lastRunAt: null,
+      lastRunStatus: null,
+      lastErrorCode: null,
+      runCount: 0,
+      maxRuns: 1,
+      consecutiveFailures: 0,
+      dedicatedThreadId: `sched_${detUuid(`agent-sched:${tenantId}:sched-once-trip-dispatch-reminder`).replace(/-/g, '')}`,
+      runs: [],
+    },
+    {
+      id: detUuid(`agent-sched:${tenantId}:sched-daily-pod-audit-paused`),
+      key: 'sched-daily-pod-audit-paused',
+      userId: superAdmin.id,
+      name: 'Đối soát biên bản giao nhận (POD) & đơn giao lỗi cuối ngày',
+      taskMode: 'AGENT_PROMPT',
+      prompt:
+        'Thống kê các chuyến giao hàng trong ngày có điểm dừng FAILED hoặc chưa hoàn tất, kèm danh sách mã vận đơn cần liên hệ lại khách hàng.',
+      scheduleType: 'CRON',
+      cronExpression: '30 18 * * *',
+      runAt: null,
+      timezone: 'Asia/Ho_Chi_Minh',
+      status: 'PAUSED',
+      nextRunAt: null,
+      lastRunAt: vietnamDateUtc(nowMs, -3, 18, 30),
+      lastRunStatus: 'SUCCEEDED',
+      lastErrorCode: null,
+      runCount: 2,
+      maxRuns: 30,
+      consecutiveFailures: 0,
+      dedicatedThreadId: `sched_${detUuid(`agent-sched:${tenantId}:sched-daily-pod-audit-paused`).replace(/-/g, '')}`,
+      runs: [
+        {
+          id: detUuid(`agent-srun:${tenantId}:sched-daily-pod-audit-paused:1`),
+          scheduledFor: vietnamDateUtc(nowMs, -3, 18, 30),
+          status: 'SUCCEEDED',
+          executionId: null,
+          outputSummary:
+            '**Đối soát POD cuối ngày**\n- Ghi nhận 1 điểm dừng `FAILED` trên chuyến `TRP-DEMO-0004` (khách hàng vắng mặt).\n- Các chuyến đang chạy (`TRP-DEMO-0002`, `TRP-DEMO-0003`, `TRP-DEMO-0005`) cần theo dõi cập nhật trước 20:00.',
+          errorCode: null,
+          errorMessageSanitized: null,
+          latencyMs: 2740,
+        },
+        {
+          id: detUuid(`agent-srun:${tenantId}:sched-daily-pod-audit-paused:2`),
+          scheduledFor: vietnamDateUtc(nowMs, -4, 18, 30),
+          status: 'SUCCEEDED',
+          executionId: null,
+          outputSummary:
+            '**Đối soát POD cuối ngày**\n- Toàn bộ điểm dừng trong ngày của chuyến `TRP-DEMO-0001` đã hoàn tất `DELIVERED`.',
+          errorCode: null,
+          errorMessageSanitized: null,
+          latencyMs: 2610,
+        },
+      ],
+    },
+    {
+      id: detUuid(`agent-sched:${tenantId}:sched-once-inventory-cutoff-done`),
+      key: 'sched-once-inventory-cutoff-done',
+      userId: superAdmin.id,
+      name: 'Nhắc chốt số liệu kiểm kê định kỳ Kho Hà Nội',
+      taskMode: 'REMINDER',
+      prompt:
+        'Hoàn tất đối chiếu phiếu nhập kho GR-DEMO-0001 và khóa số liệu tồn kho cuối kỳ tại KHO-HN-01 trước 17:00.',
+      scheduleType: 'ONCE',
+      cronExpression: null,
+      runAt: vietnamDateUtc(nowMs, -2, 16, 0),
+      timezone: 'Asia/Ho_Chi_Minh',
+      status: 'COMPLETED',
+      nextRunAt: null,
+      lastRunAt: vietnamDateUtc(nowMs, -2, 16, 0),
+      lastRunStatus: 'SUCCEEDED',
+      lastErrorCode: null,
+      runCount: 1,
+      maxRuns: 1,
+      consecutiveFailures: 0,
+      dedicatedThreadId: `sched_${detUuid(`agent-sched:${tenantId}:sched-once-inventory-cutoff-done`).replace(/-/g, '')}`,
+      runs: [
+        {
+          id: detUuid(`agent-srun:${tenantId}:sched-once-inventory-cutoff-done:1`),
+          scheduledFor: vietnamDateUtc(nowMs, -2, 16, 0),
+          status: 'SUCCEEDED',
+          executionId: null,
+          outputSummary:
+            'Hoàn tất đối chiếu phiếu nhập kho GR-DEMO-0001 và khóa số liệu tồn kho cuối kỳ tại KHO-HN-01 trước 17:00.',
+          errorCode: null,
+          errorMessageSanitized: null,
+          latencyMs: 185,
+        },
+      ],
+    },
+    {
+      id: canceledSchedId,
+      key: 'sched-canceled-hourly-ping',
+      userId: superAdmin.id,
+      name: 'Kiểm tra độ trễ định tuyến theo giờ (đã ngừng)',
+      taskMode: 'AGENT_PROMPT',
+      prompt:
+        'Kiểm tra danh sách chuyến xe đang hoạt động và cảnh báo nếu có điểm giao chậm hơn ETA dự kiến.',
+      scheduleType: 'CRON',
+      cronExpression: '0 * * * *',
+      runAt: null,
+      timezone: 'Asia/Ho_Chi_Minh',
+      status: 'CANCELED',
+      nextRunAt: null,
+      lastRunAt: vietnamDateUtc(nowMs, -4, 14, 0),
+      lastRunStatus: 'FAILED',
+      lastErrorCode: 'DOWNSTREAM_TIMEOUT',
+      runCount: 1,
+      maxRuns: null,
+      consecutiveFailures: 1,
+      dedicatedThreadId: `sched_${canceledSchedId.replace(/-/g, '')}`,
+      runs: [
+        {
+          id: detUuid(`agent-srun:${tenantId}:sched-canceled-hourly-ping:1`),
+          scheduledFor: vietnamDateUtc(nowMs, -4, 14, 0),
+          status: 'FAILED',
+          executionId: null,
+          outputSummary: null,
+          errorCode: 'DOWNSTREAM_TIMEOUT',
+          errorMessageSanitized: 'Dịch vụ transport-service phản hồi quá thời gian chờ.',
+          latencyMs: 10045,
+        },
+      ],
+    },
+    {
+      id: detUuid(`agent-sched:${tenantId}:sched-admin-ops-reminder`),
+      key: 'sched-admin-ops-reminder',
+      userId: adminUser.id,
+      name: 'Nhắc rà soát đơn hàng READY_TO_SHIP chưa gán chuyến',
+      taskMode: 'REMINDER',
+      prompt:
+        'Mở màn hình Shipment Pool (/shipments) để gom các lô hàng READY_TO_SHIP chưa gán chuyến tại KHO-HN-01 vào chuyến giao buổi sáng.',
+      scheduleType: 'CRON',
+      cronExpression: '15 9 * * 1-5',
+      runAt: null,
+      timezone: 'Asia/Ho_Chi_Minh',
+      status: 'ACTIVE',
+      nextRunAt: nextVietnamWeekdayUtc(nowMs, 9, 15),
+      lastRunAt: vietnamDateUtc(nowMs, -1, 9, 15),
+      lastRunStatus: 'SUCCEEDED',
+      lastErrorCode: null,
+      runCount: 1,
+      maxRuns: null,
+      consecutiveFailures: 0,
+      dedicatedThreadId: `sched_${detUuid(`agent-sched:${tenantId}:sched-admin-ops-reminder`).replace(/-/g, '')}`,
+      runs: [
+        {
+          id: detUuid(`agent-srun:${tenantId}:sched-admin-ops-reminder:1`),
+          scheduledFor: vietnamDateUtc(nowMs, -1, 9, 15),
+          status: 'SUCCEEDED',
+          executionId: null,
+          outputSummary:
+            'Mở màn hình Shipment Pool (/shipments) để gom các lô hàng READY_TO_SHIP chưa gán chuyến tại KHO-HN-01 vào chuyến giao buổi sáng.',
+          errorCode: null,
+          errorMessageSanitized: null,
+          latencyMs: 140,
+        },
+      ],
+    },
+  ];
+
+  let totalMessages = 0;
+  let totalExecutions = 0;
+  let totalModelCalls = 0;
+  let totalToolCalls = 0;
+  let totalRuns = 0;
+
+  await withDb('logix_agent', async (db) => {
+    const convIds = conversations.map((c) => c.id);
+    const schedIds = schedules.map((s) => s.id);
+
+    // Clean deterministic child rows first (strict FK order) so re-seeding is 100% repeatable
+    await db.query(
+      `DELETE FROM agent.confirmation_requests
+       WHERE tenant_id = $1 AND agent_execution_id IN (
+         SELECT id FROM agent.agent_executions
+         WHERE tenant_id = $1 AND conversation_id = ANY($2::uuid[])
+       )`,
+      [tenantId, convIds],
+    );
+    await db.query(
+      `DELETE FROM agent.tool_calls
+       WHERE tenant_id = $1 AND agent_execution_id IN (
+         SELECT id FROM agent.agent_executions
+         WHERE tenant_id = $1 AND conversation_id = ANY($2::uuid[])
+       )`,
+      [tenantId, convIds],
+    );
+    await db.query(
+      `DELETE FROM agent.agent_model_calls
+       WHERE tenant_id = $1 AND agent_execution_id IN (
+         SELECT id FROM agent.agent_executions
+         WHERE tenant_id = $1 AND conversation_id = ANY($2::uuid[])
+       )`,
+      [tenantId, convIds],
+    );
+    await db.query(
+      `DELETE FROM agent.agent_executions
+       WHERE tenant_id = $1 AND conversation_id = ANY($2::uuid[])`,
+      [tenantId, convIds],
+    );
+    await db.query(
+      `DELETE FROM agent.conversation_messages
+       WHERE tenant_id = $1 AND conversation_id = ANY($2::uuid[])`,
+      [tenantId, convIds],
+    );
+    await db.query(
+      `DELETE FROM agent.agent_schedule_runs
+       WHERE tenant_id = $1 AND schedule_id = ANY($2::uuid[])`,
+      [tenantId, schedIds],
+    );
+
+    for (const c of conversations) {
+      await db.query(
+        `INSERT INTO agent.conversations
+           (id, tenant_id, user_id, thread_id, title, status, context_summary, last_message_at, created_at, updated_at, version, deleted_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $8, 1, NULL)
+         ON CONFLICT (id) DO UPDATE SET
+           user_id = EXCLUDED.user_id,
+           thread_id = EXCLUDED.thread_id,
+           title = EXCLUDED.title,
+           status = EXCLUDED.status,
+           context_summary = EXCLUDED.context_summary,
+           last_message_at = EXCLUDED.last_message_at,
+           updated_at = EXCLUDED.updated_at,
+           deleted_at = NULL`,
+        [
+          c.id,
+          tenantId,
+          c.userId,
+          c.threadId,
+          c.title,
+          c.status,
+          c.contextSummary,
+          c.lastMessageAt,
+          c.createdAt,
+        ],
+      );
+
+      for (let i = 0; i < c.messages.length; i++) {
+        const m = c.messages[i];
+        const msgTime = new Date(c.lastMessageAt.getTime() + m.offsetSec * 1000);
+        await db.query(
+          `INSERT INTO agent.conversation_messages
+             (id, tenant_id, conversation_id, role, content, content_redacted, model_message_id, sequence, created_at, updated_at, version)
+           VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8, $8, 1)`,
+          [
+            detUuid(`agent-msg:${tenantId}:${c.id}:${i + 1}`),
+            tenantId,
+            c.id,
+            m.role,
+            m.content,
+            `seed-msg-${c.id.slice(0, 8)}-${i + 1}`,
+            i + 1,
+            msgTime,
+          ],
+        );
+        totalMessages++;
+      }
+
+      for (const ex of c.executions) {
+        const startedAt = new Date(c.lastMessageAt.getTime() + ex.offsetSec * 1000);
+        const finishedAt = new Date(startedAt.getTime() + ex.latencyMs);
+        await db.query(
+          `INSERT INTO agent.agent_executions
+             (id, tenant_id, user_id, conversation_id, thread_id, agent_type, status, intent,
+              provider, model, model_version, prompt_policy_version, input_summary, output_summary,
+              correlation_id, started_at, finished_at, latency_ms, created_at, updated_at, version)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, '{}'::jsonb,
+                   $8, $9, '1', 'v1', $10, $11,
+                   $12, $13, $14, $15, $13, $14, 1)`,
+          [
+            ex.id,
+            tenantId,
+            c.userId,
+            c.id,
+            c.threadId,
+            ex.agentType,
+            ex.status,
+            ex.provider,
+            ex.model,
+            ex.inputSummary,
+            ex.outputSummary,
+            detUuid(`corr:agent-exec:${ex.id}`),
+            startedAt,
+            finishedAt,
+            ex.latencyMs,
+          ],
+        );
+        totalExecutions++;
+
+        if (ex.modelCall) {
+          const mc = ex.modelCall;
+          await db.query(
+            `INSERT INTO agent.agent_model_calls
+               (id, tenant_id, agent_execution_id, sequence, model_profile, gateway_backend,
+                provider, model, model_version, prompt_policy_version, attempt_count,
+                input_tokens, output_tokens, cost_amount, latency_ms, status, created_at, updated_at, version)
+             VALUES ($1, $2, $3, 1, $4, $5, $6, $7, '1', 'v1', 1, $8, $9, $10, $11, 'SUCCEEDED', $12, $13, 1)`,
+            [
+              detUuid(`agent-mcall:${ex.id}:1`),
+              tenantId,
+              ex.id,
+              mc.modelProfile,
+              mc.gatewayBackend,
+              ex.provider,
+              ex.model,
+              mc.inputTokens,
+              mc.outputTokens,
+              mc.costAmount,
+              mc.latencyMs,
+              startedAt,
+              finishedAt,
+            ],
+          );
+          totalModelCalls++;
+        }
+
+        for (const tc of ex.toolCalls ?? []) {
+          const tcFinish = new Date(startedAt.getTime() + tc.latencyMs);
+          await db.query(
+            `INSERT INTO agent.tool_calls
+               (id, tenant_id, agent_execution_id, sequence, tool_name, tool_version,
+                required_permission, risk_level, input_sanitized, output_sanitized,
+                status, attempt_count, started_at, finished_at, latency_ms,
+                target_service, business_entity_type, business_entity_id, created_at, updated_at, version)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb,
+                     'SUCCEEDED', 1, $11, $12, $13, $14, $15, $16, $11, $12, 1)`,
+            [
+              detUuid(`agent-tcall:${ex.id}:${tc.sequence}`),
+              tenantId,
+              ex.id,
+              tc.sequence,
+              tc.toolName,
+              tc.toolVersion,
+              tc.requiredPermission,
+              tc.riskLevel,
+              JSON.stringify(tc.inputSanitized ?? {}),
+              JSON.stringify(tc.outputSanitized ?? {}),
+              startedAt,
+              tcFinish,
+              tc.latencyMs,
+              tc.targetService ?? null,
+              tc.businessEntityType ?? null,
+              tc.businessEntityId ?? null,
+            ],
+          );
+          totalToolCalls++;
+        }
+      }
+    }
+
+    for (const s of schedules) {
+      const createdAt = vietnamDateUtc(nowMs, -10, 9, 0);
+      const updatedAt = s.lastRunAt ?? createdAt;
+      await db.query(
+        `INSERT INTO agent.agent_schedules
+           (id, tenant_id, user_id, name, task_mode, prompt, schedule_type, cron_expression, run_at,
+            timezone, status, next_run_at, last_run_at, last_run_status, last_error_code,
+            run_count, max_runs, consecutive_failures, dedicated_thread_id,
+            locked_by, locked_until, created_at, updated_at, version, deleted_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+                 $10, $11, $12, $13, $14, $15,
+                 $16, $17, $18, $19,
+                 NULL, NULL, $20, $21, 1, NULL)
+         ON CONFLICT (id) DO UPDATE SET
+           user_id = EXCLUDED.user_id,
+           name = EXCLUDED.name,
+           task_mode = EXCLUDED.task_mode,
+           prompt = EXCLUDED.prompt,
+           schedule_type = EXCLUDED.schedule_type,
+           cron_expression = EXCLUDED.cron_expression,
+           run_at = EXCLUDED.run_at,
+           timezone = EXCLUDED.timezone,
+           status = EXCLUDED.status,
+           next_run_at = EXCLUDED.next_run_at,
+           last_run_at = EXCLUDED.last_run_at,
+           last_run_status = EXCLUDED.last_run_status,
+           last_error_code = EXCLUDED.last_error_code,
+           run_count = EXCLUDED.run_count,
+           max_runs = EXCLUDED.max_runs,
+           consecutive_failures = EXCLUDED.consecutive_failures,
+           dedicated_thread_id = EXCLUDED.dedicated_thread_id,
+           locked_by = NULL,
+           locked_until = NULL,
+           updated_at = EXCLUDED.updated_at,
+           deleted_at = NULL`,
+        [
+          s.id,
+          tenantId,
+          s.userId,
+          s.name,
+          s.taskMode,
+          s.prompt,
+          s.scheduleType,
+          s.cronExpression,
+          s.runAt,
+          s.timezone,
+          s.status,
+          s.nextRunAt,
+          s.lastRunAt,
+          s.lastRunStatus,
+          s.lastErrorCode,
+          s.runCount,
+          s.maxRuns,
+          s.consecutiveFailures,
+          s.dedicatedThreadId,
+          createdAt,
+          updatedAt,
+        ],
+      );
+
+      for (const r of s.runs) {
+        const startedAt = r.scheduledFor;
+        const finishedAt = new Date(startedAt.getTime() + r.latencyMs);
+        await db.query(
+          `INSERT INTO agent.agent_schedule_runs
+             (id, tenant_id, schedule_id, user_id, scheduled_for, status, execution_id, thread_id,
+              output_summary, error_code, error_message_sanitized, started_at, finished_at, latency_ms,
+              worker_id, created_at, updated_at, version)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+                   $9, $10, $11, $12, $13, $14,
+                   'seed-scheduler-worker', $12, $13, 1)`,
+          [
+            r.id,
+            tenantId,
+            s.id,
+            s.userId,
+            r.scheduledFor,
+            r.status,
+            r.executionId,
+            s.dedicatedThreadId,
+            r.outputSummary,
+            r.errorCode,
+            r.errorMessageSanitized,
+            startedAt,
+            finishedAt,
+            r.latencyMs,
+          ],
+        );
+        totalRuns++;
+      }
+    }
+
+    console.log(
+      `✅ [Agent] Đã seed ${conversations.length} conversations (${totalMessages} messages, ${totalExecutions} executions, ${totalModelCalls} model_calls, ${totalToolCalls} tool_calls) & ${schedules.length} schedules (${totalRuns} runs).`,
+    );
+  });
+
+  // Matching schedule run notifications in logix_notification for superAdmin
+  await withDb('logix_notification', async (db) => {
+    const morningCompletedAt = vietnamDateUtc(nowMs, -1, 8, 0);
+    const canceledFailedAt = vietnamDateUtc(nowMs, -4, 14, 0);
+
+    const schedNotifs = [
+      {
+        id: detUuid(`notif-sched:${tenantId}:completed`),
+        type: 'AGENT_SCHEDULE_COMPLETED',
+        severity: 'INFO',
+        entityType: 'AgentSchedule',
+        entityId: morningSchedId,
+        title: 'Lịch AI hoàn tất: Báo cáo tồn kho thấp & đơn PENDING_STOCK mỗi sáng',
+        body: `1 SKU dưới ngưỡng an toàn tại KHO-HN-01; đơn ${pendingOrderNum} đang ở trạng thái PENDING_STOCK.`,
+        deduplicationKey: `AgentScheduleRun:${detUuid(`agent-srun:${tenantId}:sched-morning-low-stock:1`)}`,
+        createdAt: morningCompletedAt,
+        readAt: null,
+        data: {
+          scheduleId: morningSchedId,
+          runId: detUuid(`agent-srun:${tenantId}:sched-morning-low-stock:1`),
+          scheduleName: 'Báo cáo tồn kho thấp & đơn PENDING_STOCK mỗi sáng',
+          taskMode: 'AGENT_PROMPT',
+          scheduleType: 'CRON',
+          status: 'ACTIVE',
+          threadId: morningThreadId,
+          errorCode: null,
+          scheduledFor: morningCompletedAt.toISOString(),
+          finishedAt: new Date(morningCompletedAt.getTime() + 3420).toISOString(),
+          link: '/schedules',
+          seeded: true,
+        },
+      },
+      {
+        id: detUuid(`notif-sched:${tenantId}:failed`),
+        type: 'AGENT_SCHEDULE_FAILED',
+        severity: 'WARNING',
+        entityType: 'AgentSchedule',
+        entityId: canceledSchedId,
+        title: 'Lịch AI thất bại: Kiểm tra độ trễ định tuyến theo giờ (đã ngừng)',
+        body: 'Không thể thực hiện lịch tự động (DOWNSTREAM_TIMEOUT).',
+        deduplicationKey: `AgentScheduleRun:${detUuid(`agent-srun:${tenantId}:sched-canceled-hourly-ping:1`)}`,
+        createdAt: canceledFailedAt,
+        readAt: new Date(canceledFailedAt.getTime() + 10 * 60 * 1000),
+        data: {
+          scheduleId: canceledSchedId,
+          runId: detUuid(`agent-srun:${tenantId}:sched-canceled-hourly-ping:1`),
+          scheduleName: 'Kiểm tra độ trễ định tuyến theo giờ (đã ngừng)',
+          taskMode: 'AGENT_PROMPT',
+          scheduleType: 'CRON',
+          status: 'CANCELED',
+          threadId: `sched_${canceledSchedId.replace(/-/g, '')}`,
+          errorCode: 'DOWNSTREAM_TIMEOUT',
+          scheduledFor: canceledFailedAt.toISOString(),
+          finishedAt: new Date(canceledFailedAt.getTime() + 10045).toISOString(),
+          link: '/schedules',
+          seeded: true,
+        },
+      },
+    ];
+
+    for (const n of schedNotifs) {
+      await db.query(
+        `INSERT INTO notification.notifications
+           (id, tenant_id, type, title, body, severity, entity_type, entity_id, deduplication_key, data, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $11)
+         ON CONFLICT (id) DO UPDATE SET
+           title = EXCLUDED.title,
+           body = EXCLUDED.body,
+           severity = EXCLUDED.severity,
+           entity_id = EXCLUDED.entity_id,
+           data = EXCLUDED.data,
+           created_at = EXCLUDED.created_at,
+           updated_at = EXCLUDED.updated_at,
+           deleted_at = NULL`,
+        [
+          n.id,
+          tenantId,
+          n.type,
+          n.title,
+          n.body,
+          n.severity,
+          n.entityType,
+          n.entityId,
+          n.deduplicationKey,
+          JSON.stringify(n.data),
+          n.createdAt,
+        ],
+      );
+
+      await db.query(
+        `DELETE FROM notification.notification_deliveries
+         WHERE notification_recipient_id IN (
+           SELECT id FROM notification.notification_recipients
+           WHERE tenant_id = $1 AND notification_id = $2
+         )`,
+        [tenantId, n.id],
+      );
+      await db.query(
+        `DELETE FROM notification.notification_recipients
+         WHERE tenant_id = $1 AND notification_id = $2`,
+        [tenantId, n.id],
+      );
+
+      const rid = detUuid(`nschedrec:${n.id}:${superAdmin.id}`);
+      await db.query(
+        `INSERT INTO notification.notification_recipients
+           (id, tenant_id, notification_id, recipient_type, recipient_id, read_at, archived_at, created_at, updated_at)
+         VALUES ($1, $2, $3, 'USER', $4, $5, NULL, $6, $7)`,
+        [rid, tenantId, n.id, superAdmin.id, n.readAt, n.createdAt, n.readAt ?? n.createdAt],
+      );
+      await db.query(
+        `INSERT INTO notification.notification_deliveries
+           (id, notification_recipient_id, channel, status, attempt_count, next_attempt_at, sent_at, created_at, updated_at)
+         VALUES ($1, $2, 'IN_APP', 'SENT', 1, $3, $3, $3, $3)`,
+        [detUuid(`nscheddel:${rid}`), rid, n.createdAt],
+      );
+    }
+
+    console.log(`✅ [Notification] Đã seed ${schedNotifs.length} thông báo lịch AI (AGENT_SCHEDULE_COMPLETED / FAILED).`);
+  });
+}
+
 async function main() {
   console.log(`\n🚀 BẮT ĐẦU SEED TOÀN HỆ THỐNG LOGIX (${PGHOST}:${PGPORT})...\n`);
 
@@ -1753,7 +3291,7 @@ async function main() {
   runSubScript('apps/identity-service/prisma/seed.js', { DATABASE_URL: identityUrl });
 
   // 1b. Identity extras: demo staff/admin/driver users + contact leads
-  const { tenant, superAdmin, demoUsers } = await seedIdentityExtras();
+  const { tenant, superAdmin, demoUsers, roleMap } = await seedIdentityExtras();
 
   // 2. Master Data: warehouses, products, customers, shipping addresses, suppliers, vehicles, drivers
   runSubScript('scripts/seed-master-data.mjs');
@@ -1778,8 +3316,14 @@ async function main() {
   const allRecipientIds = [superAdmin.id, ...demoUsers.map((u) => u.id)];
   await seedNotifications(tenant.id, allRecipientIds, orders);
 
+  // 7b. Broadcast: admin broadcast history + recipients + deliveries
+  await seedBroadcasts(tenant.id, superAdmin, demoUsers, roleMap);
+
   // 8. Audit: cross-service immutable audit logs
   await seedAuditLogs(tenant.id, superAdmin.id, orders);
+
+  // 8b. Agent: AI conversations + executions/model_calls/tool_calls + schedules/runs + schedule notifications
+  await seedAgentConversationsAndSchedules(tenant.id, superAdmin, demoUsers, orders);
 
   // 9. Forecast: historical demand & baseline forecast data
   try {
