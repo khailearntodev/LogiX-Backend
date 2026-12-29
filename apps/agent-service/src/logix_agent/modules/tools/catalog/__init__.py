@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from logix_agent.modules import subagents
 from logix_agent.modules.registry import ToolRegistry
 from logix_agent.modules.schedules.service import ScheduleStore
 from logix_agent.modules.tools.catalog import (
@@ -37,4 +38,5 @@ def build_tool_registry(
     memory.register(registry)
     schedule.register(registry, schedule_store)
     ui.register(registry)
+    subagents.register(registry)
     return registry

@@ -43,6 +43,8 @@ class ToolContext:
     store: Any = field(default=None, repr=False, compare=False)
     execution_mode: ExecutionMode = field(default="interactive")
     a2ui_catalog: dict[str, Any] | None = field(default=None, repr=False, compare=False)
+    model: Any = field(default=None, repr=False, compare=False)
+    execution_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

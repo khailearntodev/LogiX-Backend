@@ -53,11 +53,13 @@ class ServiceClient:
         *,
         base_urls: Mapping[str, str],
         timeout_seconds: float = 10.0,
+        service_timeouts: Mapping[str, float] | None = None,
         max_attempts: int = 2,
         backoff_seconds: float = 0.2,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._base_urls = {name: url.rstrip("/") for name, url in base_urls.items()}
+        self._service_timeouts = dict(service_timeouts or {})
         self._max_attempts = max(1, max_attempts)
         self._backoff_seconds = backoff_seconds
         self._client = httpx.AsyncClient(timeout=timeout_seconds, transport=transport)
@@ -95,6 +97,7 @@ class ServiceClient:
         if context.actor.tenant_id:
             req_headers["X-Tenant-Id"] = context.actor.tenant_id
 
+        request_timeout = self._service_timeouts.get(service)
         for attempt in range(1, attempts + 1):
             try:
                 response = await self._client.request(
@@ -103,6 +106,7 @@ class ServiceClient:
                     params=params,
                     json=json,
                     headers=req_headers,
+                    **({"timeout": request_timeout} if request_timeout is not None else {}),
                 )
             except httpx.TimeoutException:
                 error = ToolError(
@@ -151,5 +155,13 @@ def create_service_client(settings: AgentSettings) -> ServiceClient:
             "forecast": settings.forecast_service_url,
         },
         timeout_seconds=settings.tool_http_timeout_seconds,
+        service_timeouts={
+            "forecast": settings.forecast_http_timeout_seconds,
+            "route_optimizer": settings.route_optimizer_http_timeout_seconds,
+            "transport": max(
+                settings.tool_http_timeout_seconds,
+                settings.route_optimizer_http_timeout_seconds,
+            ),
+        },
         max_attempts=settings.tool_http_max_attempts,
     )

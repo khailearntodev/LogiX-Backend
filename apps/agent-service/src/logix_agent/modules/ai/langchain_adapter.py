@@ -318,6 +318,8 @@ class _StreamTerminalState:
     default_model: str
     provider: str = "unknown"
     model: str = ""
+    gateway_backend: str = "unknown"
+    attempt: int = 1
     finish_reason: FinishReason = FinishReason.STOP
     usage: ModelUsage | None = None
     latency_ms: int | None = None
@@ -332,6 +334,8 @@ class _StreamTerminalState:
             self.provider = chunk.provider
         if chunk.model:
             self.model = chunk.model
+        if chunk.gateway_backend:
+            self.gateway_backend = chunk.gateway_backend
         if chunk.tool_calls:
             self.tool_calls.extend(chunk.tool_calls)
         if chunk.usage is not None:
@@ -376,8 +380,50 @@ class ModelGatewayChatModel(BaseChatModel):
     gateway: Any
     model_profile: str = "planner-default"
     system_policy_version: str = "v1"
+    execution_recorder: Any = None
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    async def _record_model_call(
+        self,
+        request: ModelRequest,
+        *,
+        provider: str,
+        model: str,
+        gateway_backend: str,
+        status: str,
+        usage: ModelUsage | None = None,
+        latency_ms: int | None = None,
+        attempt_count: int = 1,
+        error_code: str | None = None,
+        provider_request_id: str | None = None,
+    ) -> None:
+        if self.execution_recorder is None or not request.execution_id:
+            return
+        try:
+            await self.execution_recorder.record_model_call(
+                tenant_id=request.tenant_id,
+                execution_id=request.execution_id,
+                model_profile=request.model_profile,
+                gateway_backend=gateway_backend or "unknown",
+                provider=provider or "unknown",
+                model=model or request.model_profile,
+                prompt_policy_version=request.system_policy_version,
+                status=status,
+                attempt_count=attempt_count,
+                input_tokens=usage.input_tokens if usage is not None else None,
+                output_tokens=usage.output_tokens if usage is not None else None,
+                cost_amount=usage.cost_amount if usage is not None else None,
+                latency_ms=latency_ms,
+                error_code=error_code,
+                provider_request_id=provider_request_id,
+            )
+        except Exception as exc:
+            logger.warning(
+                "Failed to persist agent model call for execution=%s: %s",
+                request.execution_id,
+                exc,
+            )
 
     @property
     def _llm_type(self) -> str:
@@ -434,6 +480,14 @@ class ModelGatewayChatModel(BaseChatModel):
                 response = await gateway.generate(request, tools=tool_defs)
             except Exception as exc:
                 recorder.record_error(exc)
+                await self._record_model_call(
+                    request,
+                    provider="unknown",
+                    model=self.model_profile,
+                    gateway_backend="unknown",
+                    status="FAILED",
+                    error_code=getattr(exc, "code", None) or type(exc).__name__,
+                )
                 raise
 
             recorder.record_success(
@@ -443,6 +497,17 @@ class ModelGatewayChatModel(BaseChatModel):
                 usage=response.usage,
                 tool_call_names=[tc.name for tc in response.tool_calls],
                 latency_ms=response.latency_ms,
+            )
+            await self._record_model_call(
+                request,
+                provider=response.provider,
+                model=response.model,
+                gateway_backend=response.gateway_backend,
+                status="SUCCEEDED",
+                usage=response.usage,
+                latency_ms=response.latency_ms,
+                attempt_count=response.attempt,
+                provider_request_id=response.provider_request_id,
             )
             return response
 
@@ -502,6 +567,14 @@ class ModelGatewayChatModel(BaseChatModel):
                     yield text_chunk
         except Exception as exc:
             span_recorder.record_error(exc)
+            await self._record_model_call(
+                request,
+                provider=state.provider,
+                model=state.model,
+                gateway_backend=state.gateway_backend,
+                status="FAILED",
+                error_code=getattr(exc, "code", None) or type(exc).__name__,
+            )
             raise
         else:
             span_recorder.record_success(
@@ -511,6 +584,16 @@ class ModelGatewayChatModel(BaseChatModel):
                 usage=state.usage,
                 tool_call_names=[tc.name for tc in state.tool_calls],
                 latency_ms=state.latency_ms,
+            )
+            await self._record_model_call(
+                request,
+                provider=state.provider,
+                model=state.model,
+                gateway_backend=state.gateway_backend,
+                status="SUCCEEDED",
+                usage=state.usage,
+                latency_ms=state.latency_ms,
+                attempt_count=state.attempt,
             )
         finally:
             span_recorder.end()

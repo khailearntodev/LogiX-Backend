@@ -40,6 +40,7 @@ from logix_agent.modules.executions.service import (
 )
 from logix_agent.modules.planner.memory import inject_memory_context, load_memory_context_block
 from logix_agent.modules.planner.prompts import (
+    A2UI_VISUAL_RENDERING_PROMPT,
     build_planner_system_prompt,
     build_runtime_time_context_block,
     get_planner_system_prompt,
@@ -227,7 +228,10 @@ def create_agent_node(
         )
         system_content = f"{active_prompt}\n\n{time_block}"
         if a2ui_catalog is not None:
-            system_content = f"{system_content}\n\n{format_a2ui_catalog_prompt(a2ui_catalog)}"
+            system_content = (
+                f"{system_content}\n\n{A2UI_VISUAL_RENDERING_PROMPT}\n\n"
+                f"{format_a2ui_catalog_prompt(a2ui_catalog)}"
+            )
         if execution_mode == "scheduled":
             system_content = (
                 f"{system_content}\n\n"
@@ -303,12 +307,14 @@ def create_agent_node(
             if correlation_id:
                 span.set_attribute(LOGIX_CORRELATION_ID, correlation_id)
 
+            execution_id = configurable.get("execution_id") or configurable.get("run_id")
             try:
                 response = await bound_model.ainvoke(
                     trimmed_history,
                     config,
                     tenant_id=actor.tenant_id,
                     correlation_id=correlation_id,
+                    execution_id=str(execution_id) if execution_id else None,
                 )
             except ModelGatewayError as exc:
                 span.record_exception(exc)
@@ -731,7 +737,7 @@ def create_revalidate_and_execute_node(
     return revalidate_and_execute_node
 
 
-def create_execute_tool_node(registry: ToolRegistry):
+def create_execute_tool_node(registry: ToolRegistry, *, model: Any = None):
     async def execute_tool_node(
         state: PlannerState,
         config: RunnableConfig,
@@ -745,12 +751,15 @@ def create_execute_tool_node(registry: ToolRegistry):
         correlation_id = str(configurable.get("correlation_id", ""))
         raw_mode = configurable.get("execution_mode", "interactive")
         execution_mode: ExecutionMode = "scheduled" if raw_mode == "scheduled" else "interactive"
+        execution_id = configurable.get("execution_id") or configurable.get("run_id")
         context = ToolContext(
             actor=actor,
             correlation_id=correlation_id,
             store=store,
             execution_mode=execution_mode,
             a2ui_catalog=configurable.get("a2ui_catalog"),
+            model=model,
+            execution_id=str(execution_id) if execution_id else None,
         )
 
         last_message = state["messages"][-1]
@@ -808,11 +817,28 @@ def create_execute_tool_node(registry: ToolRegistry):
                             call_id,
                             json.dumps({"status": "rendered", "surfaceId": surface_id}),
                         )
+                        tool_messages.append(
+                            ToolMessage(
+                                content=json.dumps(
+                                    {
+                                        "status": "rendered",
+                                        "surfaceId": surface_id,
+                                        "note": (
+                                            "The A2UI visual card is already displayed to the user with all KPIs, tables, and details. "
+                                            "Do NOT repeat the figures, tables, bullet lists, or full sub-agent report in your text reply; "
+                                            "respond with ONLY 1-2 concise sentences (key takeaway and optional next-step question)."
+                                        ),
+                                    }
+                                ),
+                                name=name,
+                                tool_call_id=call_id,
+                            )
+                        )
                     else:
                         _queue_tool_result(configurable, call_id, result.model_dump_json())
-                    tool_messages.append(
-                        ToolMessage(content=result.model_dump_json(), name=name, tool_call_id=call_id)
-                    )
+                        tool_messages.append(
+                            ToolMessage(content=result.model_dump_json(), name=name, tool_call_id=call_id)
+                        )
                 except Exception as exc:
                     elapsed = time.monotonic() - t0
                     span.record_exception(exc)
@@ -828,12 +854,36 @@ def create_execute_tool_node(registry: ToolRegistry):
                     if name == "render_a2ui":
                         a2ui_sink = configurable.get("a2ui_events")
                         if isinstance(a2ui_sink, list):
+                            msgs = state.get("messages", [])
+                            last_human_idx = max(
+                                (i for i, m in enumerate(msgs) if isinstance(m, HumanMessage)),
+                                default=-1,
+                            )
+                            prior_a2ui_errors = sum(
+                                1
+                                for m in msgs[last_human_idx + 1 :]
+                                if isinstance(m, ToolMessage)
+                                and m.name == "render_a2ui"
+                                and getattr(m, "status", None) == "error"
+                            )
+                            if (
+                                isinstance(exc, ToolError)
+                                and exc.code == "INVALID_A2UI_SPEC"
+                                and prior_a2ui_errors == 0
+                            ):
+                                activity_content: dict[str, Any] = {
+                                    "status": "retrying",
+                                    "attempt": 1,
+                                    "maxAttempts": 2,
+                                }
+                            else:
+                                activity_content = {"status": "failed", "error": err_msg}
                             a2ui_sink.append(
                                 ActivitySnapshotEvent(
                                     type=EventType.ACTIVITY_SNAPSHOT,
                                     message_id=f"a2ui-surface-{call_id}",
                                     activity_type="a2ui-surface",
-                                    content={"status": "failed", "error": err_msg},
+                                    content=activity_content,
                                     replace=True,
                                 )
                             )

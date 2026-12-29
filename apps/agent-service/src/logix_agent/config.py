@@ -36,6 +36,8 @@ class AgentSettings(BaseSettings):
     route_optimizer_service_url: str = "http://localhost:8003"
     forecast_service_url: str = "http://localhost:8002"
     tool_http_timeout_seconds: float = 10.0
+    forecast_http_timeout_seconds: float = 45.0
+    route_optimizer_http_timeout_seconds: float = 30.0
     tool_http_max_attempts: int = 2
 
     # ── Agent built on LangChain's create_agent (modules/agent) ──

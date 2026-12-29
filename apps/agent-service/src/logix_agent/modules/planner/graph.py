@@ -66,7 +66,7 @@ def build_planner_graph(
     revalidate_and_execute_node = create_revalidate_and_execute_node(
         registry, confirmation_service, execution_recorder
     )
-    execute_tool_node = create_execute_tool_node(registry)
+    execute_tool_node = create_execute_tool_node(registry, model=model)
 
     route_after_agent = create_route_after_agent(registry)
     route_after_preview = create_route_after_preview()

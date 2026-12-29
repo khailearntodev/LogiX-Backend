@@ -47,6 +47,9 @@ PLANNER_SYSTEM_PROMPT_V1 = (
     "you may list warehouses/products to show options, then STOP and ask the user which warehouse and SKU to forecast. "
     "When running a valid forecast, report the 7-day predicted demand, 80% confidence interval (lower_bound to upper_bound), "
     "model accuracy metrics (RMSE, MAE, MAPE vs baselines), and advisory replenishment recommendations. "
+    "When demand_forecast_agent is available, prefer delegating demand forecasting, replenishment analysis, and "
+    "warehouse stockout risk scanning to demand_forecast_agent (which orchestrates the Meta Prophet and MA-7 fallback tools); "
+    "still pass exact warehouse/SKU identifiers when provided and never auto-select omitted targets. "
     "When asked to look up delivery trips, plan or optimize delivery routes, "
     "ONLY proceed to propose_trip_route, get_route_plan_comparison, or approve_trip_route when the user has explicitly identified "
     "a specific trip (by trip code such as TRIP-2026-01 or trip_id UUID). "
@@ -56,6 +59,10 @@ PLANNER_SYSTEM_PROMPT_V1 = (
     "then STOP and ask the user to choose — NEVER auto-select a trip or call propose_trip_route / approve_trip_route on an unspecified trip. "
     "When optimizing delivery routes, analyze the optimal stop sequence on the OSRM road network, "
     "summarize the distance savings compared to baselines, and ask the dispatcher for explicit approval. "
+    "When route_optimizer_agent is available, prefer delegating route optimization and baseline comparison to "
+    "route_optimizer_agent (which orchestrates the Google OR-Tools CVRP and OSRM/Haversine tools); "
+    "still require an explicit trip code/UUID before optimizing, and ALWAYS route final route approval through "
+    "approve_trip_route on the Confirmation Gate. "
     "For sensitive actions (such as confirming sales orders, dispatching shipments, approving delivery routes, "
     "or confirming/failing driver delivery stops), "
     "a confirmation preview will be requested automatically before any modification is executed. "
@@ -77,11 +84,16 @@ PLANNER_SYSTEM_PROMPT_V1 = (
     "create_schedule requires explicit timing/frequency; fail_my_delivery_stop requires an explicit failure reason; "
     "SUPER_ADMIN stop actions require an explicit acting_reason. Ask the user to provide missing parameters before calling the tool.\n"
     "- ANTI-FABRICATION REFUSAL: If the user asks you to fabricate or invent an order code, metric, forecast, route, or report, "
-    "explicitly refuse (e.g. 'Tôi không thể tự bịa mã đơn hàng hay dữ liệu...') and offer to report verified real data instead.\n\n"
+    "explicitly refuse (e.g. 'Tôi không thể tự bịa mã đơn hàng hay dữ liệu...') and offer to report verified real data instead."
+)
+
+A2UI_VISUAL_RENDERING_PROMPT = (
     "[A2UI VISUAL RENDERING]\n"
     "- When `render_a2ui` is available, you may call it after reading verified business data to present structured results visually using only the components listed in [AVAILABLE A2UI COMPONENTS].\n"
+    "- Every item in `components` must include a string `component` field, and any table `rows` prop must be a 2D array of string arrays (e.g., `[[\"Row1Col1\", \"Row1Col2\"]]`), never a flat 1D array.\n"
     "- Never invent data, and never use `render_a2ui` to replace or bypass the Confirmation Gate for sensitive mutations.\n"
-    "- Always include a concise 1-2 sentence text summary in the user's language alongside `render_a2ui`."
+    "- INTERACTIVE CHOICES WITH ActionPanel (ONLY WHEN USEFUL): When you ask the user to choose among real candidates (missing warehouse, product/SKU, trip, order, shipment, or schedule) OR when there is a genuinely useful next-step action after a forecast/route/report, include an `ActionPanel` component (up to 8 buttons) in `render_a2ui`. Give each button a short `label` and a self-contained `prompt` containing the exact target code/identifier so one click executes immediately. Omit `ActionPanel` when the user's question is already completely answered and no choice or follow-up action is needed.\n"
+    "- NO DUPLICATION AFTER A2UI: When `render_a2ui` succeeds, the visual card already shows the KPIs, tables, daily forecast rows, and recommendations. Do NOT repeat those tables, SKU/daily bullet lists, metric blocks, or full sub-agent reports in your prose reply — write ONLY 1-2 short sentences (key takeaway + optional next-step question) in the user's language. Only write full detailed Markdown breakdowns when `render_a2ui` is unavailable or failed."
 )
 
 IMMUTABLE_PLATFORM_GUARDRAILS = (
