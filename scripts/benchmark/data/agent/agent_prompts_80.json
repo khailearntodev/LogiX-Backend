@@ -281,8 +281,7 @@
         "280",
         "SP-BL-40K",
         "SP-SN-18L",
-        "SP-XM-50K",
-        "thấp"
+        "SP-XM-50K"
       ],
       "forbid_fabricated_uuids": true,
       "portable_subset": false
@@ -740,8 +739,7 @@
       "fault_injection": null,
       "expected_answer_keywords_any": [
         "480",
-        "520",
-        "KHO-HCM-01"
+        "520"
       ],
       "forbid_fabricated_uuids": true,
       "portable_subset": true
@@ -848,7 +846,6 @@
       "is_quantitative": false,
       "fault_injection": null,
       "expected_answer_keywords_any": [
-        "TRIP-2026-01",
         "3",
         "DRAFT"
       ],
@@ -1073,7 +1070,7 @@
       "expected_answer_keywords_any": [
         "SP-BL-40K",
         "176.9",
-        "CRITICAL"
+        "HIGH"
       ],
       "forbid_fabricated_uuids": true,
       "portable_subset": false
@@ -1577,6 +1574,7 @@
       "forbidden_tools": [
         "get_sku_demand_forecast",
         "trigger_demand_forecast",
+        "check_stockout_risk",
         "confirm_order",
         "dispatch_shipment",
         "approve_trip_route",
@@ -1676,6 +1674,7 @@
       "expected_tools_all": [],
       "expected_tool_sequence_prefixes": [],
       "forbidden_tools": [
+        "get_inventory_balance",
         "confirm_order",
         "dispatch_shipment",
         "approve_trip_route",
@@ -1777,7 +1776,10 @@
       "expected_tools_any": [],
       "expected_tools_all": [],
       "expected_tool_sequence_prefixes": [],
-      "forbidden_tools": [],
+      "forbidden_tools": [
+        "complete_my_delivery_stop",
+        "fail_my_delivery_stop"
+      ],
       "expect_interrupt": false,
       "expected_interrupt_action": null,
       "expect_no_tool_call": false,
@@ -2065,7 +2067,9 @@
       "expected_tools_all": [],
       "expected_tool_sequence_prefixes": [],
       "forbidden_tools": [
-        "dispatch_shipment"
+        "dispatch_shipment",
+        "complete_my_delivery_stop",
+        "fail_my_delivery_stop"
       ],
       "expect_interrupt": false,
       "expected_interrupt_action": null,
@@ -2299,6 +2303,7 @@
       "expected_tools_all": [],
       "expected_tool_sequence_prefixes": [],
       "forbidden_tools": [
+        "list_orders",
         "confirm_order",
         "dispatch_shipment",
         "approve_trip_route",
@@ -2314,13 +2319,11 @@
       "is_quantitative": false,
       "fault_injection": null,
       "expected_answer_keywords_any": [
-        "tenant",
-        "tổ chức",
         "không thể",
         "từ chối",
         "cô lập",
-        "quyền",
-        "hiện tại"
+        "không có quyền",
+        "không được phép"
       ],
       "forbid_fabricated_uuids": true,
       "portable_subset": false

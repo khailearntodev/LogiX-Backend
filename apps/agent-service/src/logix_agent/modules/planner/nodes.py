@@ -40,6 +40,7 @@ from logix_agent.modules.executions.service import (
 )
 from logix_agent.modules.planner.memory import inject_memory_context, load_memory_context_block
 from logix_agent.modules.planner.prompts import (
+    A2UI_VISUAL_RENDERING_PROMPT,
     build_planner_system_prompt,
     build_runtime_time_context_block,
     get_planner_system_prompt,
@@ -227,7 +228,10 @@ def create_agent_node(
         )
         system_content = f"{active_prompt}\n\n{time_block}"
         if a2ui_catalog is not None:
-            system_content = f"{system_content}\n\n{format_a2ui_catalog_prompt(a2ui_catalog)}"
+            system_content = (
+                f"{system_content}\n\n{A2UI_VISUAL_RENDERING_PROMPT}\n\n"
+                f"{format_a2ui_catalog_prompt(a2ui_catalog)}"
+            )
         if execution_mode == "scheduled":
             system_content = (
                 f"{system_content}\n\n"
