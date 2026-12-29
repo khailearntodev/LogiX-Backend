@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any, Protocol
 from uuid import UUID, uuid4
 
@@ -22,7 +23,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from logix_agent.modules.executions.ids import to_uuid
-from logix_agent.modules.executions.models import AgentExecution
+from logix_agent.modules.executions.models import AgentExecution, AgentModelCall
 from logix_agent.modules.messaging.models import OutboxEvent
 from logix_agent.modules.messaging.redactor import redact_audit_value
 from logix_agent.modules.tools.models import ToolCall
@@ -40,6 +41,9 @@ TOOL_SUCCEEDED = "SUCCEEDED"
 TOOL_FAILED = "FAILED"
 TOOL_REJECTED = "REJECTED"
 TOOL_STALE = "STALE"
+
+MODEL_CALL_SUCCEEDED = "SUCCEEDED"
+MODEL_CALL_FAILED = "FAILED"
 
 EVENT_AGENT_TOOL_CALLED = "AgentToolCalled"
 EVENT_AGENT_EXECUTION_COMPLETED = "AgentExecutionCompleted"
@@ -126,6 +130,27 @@ class ExecutionRecorder(Protocol):
         latency_ms: int | None = None,
     ) -> None: ...
 
+    async def record_model_call(
+        self,
+        *,
+        tenant_id: str | UUID,
+        execution_id: str | UUID,
+        model_profile: str,
+        gateway_backend: str,
+        provider: str,
+        model: str,
+        prompt_policy_version: str,
+        status: str,
+        attempt_count: int = 1,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
+        cost_amount: Decimal | None = None,
+        latency_ms: int | None = None,
+        model_version: str | None = None,
+        error_code: str | None = None,
+        provider_request_id: str | None = None,
+    ) -> UUID | None: ...
+
 
 @dataclass
 class _ExecutionRow:
@@ -154,10 +179,33 @@ class _ToolCallRow:
     latency_ms: int | None = None
 
 
+@dataclass
+class _ModelCallRow:
+    id: UUID
+    tenant_id: UUID
+    agent_execution_id: UUID
+    sequence: int
+    model_profile: str
+    gateway_backend: str
+    provider: str
+    model: str
+    prompt_policy_version: str
+    status: str
+    attempt_count: int = 1
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cost_amount: Decimal | None = None
+    latency_ms: int | None = None
+    model_version: str | None = None
+    error_code: str | None = None
+    provider_request_id: str | None = None
+
+
 class InMemoryExecutionRecorder:
     def __init__(self) -> None:
         self.executions: dict[tuple[UUID, UUID], _ExecutionRow] = {}
         self.tool_calls: dict[tuple[UUID, UUID], _ToolCallRow] = {}
+        self.model_calls: dict[tuple[UUID, UUID], _ModelCallRow] = {}
 
     async def ensure_execution(
         self,
@@ -257,6 +305,57 @@ class InMemoryExecutionRecorder:
         row.status = status
         row.error_code = error_code
         row.latency_ms = latency_ms
+
+    async def record_model_call(
+        self,
+        *,
+        tenant_id: str | UUID,
+        execution_id: str | UUID,
+        model_profile: str,
+        gateway_backend: str,
+        provider: str,
+        model: str,
+        prompt_policy_version: str,
+        status: str,
+        attempt_count: int = 1,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
+        cost_amount: Decimal | None = None,
+        latency_ms: int | None = None,
+        model_version: str | None = None,
+        error_code: str | None = None,
+        provider_request_id: str | None = None,
+    ) -> UUID | None:
+        tenant, exec_id = to_uuid(tenant_id), to_uuid(execution_id)
+        if (tenant, exec_id) not in self.executions:
+            return None
+        sequence = 1 + sum(
+            1
+            for row in self.model_calls.values()
+            if row.tenant_id == tenant and row.agent_execution_id == exec_id
+        )
+        row = _ModelCallRow(
+            id=uuid4(),
+            tenant_id=tenant,
+            agent_execution_id=exec_id,
+            sequence=sequence,
+            model_profile=(model_profile or "planner-default")[:100],
+            gateway_backend=(gateway_backend or "unknown")[:50],
+            provider=(provider or "unknown")[:100],
+            model=(model or "unknown")[:200],
+            prompt_policy_version=(prompt_policy_version or "v1")[:100],
+            status=(status or MODEL_CALL_SUCCEEDED)[:30],
+            attempt_count=max(1, attempt_count),
+            input_tokens=max(0, input_tokens) if input_tokens is not None else None,
+            output_tokens=max(0, output_tokens) if output_tokens is not None else None,
+            cost_amount=cost_amount,
+            latency_ms=max(0, latency_ms) if latency_ms is not None else None,
+            model_version=model_version[:100] if model_version else None,
+            error_code=error_code[:100] if error_code else None,
+            provider_request_id=provider_request_id[:200] if provider_request_id else None,
+        )
+        self.model_calls[(tenant, row.id)] = row
+        return row.id
 
 
 class SqlAlchemyExecutionRecorder:
@@ -509,4 +608,64 @@ class SqlAlchemyExecutionRecorder:
                         )
                     )
             await session.commit()
+
+    async def record_model_call(
+        self,
+        *,
+        tenant_id: str | UUID,
+        execution_id: str | UUID,
+        model_profile: str,
+        gateway_backend: str,
+        provider: str,
+        model: str,
+        prompt_policy_version: str,
+        status: str,
+        attempt_count: int = 1,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
+        cost_amount: Decimal | None = None,
+        latency_ms: int | None = None,
+        model_version: str | None = None,
+        error_code: str | None = None,
+        provider_request_id: str | None = None,
+    ) -> UUID | None:
+        tenant, exec_id = to_uuid(tenant_id), to_uuid(execution_id)
+        async with self._session_factory() as session:
+            existing_exec = await session.scalar(
+                select(AgentExecution.id).where(
+                    AgentExecution.tenant_id == tenant,
+                    AgentExecution.id == exec_id,
+                )
+            )
+            if existing_exec is None:
+                return None
+            next_sequence = await session.scalar(
+                select(func.coalesce(func.max(AgentModelCall.sequence), 0) + 1).where(
+                    AgentModelCall.tenant_id == tenant,
+                    AgentModelCall.agent_execution_id == exec_id,
+                )
+            )
+            row = AgentModelCall(
+                id=uuid4(),
+                tenant_id=tenant,
+                agent_execution_id=exec_id,
+                sequence=int(next_sequence or 1),
+                model_profile=(model_profile or "planner-default")[:100],
+                gateway_backend=(gateway_backend or "unknown")[:50],
+                provider=(provider or "unknown")[:100],
+                model=(model or "unknown")[:200],
+                model_version=model_version[:100] if model_version else None,
+                prompt_policy_version=(prompt_policy_version or "v1")[:100],
+                attempt_count=max(1, attempt_count),
+                input_tokens=max(0, input_tokens) if input_tokens is not None else None,
+                output_tokens=max(0, output_tokens) if output_tokens is not None else None,
+                cost_amount=cost_amount,
+                latency_ms=max(0, latency_ms) if latency_ms is not None else None,
+                status=(status or MODEL_CALL_SUCCEEDED)[:30],
+                error_code=error_code[:100] if error_code else None,
+                provider_request_id=provider_request_id[:200] if provider_request_id else None,
+            )
+            session.add(row)
+            await session.commit()
+            return row.id
 

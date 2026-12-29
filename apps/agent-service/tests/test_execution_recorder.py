@@ -120,3 +120,133 @@ def test_sql_insert_is_conflict_safe_on_postgres():
     assert "INSERT INTO agent.agent_executions" in sql
     assert "ON CONFLICT (id) DO NOTHING" in sql
 
+
+async def test_record_model_call_increments_sequence_and_skips_missing_execution():
+    recorder = InMemoryExecutionRecorder()
+    missing = await recorder.record_model_call(
+        tenant_id="tenant-1",
+        execution_id="run-missing",
+        model_profile="planner-default",
+        gateway_backend="gemini_sdk",
+        provider="gemini",
+        model="gemini-2.5-flash",
+        prompt_policy_version="v1",
+        status="SUCCEEDED",
+        input_tokens=100,
+        output_tokens=20,
+    )
+    assert missing is None
+
+    await _execution(recorder, "run-1")
+    first_id = await recorder.record_model_call(
+        tenant_id="tenant-1",
+        execution_id="run-1",
+        model_profile="planner-default",
+        gateway_backend="gemini_sdk",
+        provider="gemini",
+        model="gemini-2.5-flash",
+        prompt_policy_version="v1",
+        status="SUCCEEDED",
+        input_tokens=120,
+        output_tokens=30,
+        latency_ms=450,
+    )
+    second_id = await recorder.record_model_call(
+        tenant_id="tenant-1",
+        execution_id="run-1",
+        model_profile="planner-default",
+        gateway_backend="gemini_sdk",
+        provider="gemini",
+        model="gemini-2.5-flash",
+        prompt_policy_version="v1",
+        status="SUCCEEDED",
+        input_tokens=200,
+        output_tokens=50,
+        latency_ms=610,
+    )
+    assert first_id is not None and second_id is not None
+    tenant = to_uuid("tenant-1")
+    first = recorder.model_calls[(tenant, first_id)]
+    second = recorder.model_calls[(tenant, second_id)]
+    assert (first.sequence, second.sequence) == (1, 2)
+    assert (first.input_tokens, first.output_tokens, first.latency_ms) == (120, 30, 450)
+    assert (second.input_tokens, second.output_tokens, second.latency_ms) == (200, 50, 610)
+    assert first.provider == "gemini"
+    assert first.model == "gemini-2.5-flash"
+
+
+async def test_model_gateway_chat_model_records_tokens_on_ainvoke_and_astream():
+    from langchain_core.messages import HumanMessage
+
+    from logix_agent.modules.ai.contracts import (
+        FinishReason,
+        ModelResponse,
+        ModelStreamChunk,
+        ModelUsage,
+    )
+    from logix_agent.modules.ai.langchain_adapter import ModelGatewayChatModel
+
+    class _StubGateway:
+        async def generate(self, request, *, tools=()):  # noqa: ARG002
+            return ModelResponse(
+                provider="gemini",
+                model="gemini-2.5-flash",
+                model_profile=request.model_profile,
+                gateway_backend="gemini_sdk",
+                content="hello",
+                finish_reason=FinishReason.STOP,
+                usage=ModelUsage(input_tokens=150, output_tokens=40, total_tokens=190),
+                latency_ms=320,
+            )
+
+        async def stream(self, request, *, tools=()):  # noqa: ARG002
+            yield ModelStreamChunk(
+                provider="gemini",
+                model="gemini-2.5-flash",
+                model_profile=request.model_profile,
+                gateway_backend="gemini_sdk",
+                content_delta="hi ",
+            )
+            yield ModelStreamChunk(
+                provider="gemini",
+                model="gemini-2.5-flash",
+                model_profile=request.model_profile,
+                gateway_backend="gemini_sdk",
+                content_delta="",
+                finish_reason=FinishReason.STOP,
+                usage=ModelUsage(input_tokens=210, output_tokens=55, total_tokens=265),
+                latency_ms=410,
+            )
+
+    recorder = InMemoryExecutionRecorder()
+    await _execution(recorder, "run-tokens")
+    model = ModelGatewayChatModel(
+        gateway=_StubGateway(),
+        system_policy_version="v1",
+        execution_recorder=recorder,
+    )
+
+    await model.ainvoke(
+        [HumanMessage(content="hi")],
+        tenant_id="tenant-1",
+        correlation_id="corr-1",
+        execution_id="run-tokens",
+    )
+    chunks = [
+        chunk
+        async for chunk in model.astream(
+            [HumanMessage(content="hi again")],
+            tenant_id="tenant-1",
+            correlation_id="corr-1",
+            execution_id="run-tokens",
+        )
+    ]
+    assert chunks
+
+    calls = sorted(recorder.model_calls.values(), key=lambda c: c.sequence)
+    assert len(calls) == 2
+    assert (calls[0].input_tokens, calls[0].output_tokens, calls[0].latency_ms) == (150, 40, 320)
+    assert (calls[1].input_tokens, calls[1].output_tokens, calls[1].latency_ms) == (210, 55, 410)
+    assert calls[0].gateway_backend == "gemini_sdk"
+    assert calls[1].gateway_backend == "gemini_sdk"
+

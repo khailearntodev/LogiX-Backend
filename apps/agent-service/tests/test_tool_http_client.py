@@ -174,3 +174,30 @@ async def test_empty_and_invalid_bodies() -> None:
     with pytest.raises(ToolError) as exc:
         await client.request("inventory", "GET", "/x", _ctx())
     assert exc.value.code == "TOOL_BAD_RESPONSE"
+
+
+async def test_per_service_timeout_override() -> None:
+    timeouts: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        timeouts[request.url.host] = request.extensions.get("timeout")
+        return httpx.Response(200, json={"ok": True})
+
+    client = ServiceClient(
+        base_urls={
+            "forecast": "http://forecast.test",
+            "inventory": "http://inventory.test",
+        },
+        timeout_seconds=10.0,
+        service_timeouts={"forecast": 45.0},
+        backoff_seconds=0,
+        transport=httpx.MockTransport(handler),
+    )
+    try:
+        await client.request("forecast", "GET", "/api/v1/forecast/stockout-risks", _ctx())
+        await client.request("inventory", "GET", "/api/v1/inventory/balances", _ctx())
+    finally:
+        await client.aclose()
+
+    assert timeouts["forecast.test"] == {"connect": 45.0, "read": 45.0, "write": 45.0, "pool": 45.0}
+    assert timeouts["inventory.test"] == {"connect": 10.0, "read": 10.0, "write": 10.0, "pool": 10.0}

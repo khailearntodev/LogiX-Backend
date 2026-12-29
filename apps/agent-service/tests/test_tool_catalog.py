@@ -71,10 +71,10 @@ def test_catalog_specs_and_names_are_valid() -> None:
     registry = _registry(lambda r: httpx.Response(200))
     specs = registry.list_for(_ctx("*").actor)
 
-    assert len(specs) == 45
+    assert len(specs) == 48
     read_tools = [s for s in specs if s.risk_level is RiskLevel.READ]
     sensitive_tools = [s for s in specs if s.is_sensitive]
-    assert len(read_tools) == 38
+    assert len(read_tools) == 41
     assert len(sensitive_tools) == 7
     assert {s.name for s in sensitive_tools} == {
         "confirm_order",
@@ -109,13 +109,15 @@ def test_tools_are_filtered_by_permission() -> None:
         "save_user_memory",
         "get_user_memories",
         "delete_user_memory",
-        "create_schedule",
-        "list_my_schedules",
-        "get_schedule_runs",
-        "pause_schedule",
-        "resume_schedule",
-        "cancel_schedule",
+        "render_a2ui",
     }
+    assert "list_my_schedules" in names("agent:schedule:read")
+    assert "get_schedule_runs" in names("agent:schedule:read")
+    assert "create_schedule" not in names("agent:schedule:read")
+    assert "create_schedule" in names("agent:schedule:manage")
+    assert "pause_schedule" in names("agent:schedule:manage")
+    assert "resume_schedule" in names("agent:schedule:manage")
+    assert "cancel_schedule" in names("agent:schedule:manage")
     assert "list_organization_members" in names("iam:member:read")
     assert "list_organization_roles" not in names("iam:member:read")
     assert "list_organization_roles" in names("iam:role:read")
@@ -149,11 +151,15 @@ def test_tools_are_filtered_by_permission() -> None:
     assert "get_trip" in names("transport:trip:read")
     assert "propose_trip_route" in names("transport:route:optimize")
     assert "get_route_plan_comparison" in names("transport:route:read")
+    assert "route_optimizer_agent" not in names("transport:trip:read")
+    assert "route_optimizer_agent" in names("transport:route:read")
     assert "approve_trip_route" not in names("transport:route:optimize")
     assert "approve_trip_route" in names("transport:route:approve")
     assert "get_sku_demand_forecast" not in names("inventory:stock:read")
     assert "get_sku_demand_forecast" in names("forecast:read")
     assert "check_stockout_risk" in names("forecast:read")
+    assert "demand_forecast_agent" not in names("inventory:stock:read")
+    assert "demand_forecast_agent" in names("forecast:read")
     assert "trigger_demand_forecast" not in names("forecast:read")
     assert "trigger_demand_forecast" in names("forecast:run")
 
@@ -197,6 +203,8 @@ def test_scheduled_execution_mode_filters_to_safe_read_and_analytics_tools() -> 
         "get_sku_demand_forecast",
         "trigger_demand_forecast",
         "get_route_plan_comparison",
+        "demand_forecast_agent",
+        "route_optimizer_agent",
         "get_user_memories",
     }
     assert expected.issubset(scheduled_names)

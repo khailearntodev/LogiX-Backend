@@ -160,7 +160,9 @@ def build_agui_runtime(
         model = gateway_or_model
     elif isinstance(gateway_or_model, ModelGateway):
         model = ModelGatewayChatModel(
-            gateway=gateway_or_model, system_policy_version=prompt_policy_version
+            gateway=gateway_or_model,
+            system_policy_version=prompt_policy_version,
+            execution_recorder=execution_recorder,
         )
 
     graph = build_planner_graph(
