@@ -13,6 +13,7 @@ from logix_agent.modules.tools.catalog import (
     inventory,
     master_data,
     memory,
+    navigation,
     order,
     route,
     schedule,
@@ -38,5 +39,6 @@ def build_tool_registry(
     memory.register(registry)
     schedule.register(registry, schedule_store)
     ui.register(registry)
+    navigation.register(registry)
     subagents.register(registry)
     return registry

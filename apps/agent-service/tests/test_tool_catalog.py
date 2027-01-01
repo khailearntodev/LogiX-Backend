@@ -71,10 +71,10 @@ def test_catalog_specs_and_names_are_valid() -> None:
     registry = _registry(lambda r: httpx.Response(200))
     specs = registry.list_for(_ctx("*").actor)
 
-    assert len(specs) == 48
+    assert len(specs) == 49
     read_tools = [s for s in specs if s.risk_level is RiskLevel.READ]
     sensitive_tools = [s for s in specs if s.is_sensitive]
-    assert len(read_tools) == 41
+    assert len(read_tools) == 42
     assert len(sensitive_tools) == 7
     assert {s.name for s in sensitive_tools} == {
         "confirm_order",
@@ -110,6 +110,7 @@ def test_tools_are_filtered_by_permission() -> None:
         "get_user_memories",
         "delete_user_memory",
         "render_a2ui",
+        "navigate_ui",
     }
     assert "list_my_schedules" in names("agent:schedule:read")
     assert "get_schedule_runs" in names("agent:schedule:read")
