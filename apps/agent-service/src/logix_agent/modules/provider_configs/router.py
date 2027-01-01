@@ -11,13 +11,13 @@ from pydantic.alias_generators import to_camel
 
 from logix_agent.config import settings
 from logix_agent.modules.auth import Actor, get_current_actor
-from logix_agent.modules.provider_configs.models import LlmProviderConfig
 from logix_agent.modules.provider_configs.model_catalog import (
     ModelCatalogError,
     ModelCatalogProviderNotConfiguredError,
     ModelCatalogProviderUnsupportedError,
     list_provider_models,
 )
+from logix_agent.modules.provider_configs.models import LlmProviderConfig
 from logix_agent.modules.provider_configs.repository import (
     ProviderConfigVersionConflictError,
 )
@@ -29,7 +29,6 @@ from logix_agent.modules.provider_configs.service import (
     ProviderNotConfiguredError,
     has_model_config_permission,
     normalize_parameters,
-    repository_from_session_factory,
 )
 
 logger = logging.getLogger(__name__)
@@ -159,6 +158,11 @@ async def get_model_config(
     actor: Actor = Depends(get_current_actor),
     service: ProviderConfigService = Depends(get_provider_config_service),
 ) -> ModelConfigResponse:
+    if not has_model_config_permission(actor, "agent:model-config:read"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="MODEL_CONFIG_READ_REQUIRED",
+        )
     row = await service.get(actor.tenant_id)
     return _response(service, row)
 
@@ -186,8 +190,13 @@ async def get_model_catalog(
     effective_base_url: str | None = None
     if normalized_provider == "openai":
         if base_url is not None:
+            # Supplying an arbitrary baseUrl requires manage permission to prevent probing.
+            _require_manage(actor)
             try:
-                effective_base_url = normalize_parameters({"baseUrl": base_url}).get("base_url")
+                effective_base_url = normalize_parameters(
+                    {"baseUrl": base_url},
+                    configured_base_url=effective_settings.openai_base_url,
+                ).get("base_url")
             except ModelConfigValidationError as exc:
                 logger.info("Rejected invalid model catalog baseUrl: %s", exc)
                 raise HTTPException(
@@ -273,12 +282,12 @@ async def test_model_config(
 
 
 __all__ = [
-    "ModelConfigInput",
     "ModelCatalogResponse",
-    "ModelOption",
+    "ModelConfigInput",
     "ModelConfigResponse",
     "ModelConfigTestResponse",
     "ModelConfigUpdate",
+    "ModelOption",
     "ProviderAvailability",
     "get_provider_config_service",
     "router",

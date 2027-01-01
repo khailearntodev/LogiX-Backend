@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -19,6 +20,7 @@ from logix_agent.modules.registry import (
 from logix_agent.modules.tools.catalog._base import Page, PageIn, View, read_tool
 from logix_agent.modules.tools.http_client import TOOL_BAD_RESPONSE, ServiceClient
 
+logger = logging.getLogger(__name__)
 READ_ORDER = "order:sales-order:read"
 CREATE_ORDER = "order:sales-order:create"
 APPROVE_ORDER = "order:sales-order:approve"
@@ -153,8 +155,8 @@ def register(registry: ToolRegistry, client: ServiceClient) -> None:
             )
             if isinstance(detail_res, dict):
                 order_detail = detail_res
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Order preview enrichment skipped for order=%s: %s", args.order_id, exc)
 
         order_number = (
             order_detail.get("orderNumber")

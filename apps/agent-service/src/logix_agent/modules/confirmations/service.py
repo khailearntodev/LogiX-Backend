@@ -156,8 +156,18 @@ class SqlAlchemyConfirmationStore:
                 decision_at=record.decision_at,
             )
         )
+        if record.status in {"CONFIRMED", "REJECTED", "EXPIRED"}:
+            stmt = stmt.where(ConfirmationRequest.status == "PENDING")
         async with self._session_factory() as session:
-            await session.execute(stmt)
+            result = await session.execute(stmt)
+            if (
+                record.status in {"CONFIRMED", "REJECTED", "EXPIRED"}
+                and result.rowcount == 0
+            ):
+                await session.rollback()
+                raise ConfirmationStateError(
+                    "Confirmation request is no longer PENDING, cannot be decided again"
+                )
             await session.commit()
         return record
 
@@ -244,18 +254,23 @@ class ConfirmationService:
                 "You do not have authority to make decisions on this confirmation"
             )
 
-        now = _now()
-        # Check expiration
-        if now > record.expires_at:
-            record.status = "EXPIRED"
-            await self._store.update(record)
-            raise ConfirmationExpiredError(f"Confirmation request {approval_id} has expired")
-
-        # Check replay / state
+        # Check replay / terminal state before expiration so decided records are never overwritten.
         if record.status != "PENDING":
             raise ConfirmationStateError(
                 f"Confirmation request is already {record.status}, cannot be decided again"
             )
+
+        now = _now()
+        expires_at = (
+            record.expires_at.replace(tzinfo=UTC)
+            if record.expires_at.tzinfo is None
+            else record.expires_at
+        )
+        # Check expiration
+        if now > expires_at:
+            record.status = "EXPIRED"
+            await self._store.update(record)
+            raise ConfirmationExpiredError(f"Confirmation request {approval_id} has expired")
 
         norm_decision = decision.strip().upper()
         record.decision_at = now

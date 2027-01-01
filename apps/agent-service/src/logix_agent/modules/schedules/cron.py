@@ -13,6 +13,8 @@ from croniter import (
     croniter,
 )
 
+from logix_agent.modules.schedules.errors import ScheduleValidationError
+
 _CRONITER_ERRORS = (
     CroniterBadCronError,
     CroniterBadDateError,
@@ -22,8 +24,6 @@ _CRONITER_ERRORS = (
     KeyError,
     TypeError,
 )
-
-from logix_agent.modules.schedules.errors import ScheduleValidationError
 
 MIN_ONCE_LEAD_SECONDS = 30
 MAX_ONCE_DELAY_SECONDS = 30 * 24 * 3600  # 30 days

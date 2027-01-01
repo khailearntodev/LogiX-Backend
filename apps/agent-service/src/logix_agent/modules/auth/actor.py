@@ -60,6 +60,10 @@ def get_current_actor(
     except jwt.PyJWTError:
         raise _unauthorized() from None
 
+    # Refresh tokens include jti and share JWT_SECRET; reject them as access tokens.
+    if "jti" in payload:
+        raise _unauthorized()
+
     user_id = payload.get("sub")
     tenant_id = payload.get("tenantId")
     if not isinstance(user_id, str) or not user_id:

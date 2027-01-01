@@ -64,11 +64,11 @@ from logix_agent.modules.registry.registry import ToolRegistry
 from logix_agent.modules.tools.a2ui_schema import parse_a2ui_schema_context
 
 if TYPE_CHECKING:
-    from logix_agent.modules.tools.http_client import ServiceClient
     from logix_agent.modules.provider_configs.tenant_gateway import (
         ResolvedTenantModel,
         TenantModelResolver,
     )
+    from logix_agent.modules.tools.http_client import ServiceClient
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +79,7 @@ router = APIRouter(prefix="/api/v1/agent", tags=["Agent"])
 
 
 class DecisionPayload(BaseModel):
-    decision: Literal["APPROVE", "REJECT", "approve", "reject"] | str = Field(
+    decision: Literal["APPROVE", "REJECT", "approve", "reject"] = Field(
         description="Decision for the sensitive tool approval"
     )
     approval_id: str | None = Field(default=None, description="Approval ID if known")
@@ -262,6 +262,13 @@ def _next_status(current: str, event: object) -> str:
     return current
 
 
+def _release_model_execution(
+    runtime: AguiRuntime, tenant_id: str, execution_id: str
+) -> None:
+    if runtime.model_config_resolver is not None:
+        runtime.model_config_resolver.release_execution(tenant_id, execution_id)
+
+
 async def _record_final_status(
     runtime: AguiRuntime, actor: Actor, execution_id: str, status_now: str, tag: str
 ) -> None:
@@ -275,8 +282,7 @@ async def _record_final_status(
         )
     except Exception:
         logger.exception("%s failed to record execution status %s", tag, status_now)
-    if runtime.model_config_resolver is not None:
-        runtime.model_config_resolver.release_execution(actor.tenant_id, execution_id)
+    _release_model_execution(runtime, actor.tenant_id, execution_id)
 
 
 def _stream_agent_events(
@@ -537,70 +543,73 @@ async def run_agent(
     conversation_id = await _claim_thread_or_404(runtime, input_data.thread_id, actor)
 
     resolved_model = await _begin_model_execution(runtime, actor, input_data.run_id)
+    try:
+        tag = f"run={input_data.run_id[:8]} tenant={actor.tenant_id}"
+        correlation_id = request.headers.get("x-correlation-id") or input_data.run_id
+        # Created before streaming starts so a persistence failure is a clean error response.
+        await runtime.execution_recorder.ensure_execution(
+            tenant_id=actor.tenant_id,
+            user_id=actor.user_id,
+            execution_id=input_data.run_id,
+            thread_id=input_data.thread_id,
+            correlation_id=correlation_id,
+            prompt_policy_version=runtime.prompt_policy_version,
+            conversation_id=conversation_id,
+            provider=resolved_model.provider if resolved_model else None,
+            model=resolved_model.model if resolved_model else None,
+            model_version=str(resolved_model.version) if resolved_model else None,
+        )
+        await runtime.conversation_recorder.record_user_message(
+            tenant_id=actor.tenant_id,
+            thread_id=input_data.thread_id,
+            messages=input_data.messages,
+        )
 
-    tag = f"run={input_data.run_id[:8]} tenant={actor.tenant_id}"
-    correlation_id = request.headers.get("x-correlation-id") or input_data.run_id
-    # Created before streaming starts so a persistence failure is a clean error response.
-    await runtime.execution_recorder.ensure_execution(
-        tenant_id=actor.tenant_id,
-        user_id=actor.user_id,
-        execution_id=input_data.run_id,
-        thread_id=input_data.thread_id,
-        correlation_id=correlation_id,
-        prompt_policy_version=runtime.prompt_policy_version,
-        conversation_id=conversation_id,
-        provider=resolved_model.provider if resolved_model else None,
-        model=resolved_model.model if resolved_model else None,
-        model_version=str(resolved_model.version) if resolved_model else None,
-    )
-    await runtime.conversation_recorder.record_user_message(
-        tenant_id=actor.tenant_id,
-        thread_id=input_data.thread_id,
-        messages=input_data.messages,
-    )
+        raw_a2ui_schema, _ = split_a2ui_schema_context(input_data.context)
+        a2ui_catalog = parse_a2ui_schema_context(raw_a2ui_schema)
 
-    raw_a2ui_schema, _ = split_a2ui_schema_context(input_data.context)
-    a2ui_catalog = parse_a2ui_schema_context(raw_a2ui_schema)
-
-    a2ui_events: list[BaseEvent] = []
-    agent = runtime.agent.clone()
-    agent.config = {
-        "configurable": {
-            "tenant_id": actor.tenant_id,
-            "user_id": actor.user_id,
-            "role": actor.role,
-            "permissions": list(actor.permissions),
-            "access_token": actor.access_token,
-            "actor": actor,
-            "correlation_id": correlation_id,
-            "execution_id": input_data.run_id,
-            "run_id": input_data.run_id,
-            "a2ui_catalog": a2ui_catalog,
-            "a2ui_events": a2ui_events,
+        a2ui_events: list[BaseEvent] = []
+        agent = runtime.agent.clone()
+        agent.config = {
+            "configurable": {
+                "tenant_id": actor.tenant_id,
+                "user_id": actor.user_id,
+                "role": actor.role,
+                "permissions": list(actor.permissions),
+                "access_token": actor.access_token,
+                "actor": actor,
+                "correlation_id": correlation_id,
+                "execution_id": input_data.run_id,
+                "run_id": input_data.run_id,
+                "a2ui_catalog": a2ui_catalog,
+                "a2ui_events": a2ui_events,
+            }
         }
-    }
-    # Identity comes from the verified token only; client-supplied tools, state and forwarded props are dropped.
-    safe_input = input_data.model_copy(
-        update={"tools": [], "state": {}, "context": [], "forwarded_props": {}}
-    )
-    encoder = EventEncoder(accept=request.headers.get("accept"))
+        # Identity comes from the verified token only; client-supplied tools, state and forwarded props are dropped.
+        safe_input = input_data.model_copy(
+            update={"tools": [], "state": {}, "context": [], "forwarded_props": {}}
+        )
+        encoder = EventEncoder(accept=request.headers.get("accept"))
 
-    return _stream_agent_events(
-        agent=agent,
-        agent_input=safe_input,
-        encoder=encoder,
-        runtime=runtime,
-        actor=actor,
-        execution_id=input_data.run_id,
-        thread_id=input_data.thread_id,
-        tag=tag,
-        start_log=(
-            f"{tag} agent run started (thread={input_data.thread_id} "
-            f"user={actor.user_id} messages={len(input_data.messages)})"
-        ),
-        end_log=f"{tag} agent run ended",
-        a2ui_events=a2ui_events,
-    )
+        return _stream_agent_events(
+            agent=agent,
+            agent_input=safe_input,
+            encoder=encoder,
+            runtime=runtime,
+            actor=actor,
+            execution_id=input_data.run_id,
+            thread_id=input_data.thread_id,
+            tag=tag,
+            start_log=(
+                f"{tag} agent run started (thread={input_data.thread_id} "
+                f"user={actor.user_id} messages={len(input_data.messages)})"
+            ),
+            end_log=f"{tag} agent run ended",
+            a2ui_events=a2ui_events,
+        )
+    except Exception:
+        _release_model_execution(runtime, actor.tenant_id, input_data.run_id)
+        raise
 
 
 @router.post("/executions/{execution_id}/decisions")
@@ -619,37 +628,6 @@ async def submit_decision(
             detail="approval_id is required in decision payload",
         )
 
-    resolved_model = await _begin_model_execution(runtime, actor, execution_id)
-
-    try:
-        await runtime.confirmation_service.record_decision(
-            tenant_id=actor.tenant_id,
-            approval_id=approval_id,
-            actor=actor,
-            decision=body.decision,
-            reason=body.reason,
-        )
-    except ConfirmationNotFoundError:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Confirmation request not found",
-        ) from None
-    except ConfirmationAccessDeniedError:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Forbidden: actor not authorized for this confirmation",
-        ) from None
-    except ConfirmationExpiredError:
-        raise HTTPException(
-            status_code=status.HTTP_410_GONE,
-            detail="Confirmation request has expired",
-        ) from None
-    except ConfirmationStateError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-        ) from None
-
     thread_id = body.thread_id
     if not thread_id:
         raise HTTPException(
@@ -658,85 +636,126 @@ async def submit_decision(
         )
 
     conversation_id = await _claim_thread_or_404(runtime, thread_id, actor)
+    resolved_model = await _begin_model_execution(runtime, actor, execution_id)
 
-    tag = f"resume={execution_id[:8]} tenant={actor.tenant_id}"
-    correlation_id = request.headers.get("x-correlation-id") or execution_id
-    await runtime.execution_recorder.ensure_execution(
-        tenant_id=actor.tenant_id,
-        user_id=actor.user_id,
-        execution_id=execution_id,
-        thread_id=thread_id,
-        correlation_id=correlation_id,
-        prompt_policy_version=runtime.prompt_policy_version,
-        conversation_id=conversation_id,
-        provider=resolved_model.provider if resolved_model else None,
-        model=resolved_model.model if resolved_model else None,
-        model_version=str(resolved_model.version) if resolved_model else None,
-    )
-    await runtime.execution_recorder.set_execution_status(
-        actor.tenant_id, execution_id, EXECUTION_RUNNING
-    )
-    a2ui_events: list[BaseEvent] = []
-    agent = runtime.agent.clone()
-    agent.config = {
-        "configurable": {
-            "thread_id": thread_id,
-            "tenant_id": actor.tenant_id,
-            "user_id": actor.user_id,
-            "role": actor.role,
-            "permissions": list(actor.permissions),
-            "access_token": actor.access_token,
-            "actor": actor,
-            "correlation_id": correlation_id,
-            "execution_id": execution_id,
-            "run_id": execution_id,
-            "a2ui_events": a2ui_events,
+    try:
+        try:
+            await runtime.confirmation_service.record_decision(
+                tenant_id=actor.tenant_id,
+                approval_id=approval_id,
+                actor=actor,
+                decision=body.decision,
+                reason=body.reason,
+            )
+        except ConfirmationNotFoundError:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Confirmation request not found",
+            ) from None
+        except ConfirmationAccessDeniedError:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Forbidden: actor not authorized for this confirmation",
+            ) from None
+        except ConfirmationExpiredError:
+            raise HTTPException(
+                status_code=status.HTTP_410_GONE,
+                detail="Confirmation request has expired",
+            ) from None
+        except ConfirmationStateError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=str(exc),
+            ) from None
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(exc),
+            ) from None
+
+        tag = f"resume={execution_id[:8]} tenant={actor.tenant_id}"
+        correlation_id = request.headers.get("x-correlation-id") or execution_id
+        await runtime.execution_recorder.ensure_execution(
+            tenant_id=actor.tenant_id,
+            user_id=actor.user_id,
+            execution_id=execution_id,
+            thread_id=thread_id,
+            correlation_id=correlation_id,
+            prompt_policy_version=runtime.prompt_policy_version,
+            conversation_id=conversation_id,
+            provider=resolved_model.provider if resolved_model else None,
+            model=resolved_model.model if resolved_model else None,
+            model_version=str(resolved_model.version) if resolved_model else None,
+        )
+        await runtime.execution_recorder.set_execution_status(
+            actor.tenant_id, execution_id, EXECUTION_RUNNING
+        )
+        a2ui_events: list[BaseEvent] = []
+        a2ui_catalog = parse_a2ui_schema_context(None)
+        agent = runtime.agent.clone()
+        agent.config = {
+            "configurable": {
+                "thread_id": thread_id,
+                "tenant_id": actor.tenant_id,
+                "user_id": actor.user_id,
+                "role": actor.role,
+                "permissions": list(actor.permissions),
+                "access_token": actor.access_token,
+                "actor": actor,
+                "correlation_id": correlation_id,
+                "execution_id": execution_id,
+                "run_id": execution_id,
+                "a2ui_catalog": a2ui_catalog,
+                "a2ui_events": a2ui_events,
+            }
         }
-    }
 
-    # Retrieve active interrupt id from state if available
-    graph_state = await agent.graph.aget_state({"configurable": {"thread_id": thread_id}})
-    interrupt_id = "default"
-    if graph_state and graph_state.tasks:
-        for t in graph_state.tasks:
-            if t.interrupts:
-                interrupt_id = getattr(t.interrupts[0], "id", "default")
-                break
+        # Retrieve active interrupt id from state if available
+        graph_state = await agent.graph.aget_state({"configurable": {"thread_id": thread_id}})
+        interrupt_id = "default"
+        if graph_state and graph_state.tasks:
+            for t in graph_state.tasks:
+                if t.interrupts:
+                    interrupt_id = getattr(t.interrupts[0], "id", "default")
+                    break
 
-    is_approved = body.decision.strip().upper() == "APPROVE"
-    resume_entry = ResumeEntry(
-        interrupt_id=interrupt_id,
-        status="resolved",
-        payload={
-            "decision": body.decision.strip().upper(),
-            "approved": is_approved,
-            "approval_id": approval_id,
-            "reason": body.reason,
-        },
-    )
+        is_approved = body.decision.strip().upper() == "APPROVE"
+        resume_entry = ResumeEntry(
+            interrupt_id=interrupt_id,
+            status="resolved",
+            payload={
+                "decision": body.decision.strip().upper(),
+                "approved": is_approved,
+                "approval_id": approval_id,
+                "reason": body.reason,
+            },
+        )
 
-    resume_input = RunAgentInput(
-        thread_id=thread_id,
-        run_id=str(uuid.uuid4()),
-        messages=[],
-        tools=[],
-        context=[],
-        state={},
-        forwarded_props={},
-        resume=[resume_entry],
-    )
-    encoder = EventEncoder(accept=request.headers.get("accept"))
+        resume_input = RunAgentInput(
+            thread_id=thread_id,
+            run_id=str(uuid.uuid4()),
+            messages=[],
+            tools=[],
+            context=[],
+            state={},
+            forwarded_props={},
+            resume=[resume_entry],
+        )
+        encoder = EventEncoder(accept=request.headers.get("accept"))
 
-    return _stream_agent_events(
-        agent=agent,
-        agent_input=resume_input,
-        encoder=encoder,
-        runtime=runtime,
-        actor=actor,
-        execution_id=execution_id,
-        thread_id=thread_id,
-        tag=tag,
-        start_log=f"{tag} resuming graph execution on thread {thread_id}",
-        end_log=f"{tag} resume execution ended",
-        a2ui_events=a2ui_events,
-    )
+        return _stream_agent_events(
+            agent=agent,
+            agent_input=resume_input,
+            encoder=encoder,
+            runtime=runtime,
+            actor=actor,
+            execution_id=execution_id,
+            thread_id=thread_id,
+            tag=tag,
+            start_log=f"{tag} resuming graph execution on thread {thread_id}",
+            end_log=f"{tag} resume execution ended",
+            a2ui_events=a2ui_events,
+        )
+    except Exception:
+        _release_model_execution(runtime, actor.tenant_id, execution_id)
+        raise

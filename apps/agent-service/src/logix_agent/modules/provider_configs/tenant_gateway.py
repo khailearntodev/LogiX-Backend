@@ -28,7 +28,6 @@ from logix_agent.modules.provider_configs.catalog import (
     ProviderSpec,
     validate_model_for_provider,
 )
-from logix_agent.modules.provider_configs.models import LlmProviderConfig
 from logix_agent.modules.provider_configs.service import (
     ProviderConfigRepository,
     normalize_parameters,
@@ -126,6 +125,11 @@ class TenantAwareModelGateway:
                 model,
             )
 
+        is_default_provider = (
+            row is None
+            and bool(self._settings.planner_fallback_model)
+            and self._settings.llm_fallback_enabled
+        )
         gateway_settings = self._settings.model_copy(
             update={
                 "llm_gateway_backend": spec.gateway_backend,
@@ -137,7 +141,7 @@ class TenantAwareModelGateway:
                 "llm_max_attempts": parameters.get(
                     "max_attempts", self._settings.llm_max_attempts
                 ),
-                "llm_fallback_enabled": False,
+                "llm_fallback_enabled": is_default_provider,
             }
         )
         gateway = self._gateway_factory(gateway_settings)

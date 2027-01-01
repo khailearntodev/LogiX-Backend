@@ -158,8 +158,8 @@ def get_conversation_admin_service(
     if service is not None:
         return service
     runtime = getattr(request.app.state, "agui_runtime", None)
-    if runtime is not None and isinstance(runtime.thread_store, InMemoryThreadStore):
-        return InMemoryConversationAdminService(runtime.thread_store)
+    if runtime is not None and isinstance(runtime.threads, InMemoryThreadStore):
+        return InMemoryConversationAdminService(runtime.threads)
     raise HTTPException(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         detail="Dịch vụ quản lý hội thoại AI hiện chưa sẵn sàng.",
