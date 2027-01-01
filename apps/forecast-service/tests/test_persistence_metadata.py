@@ -1,9 +1,8 @@
 from sqlalchemy import ForeignKeyConstraint
 from sqlalchemy.orm import configure_mappers
 
-from logix_forecast.db.base import Base
 from logix_forecast.db import model_registry  # noqa: F401
-
+from logix_forecast.db.base import Base
 
 BASE_COLUMNS = {"id", "tenant_id", "created_at", "updated_at", "version", "deleted_at"}
 

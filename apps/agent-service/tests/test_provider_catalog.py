@@ -30,8 +30,9 @@ def test_configured_provider_catalog_exposes_availability_without_secret_values(
     assert all("secret" not in repr(provider) for provider in providers)
 
 
-def test_provider_requires_service_level_key():
-    settings = AgentSettings(environment="test")
+def test_provider_requires_service_level_key(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    settings = AgentSettings(_env_file=None, environment="test")
 
     with pytest.raises(ProviderCatalogError, match="not configured"):
         require_configured_provider("openai", settings)

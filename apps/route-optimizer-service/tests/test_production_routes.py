@@ -7,6 +7,8 @@ from uuid import uuid4
 import jwt
 import pytest
 from httpx import ASGITransport, AsyncClient
+from pydantic import ValidationError
+
 from logix_route_optimizer.api.v1 import routes
 from logix_route_optimizer.main import app
 from logix_route_optimizer.modules.routing.production_contract import (
@@ -14,7 +16,6 @@ from logix_route_optimizer.modules.routing.production_contract import (
     canonical_input,
     input_hash,
 )
-from pydantic import ValidationError
 
 SECRET = "owned-route-contract-test-signing-key-32chars"
 

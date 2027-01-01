@@ -5,11 +5,10 @@ Revises: 20261118_0002
 Create Date: 2026-11-20
 """
 
-from typing import Sequence
+from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 revision: str = "20261120_0003"
 down_revision: str | Sequence[str] | None = "20261118_0002"

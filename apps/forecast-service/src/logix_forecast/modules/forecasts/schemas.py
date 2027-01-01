@@ -12,6 +12,7 @@ from logix_forecast.engine.schemas import (
     MethodMetricsOut,
 )
 
+
 class ForecastRunRequest(BaseModel):
     tenant_id: UUID | None = None
     warehouse_id: UUID

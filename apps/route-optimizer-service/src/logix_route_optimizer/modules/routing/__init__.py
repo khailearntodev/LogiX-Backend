@@ -18,10 +18,10 @@ from logix_route_optimizer.modules.routing.schemas import (
 from logix_route_optimizer.modules.routing.solver import ORToolsCVRPSolver, SolverResult
 
 __all__ = [
-    "CheckReport",
     "DEFAULT_DEPOT",
     "DEFAULT_SAMPLE_STOPS",
     "DEFAULT_VEHICLE",
+    "CheckReport",
     "LocationIn",
     "ORToolsCVRPSolver",
     "ProposedRouteOut",

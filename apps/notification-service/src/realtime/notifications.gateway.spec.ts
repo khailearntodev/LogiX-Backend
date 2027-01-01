@@ -7,7 +7,7 @@ const JWT_SECRET = 'test-jwt-secret-at-least-32-characters-long';
 
 function createToken(
   overrides: Record<string, unknown> = {},
-  expiresIn: string | number = '15m',
+  expiresIn: jwt.SignOptions['expiresIn'] = '15m',
 ): string {
   return jwt.sign(
     {

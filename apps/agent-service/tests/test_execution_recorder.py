@@ -187,7 +187,7 @@ async def test_model_gateway_chat_model_records_tokens_on_ainvoke_and_astream():
     from logix_agent.modules.ai.langchain_adapter import ModelGatewayChatModel
 
     class _StubGateway:
-        async def generate(self, request, *, tools=()):  # noqa: ARG002
+        async def generate(self, request, *, tools=()):
             return ModelResponse(
                 provider="gemini",
                 model="gemini-2.5-flash",
@@ -199,7 +199,7 @@ async def test_model_gateway_chat_model_records_tokens_on_ainvoke_and_astream():
                 latency_ms=320,
             )
 
-        async def stream(self, request, *, tools=()):  # noqa: ARG002
+        async def stream(self, request, *, tools=()):
             yield ModelStreamChunk(
                 provider="gemini",
                 model="gemini-2.5-flash",

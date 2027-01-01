@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from types import SimpleNamespace
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
@@ -40,7 +39,7 @@ class _FakeSession:
 
     async def flush(self) -> None:
         if self.row is not None and self.row.created_at is None:
-            self.row.created_at = datetime.now(timezone.utc)
+            self.row.created_at = datetime.now(UTC)
             self.row.updated_at = self.row.created_at
 
     async def refresh(self, _row: LlmProviderConfig) -> None:
@@ -62,7 +61,7 @@ class _Factory:
 
 
 def _row(*, tenant_id: UUID, version: int = 1) -> LlmProviderConfig:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return LlmProviderConfig(
         id=uuid4(),
         tenant_id=tenant_id,

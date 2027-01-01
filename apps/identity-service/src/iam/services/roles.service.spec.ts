@@ -58,7 +58,7 @@ describe('RolesService', () => {
 
   describe('initializeTenantRoles', () => {
     it('does not assign sensitive Driver read permissions to the MEMBER role', async () => {
-      prisma.role.findFirst.mockImplementation(({ where }) =>
+      prisma.role.findFirst.mockImplementation(({ where }: { where: { code: string } }) =>
         Promise.resolve({ id: `${where.code.toLowerCase()}-id`, code: where.code }),
       );
       prisma.permission.findMany.mockResolvedValue([
@@ -73,7 +73,7 @@ describe('RolesService', () => {
 
       const [call] = prisma.rolePermission.createMany.mock.calls;
       const memberRoleGrants = call[0].data.filter(
-        (grant) => grant.roleId === 'member-id',
+        (grant: { roleId: string }) => grant.roleId === 'member-id',
       );
       expect(memberRoleGrants).toEqual([
         {

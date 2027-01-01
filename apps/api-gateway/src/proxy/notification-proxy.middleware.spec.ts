@@ -7,8 +7,7 @@ import { NotificationProxyMiddleware } from './notification-proxy.middleware.js'
 
 vi.mock('http-proxy-middleware', () => ({
   createProxyMiddleware: vi.fn(() => {
-    const proxy = vi.fn();
-    proxy.upgrade = vi.fn();
+    const proxy = Object.assign(vi.fn(), { upgrade: vi.fn() });
     return proxy;
   }),
   fixRequestBody: vi.fn(),

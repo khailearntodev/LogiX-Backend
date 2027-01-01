@@ -117,46 +117,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          pnpm lint
 
-          services=(
-            api-gateway
-            identity-service
-            master-data-service
-            inventory-service
-            order-service
-            fulfillment-service
-            transport-service
-            notification-service
-            audit-service
-          )
-
-          for service in "${services[@]}"; do
-            echo "Linting $service"
-            pnpm --dir "apps/$service" run lint
-          done
+      - name: Type-check Backend monorepo
+        run: pnpm typecheck
 
       - name: Build NestJS services
         run: pnpm build
 
-      - name: Run available NestJS tests
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-
-          test_files=(apps/*/test/**/*.ts apps/*/test/**/*.tsx)
-          if (( ${#test_files[@]} == 0 )); then
-            echo "No NestJS test files found; skipping test step."
-            exit 0
-          fi
-
-          for package_json in apps/*/package.json; do
-            service_dir="${package_json%/package.json}"
-            if node -e "const p=require('./$package_json'); process.exit(p.scripts?.test ? 0 : 1)"; then
-              echo "Testing $service_dir"
-              pnpm --dir "$service_dir" run test -- --run
-            fi
-          done
+      - name: Run NestJS & shared library tests
+        run: pnpm test
 
   python-lint:
     name: Lint Python (Ruff)
@@ -169,7 +139,33 @@ jobs:
 
       - name: Run Ruff check
         uses: astral-sh/ruff-action@v3
-        continue-on-error: true
         with:
           args: "check apps/agent-service apps/forecast-service apps/route-optimizer-service"
+
+  python-test:
+    name: Test Python Services (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - agent-service
+          - forecast-service
+          - route-optimizer-service
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies and run pytest
+        working-directory: apps/${{ matrix.service }}
+        run: |
+          uv sync --extra test
+          uv run pytest
 

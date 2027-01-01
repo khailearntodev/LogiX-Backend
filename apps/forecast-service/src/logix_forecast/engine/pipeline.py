@@ -137,7 +137,7 @@ def _evaluate_backtest_metrics(
                         evaluation_end_date=eval_end,
                     )
                 )
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 logger.warning(
                     "Backtest Prophet failed (%s); skipping Prophet metric.", exc
                 )
@@ -280,7 +280,7 @@ def run_series_forecast_pipeline(
                         },
                     )
                 )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.warning(
                 "Prophet failed during pipeline execution (%s); degrading to MA-7 fallback.",
                 exc,

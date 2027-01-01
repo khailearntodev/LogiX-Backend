@@ -6,8 +6,8 @@ from typing import Any
 from logix_route_optimizer.config import settings
 from logix_route_optimizer.modules.distance.haversine import (
     HaversineProvider,
-    road_distance_estimate_m,
     estimate_duration_seconds,
+    road_distance_estimate_m,
 )
 from logix_route_optimizer.modules.distance.osrm import OSRMProvider
 from logix_route_optimizer.modules.distance.vietnam_corridor import (

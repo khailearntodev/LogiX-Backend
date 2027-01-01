@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import pytest
-
 from logix_route_optimizer.modules.routing.checker import SolutionChecker
 from logix_route_optimizer.modules.routing.solver import ORToolsCVRPSolver
 

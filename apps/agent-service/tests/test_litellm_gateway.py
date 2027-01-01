@@ -462,9 +462,11 @@ def test_config_has_litellm_settings():
     assert settings.ollama_api_base == "http://localhost:11434"
 
 
-def test_config_litellm_settings_default_none():
+def test_config_litellm_settings_default_none(monkeypatch):
     """LiteLLM settings default to None when not explicitly set."""
-    settings = AgentSettings()
+    for env_var in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "AZURE_API_KEY", "OLLAMA_API_BASE"):
+        monkeypatch.delenv(env_var, raising=False)
+    settings = AgentSettings(_env_file=None)
     assert settings.openai_api_key is None
     assert settings.anthropic_api_key is None
     assert settings.azure_api_key is None
