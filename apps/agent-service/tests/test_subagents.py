@@ -23,7 +23,7 @@ from logix_agent.modules.ai.contracts import (
 from logix_agent.modules.ai.langchain_adapter import ModelGatewayChatModel
 from logix_agent.modules.auth import Actor
 from logix_agent.modules.planner.graph import build_planner_graph
-from logix_agent.modules.registry import ToolContext, ToolError, ToolPermissionError
+from logix_agent.modules.registry import ToolContext, ToolError, ToolPermissionError, ToolRegistry
 from logix_agent.modules.subagents import (
     DEMAND_FORECAST_AGENT_NAME,
     ROUTE_OPTIMIZER_AGENT_NAME,

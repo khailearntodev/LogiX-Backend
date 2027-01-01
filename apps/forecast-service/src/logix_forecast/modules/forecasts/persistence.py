@@ -57,7 +57,7 @@ async def try_load_demand_observations(
             )
             for row in rows
         ]
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("Could not query demand_observations from DB: %s", exc)
         return []
 
@@ -93,7 +93,7 @@ async def try_load_warehouse_demand_series(
                 )
             )
         return grouped
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("Could not query warehouse demand series from DB: %s", exc)
         return {}
 
@@ -293,7 +293,7 @@ async def try_load_forecast_run_by_id(
             return None
 
         return await _hydrate_forecast_run_out(session, run_row, series_row)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("Could not load forecast run %s from DB: %s", run_id, exc)
         return None
 
@@ -332,7 +332,7 @@ async def try_load_latest_forecast_run(
             return None
         run_row, series_row = pair
         return await _hydrate_forecast_run_out(session, run_row, series_row)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("Could not load latest forecast run from DB: %s", exc)
         return None
 
@@ -490,7 +490,7 @@ async def try_save_forecast_run(
 
         await session.commit()
         return run_id
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("Could not persist forecast run to DB: %s", exc)
         await session.rollback()
         return None

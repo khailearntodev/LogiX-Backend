@@ -20,8 +20,8 @@ Usage::
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Callable, Sequence
 import re
+from collections.abc import AsyncIterator, Callable, Sequence
 
 from logix_agent.modules.ai.contracts import (
     FinishReason,

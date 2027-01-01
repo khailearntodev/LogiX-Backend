@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+
 from logix_route_optimizer.modules.routing.schemas import LocationIn, StopIn, VehicleIn
 
 DEFAULT_DEPOT = LocationIn(

@@ -34,7 +34,9 @@ class _MemoryRepository:
         parameters: dict[str, object] | None = None,
         expected_version: int | None = None,
     ) -> LlmProviderConfig:
-        from logix_agent.modules.provider_configs.repository import ProviderConfigVersionConflictError
+        from logix_agent.modules.provider_configs.repository import (
+            ProviderConfigVersionConflictError,
+        )
 
         current = self.rows.get(tenant_id)
         if current is None:
@@ -79,10 +81,13 @@ def _token(*, tenant: str, role: str = "MEMBER", permissions: list[str] | None =
 
 @pytest.fixture(autouse=True)
 def _configured_api(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("AZURE_API_KEY", raising=False)
     repository = _MemoryRepository()
     service = ProviderConfigService(
         repository,
-        settings=AgentSettings(environment="test", gemini_api_key="gemini-test-key"),
+        settings=AgentSettings(_env_file=None, environment="test", gemini_api_key="gemini-test-key"),
         gateway_factory=lambda _: FakeModelGateway.echo(),
     )
     monkeypatch.setattr(settings, "jwt_secret", SECRET)
@@ -139,10 +144,19 @@ async def test_owner_can_save_and_read_only_their_tenant() -> None:
     assert "apiKey" not in saved.text and "gemini-test-key" not in saved.text
 
     other = await _request(
-        "GET", "/api/v1/agent/model-config", token=_token(tenant=tenant_b)
+        "GET",
+        "/api/v1/agent/model-config",
+        token=_token(tenant=tenant_b, permissions=["agent:model-config:read"]),
     )
     assert other.status_code == 200
     assert other.json()["configured"] is False
+
+    forbidden = await _request(
+        "GET",
+        "/api/v1/agent/model-config",
+        token=_token(tenant=tenant_b),
+    )
+    assert forbidden.status_code == 403
 
 
 @pytest.mark.asyncio

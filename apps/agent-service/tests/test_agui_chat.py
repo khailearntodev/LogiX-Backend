@@ -225,8 +225,8 @@ async def test_run_streams_multiple_incremental_text_events() -> None:
 
 
 async def test_mid_stream_failure_does_not_persist_partial_assistant_message() -> None:
-    from logix_agent.modules.auth import Actor
     from logix_agent.modules.ai.contracts import ModelStreamChunk
+    from logix_agent.modules.auth import Actor
 
     class MidStreamFailingGateway:
         async def generate(self, request, *, tools=()):

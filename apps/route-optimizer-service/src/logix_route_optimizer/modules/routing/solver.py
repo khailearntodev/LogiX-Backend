@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass
-from typing import Any
 
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 

@@ -97,7 +97,9 @@ export class AuthController {
 
     const result = await this.invitationsService.acceptInvitation(token, dto, meta);
 
-    res.cookie('refreshToken', result.refreshToken, {
+    const { refreshToken, ...responseBody } = result;
+
+    res.cookie('refreshToken', refreshToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
@@ -105,7 +107,7 @@ export class AuthController {
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
-    return result;
+    return responseBody;
   }
 
   @Post('forgot-password')

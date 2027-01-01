@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 import uuid
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 
 from logix_route_optimizer.main import app
 from logix_route_optimizer.modules.distance.haversine import (
     HaversineProvider,
-    haversine_distance_m,
     estimate_duration_seconds,
+    haversine_distance_m,
 )
 from logix_route_optimizer.modules.distance.osrm import OSRMProvider
 from logix_route_optimizer.modules.distance.service import ResilientDistanceService

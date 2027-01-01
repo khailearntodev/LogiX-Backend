@@ -11,6 +11,7 @@ export const identityConfigSchema = databaseConfigSchema
   .merge(outboxConfigSchema)
   .merge(redisConfigSchema)
   .extend({
+    JWT_SECRET: z.string().min(32),
     INTERNAL_SERVICE_JWT_SECRET: z.string().min(32),
     FRONTEND_URL: z.string().url(),
     KAFKA_IDENTITY_TOPIC: z.string().min(1),

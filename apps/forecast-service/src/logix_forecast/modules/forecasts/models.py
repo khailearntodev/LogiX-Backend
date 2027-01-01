@@ -5,7 +5,6 @@ from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import (
-    BigInteger,
     CheckConstraint,
     Date,
     DateTime,
@@ -23,8 +22,7 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.mutable import MutableDict
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from logix_forecast.db.base import Base, SCHEMA, TenantMutableMixin
-
+from logix_forecast.db.base import SCHEMA, Base, TenantMutableMixin
 
 EMPTY_JSON = text("'{}'::jsonb")
 

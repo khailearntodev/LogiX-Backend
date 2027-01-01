@@ -546,9 +546,9 @@ class InMemoryConversationAdminService:
         normalized_status = _normalize_status(status)
         search_lower = q.strip().lower() if q and q.strip() else None
 
-        with self._store._lock:  # noqa: SLF001
+        with self._store._lock:
             matched = []
-            for conv in self._store._conversations.values():  # noqa: SLF001
+            for conv in self._store._conversations.values():
                 if (
                     conv.tenant_id != tenant_uuid
                     or conv.deleted_at is not None
@@ -599,8 +599,8 @@ class InMemoryConversationAdminService:
         tenant_uuid = to_uuid(actor.tenant_id)
         actor_user_uuid = to_uuid(actor.user_id)
         conv_id = to_uuid(thread_id)
-        with self._store._lock:  # noqa: SLF001
-            conv = self._store._conversations.get(conv_id)  # noqa: SLF001
+        with self._store._lock:
+            conv = self._store._conversations.get(conv_id)
             if (
                 conv is None
                 or conv.tenant_id != tenant_uuid
@@ -654,8 +654,8 @@ class InMemoryConversationAdminService:
         tenant_uuid = to_uuid(actor.tenant_id)
         actor_user_uuid = to_uuid(actor.user_id)
         conv_id = to_uuid(thread_id)
-        with self._store._lock:  # noqa: SLF001
-            conv = self._store._conversations.get(conv_id)  # noqa: SLF001
+        with self._store._lock:
+            conv = self._store._conversations.get(conv_id)
             if (
                 conv is None
                 or conv.tenant_id != tenant_uuid
@@ -690,8 +690,8 @@ class InMemoryConversationAdminService:
         tenant_uuid = to_uuid(actor.tenant_id)
         actor_user_uuid = to_uuid(actor.user_id)
         conv_id = to_uuid(thread_id)
-        with self._store._lock:  # noqa: SLF001
-            conv = self._store._conversations.get(conv_id)  # noqa: SLF001
+        with self._store._lock:
+            conv = self._store._conversations.get(conv_id)
             if (
                 conv is None
                 or conv.tenant_id != tenant_uuid
