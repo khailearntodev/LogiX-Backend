@@ -6,7 +6,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from logix_forecast.api.v1 import v1_router
@@ -58,15 +57,23 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_allowed_origins = list(
+    dict.fromkeys(
+        origin
+        for origin in [
+            settings.frontend_url.rstrip("/"),
+            "http://localhost:3009",
+            "http://127.0.0.1:3009",
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+        ]
+        if origin
+    )
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3009",
-        "http://127.0.0.1:3009",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "*",
-    ],
+    allow_origins=_allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

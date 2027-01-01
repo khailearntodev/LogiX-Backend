@@ -410,11 +410,11 @@ services:
       args: { SERVICE: agent-service, PACKAGE: logix_agent, PORT: "8001" }
     image: logix/agent-service:latest
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
     environment:
       SERVICE_NAME: agent-service
       PORT: "8001"
-      ENVIRONMENT: ${AGENT_ENVIRONMENT:-development}
+      ENVIRONMENT: ${AGENT_ENVIRONMENT:-production}
       LOG_LEVEL: INFO
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/logix_agent${POSTGRES_PY_SSL_PARAM:-}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
@@ -452,13 +452,15 @@ services:
       args: { SERVICE: forecast-service, PACKAGE: logix_forecast, PORT: "8002" }
     image: logix/forecast-service:latest
     ports:
-      - "8002:8002"
+      - "127.0.0.1:8002:8002"
     environment:
       SERVICE_NAME: forecast-service
       PORT: "8002"
       ENVIRONMENT: production
       LOG_LEVEL: INFO
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/logix_forecast${POSTGRES_PY_SSL_PARAM:-}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3009}
 
   route-optimizer-service:
     <<: *python-common
@@ -471,7 +473,7 @@ services:
         EXTRAS: optimization # installs Google OR-Tools
     image: logix/route-optimizer-service:latest
     ports:
-      - "8003:8003"
+      - "127.0.0.1:8003:8003"
     environment:
       SERVICE_NAME: route-optimizer-service
       PORT: "8003"
