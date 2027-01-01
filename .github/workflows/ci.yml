@@ -137,10 +137,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Run Ruff check
-        uses: astral-sh/ruff-action@v3
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
         with:
-          args: "check apps/agent-service apps/forecast-service apps/route-optimizer-service"
+          python-version: "3.12"
+
+      - name: Run Ruff check
+        run: uvx ruff check apps/agent-service apps/forecast-service apps/route-optimizer-service
 
   python-test:
     name: Test Python Services (${{ matrix.service }})
@@ -166,6 +169,6 @@ jobs:
       - name: Install dependencies and run pytest
         working-directory: apps/${{ matrix.service }}
         run: |
-          uv sync --extra test
+          uv sync --all-extras
           uv run pytest
 
