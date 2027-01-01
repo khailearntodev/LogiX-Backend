@@ -41,8 +41,10 @@ from logix_agent.modules.messaging.outbox_relay import AgentOutboxRelay
 from logix_agent.modules.planner.checkpointer import open_checkpointer
 from logix_agent.modules.planner.store import open_store
 from logix_agent.modules.provider_configs.router import router as provider_config_router
-from logix_agent.modules.provider_configs.service import ProviderConfigService
-from logix_agent.modules.provider_configs.service import repository_from_session_factory
+from logix_agent.modules.provider_configs.service import (
+    ProviderConfigService,
+    repository_from_session_factory,
+)
 from logix_agent.modules.provider_configs.tenant_gateway import TenantAwareModelGateway
 from logix_agent.modules.schedules.delegation import IdentityDelegationClient
 from logix_agent.modules.schedules.router import router as schedules_router
@@ -322,6 +324,11 @@ async def liveness() -> dict[str, str]:
 
 @app.get("/health/ready", tags=["Health"])
 async def readiness() -> dict[str, str]:
+    if settings.environment != "test" and getattr(app.state, "agui_runtime", None) is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Agent runtime is not initialized",
+        )
     try:
         session_factory = get_session_factory()
         async with session_factory() as session:

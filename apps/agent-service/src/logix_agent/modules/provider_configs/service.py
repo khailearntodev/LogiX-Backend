@@ -8,6 +8,7 @@ enter a request, database row, log message, or response.
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import logging
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Protocol
@@ -76,7 +77,66 @@ class ModelConfigTestError(RuntimeError):
     code = "MODEL_CONFIG_TEST_FAILED"
 
 
-def normalize_parameters(parameters: Mapping[str, Any] | None) -> dict[str, Any]:
+def _is_allowed_provider_base_url(
+    cleaned: str,
+    *,
+    configured_base_url: str | None = None,
+) -> tuple[bool, str]:
+    """Validate custom OpenAI-compatible base URLs against SSRF and key exfiltration."""
+    if len(cleaned) > 500 or any(ch.isspace() for ch in cleaned):
+        return False, "base_url must be a valid http(s) URL"
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return False, "base_url must be a valid http(s) URL"
+    if parsed.username is not None or parsed.password is not None:
+        return False, "base_url must not contain embedded credentials"
+
+    hostname = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not hostname:
+        return False, "base_url must include a valid hostname"
+
+    configured_host: str | None = None
+    if configured_base_url:
+        configured_parsed = urlparse(configured_base_url.strip())
+        if configured_parsed.hostname:
+            configured_host = configured_parsed.hostname.strip().lower().rstrip(".")
+
+    # Allow exact match with the operator-configured OPENAI_BASE_URL host.
+    if configured_host and hostname == configured_host:
+        return True, ""
+
+    # Block private, loopback, link-local (IMDS), multicast, and reserved IP literals.
+    try:
+        ip_obj = ipaddress.ip_address(hostname)
+    except ValueError:
+        ip_obj = None
+    if ip_obj is not None:
+        return False, "base_url must not target IP addresses directly"
+
+    if (
+        hostname == "localhost"
+        or hostname.endswith(".localhost")
+        or hostname.endswith(".local")
+        or hostname.endswith(".internal")
+    ):
+        return False, "base_url must not target local or internal hosts"
+
+    if parsed.scheme != "https":
+        return False, "base_url must use https"
+
+    allowed_exact = frozenset({"api.openai.com", "openrouter.ai", "api.groq.com", "api.together.xyz"})
+    allowed_suffixes = (".openai.azure.com", ".services.ai.azure.com")
+    if hostname in allowed_exact or any(hostname.endswith(suffix) for suffix in allowed_suffixes):
+        return True, ""
+
+    return False, "base_url host is not in the allowed provider hosts"
+
+
+def normalize_parameters(
+    parameters: Mapping[str, Any] | None,
+    *,
+    configured_base_url: str | None = None,
+) -> dict[str, Any]:
     """Validate and copy the small, non-secret MVP parameter set."""
 
     raw = dict(parameters or {})
@@ -116,13 +176,11 @@ def normalize_parameters(parameters: Mapping[str, Any] | None) -> dict[str, Any]
             raise ModelConfigValidationError("base_url must be a valid http(s) URL")
         cleaned = raw_base_url.strip()
         if cleaned:
-            if len(cleaned) > 500 or any(ch.isspace() for ch in cleaned):
-                raise ModelConfigValidationError("base_url must be a valid http(s) URL")
-            parsed = urlparse(cleaned)
-            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-                raise ModelConfigValidationError("base_url must be a valid http(s) URL")
-            if parsed.username is not None or parsed.password is not None:
-                raise ModelConfigValidationError("base_url must not contain embedded credentials")
+            ok, reason = _is_allowed_provider_base_url(
+                cleaned, configured_base_url=configured_base_url
+            )
+            if not ok:
+                raise ModelConfigValidationError(reason)
             normalized["base_url"] = cleaned
     return normalized
 
@@ -140,7 +198,9 @@ def _configured(spec: ProviderSpec, settings: AgentSettings) -> bool:
 def _require_selection(
     *, provider: str, model: str, parameters: Mapping[str, Any] | None, settings: AgentSettings
 ) -> tuple[ProviderSpec, dict[str, Any]]:
-    normalized_parameters = normalize_parameters(parameters)
+    normalized_parameters = normalize_parameters(
+        parameters, configured_base_url=settings.openai_base_url
+    )
     try:
         spec = validate_model_for_provider(provider, model, settings)
     except ProviderCatalogError as exc:
@@ -282,7 +342,7 @@ class ProviderConfigService:
                 type(exc).__name__,
             )
             raise ModelConfigTestError from exc
-        except (TimeoutError, asyncio.TimeoutError) as exc:
+        except TimeoutError as exc:
             logger.warning(
                 "Tenant model configuration test timed out tenant=%s provider=%s model=%s",
                 tenant_id,

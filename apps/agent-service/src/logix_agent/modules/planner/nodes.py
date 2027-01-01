@@ -389,10 +389,34 @@ def create_preview_node(
             logger.warning("%s [PREVIEW_NODE] No tool call found in last message", tag)
             return {}
 
-        tool_call = last_message.tool_calls[0]
+        tool_calls = last_message.tool_calls
+        selected_idx = 0
+        for idx, tc in enumerate(tool_calls):
+            try:
+                if registry.get(tc["name"]).is_sensitive:
+                    selected_idx = idx
+                    break
+            except UnknownToolError:
+                continue
+
+        tool_call = tool_calls[selected_idx]
         tool_name = tool_call["name"]
         tool_args = tool_call.get("args", {})
         call_id = tool_call.get("id") or "call_1"
+
+        deferred_messages = [
+            ToolMessage(
+                content=(
+                    "Thao tác này tạm hoãn vì cùng lượt có thao tác nhạy cảm cần phê duyệt trước. "
+                    "Vui lòng yêu cầu lại sau khi hoàn tất phê duyệt."
+                ),
+                name=tc["name"],
+                status="error",
+                tool_call_id=tc.get("id") or f"call_{i + 1}",
+            )
+            for i, tc in enumerate(tool_calls)
+            if i != selected_idx
+        ]
 
         if configurable.get("execution_mode") == "scheduled":
             logger.warning(
@@ -407,7 +431,8 @@ def create_preview_node(
                         name=tool_name,
                         status="error",
                         tool_call_id=call_id,
-                    )
+                    ),
+                    *deferred_messages,
                 ],
                 "step_count": state.get("step_count", 0) + 1,
             }
@@ -432,7 +457,8 @@ def create_preview_node(
                 "messages": [
                     ToolMessage(
                         content=err_msg, name=tool_name, status="error", tool_call_id=call_id
-                    )
+                    ),
+                    *deferred_messages,
                 ],
                 "step_count": state.get("step_count", 0) + 1,
             }
@@ -485,7 +511,7 @@ def create_preview_node(
             preview.target_version,
         )
 
-        return {
+        result_payload: dict[str, Any] = {
             "pending_approval": {
                 "execution_binding": preview.execution_binding,
                 "approval_id": str(record.id),
@@ -499,6 +525,9 @@ def create_preview_node(
                 "tool_call": tool_call,
             }
         }
+        if deferred_messages:
+            result_payload["messages"] = deferred_messages
+        return result_payload
 
     return preview_node
 
@@ -911,16 +940,19 @@ def create_route_after_agent(registry: ToolRegistry):
             logger.debug("[ROUTING:AFTER_AGENT] no tool calls -> END")
             return END
 
-        first_call = last_message.tool_calls[0]
-        tool_name = first_call["name"]
-        try:
-            spec = registry.get(tool_name)
-            if spec.is_sensitive:
-                logger.debug("[ROUTING:AFTER_AGENT] tool '%s' is sensitive -> preview", tool_name)
-                return "preview"
-        except UnknownToolError:
-            pass
-        logger.debug("[ROUTING:AFTER_AGENT] tool '%s' -> execute_tool", tool_name)
+        for call in last_message.tool_calls:
+            tool_name = call["name"]
+            try:
+                spec = registry.get(tool_name)
+                if spec.is_sensitive:
+                    logger.debug(
+                        "[ROUTING:AFTER_AGENT] tool '%s' is sensitive -> preview", tool_name
+                    )
+                    return "preview"
+            except UnknownToolError:
+                pass
+        first_name = last_message.tool_calls[0]["name"]
+        logger.debug("[ROUTING:AFTER_AGENT] tool '%s' -> execute_tool", first_name)
         return "execute_tool"
 
     return route_after_agent

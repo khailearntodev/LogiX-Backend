@@ -1,13 +1,15 @@
 from __future__ import annotations
 
-import base64
-import json
+import asyncio
 import logging
 import time
+from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Header, HTTPException, Query, status
+import jwt
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from logix_forecast.config import settings
 from logix_forecast.engine.schemas import DemandObservationIn
@@ -29,49 +31,95 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/forecast", tags=["Demand Forecasting"])
 forecast_service = ForecastEngineService()
+_bearer = HTTPBearer(auto_error=False)
 
 
-def _extract_tenant_from_jwt(authorization: str | None) -> UUID | None:
-    if not authorization or not authorization.lower().startswith("bearer "):
-        return None
-    token = authorization[7:].strip()
-    parts = token.split(".")
-    if len(parts) < 2:
-        return None
-    try:
-        payload_b64 = parts[1] + "=" * (-len(parts[1]) % 4)
-        payload = json.loads(base64.urlsafe_b64decode(payload_b64).decode("utf-8"))
-        if isinstance(payload, dict):
-            raw_tid = payload.get("tenantId") or payload.get("tenant_id")
-            if isinstance(raw_tid, str):
-                return UUID(raw_tid)
-    except Exception:  # noqa: BLE001
-        return None
-    return None
+@dataclass(frozen=True, slots=True)
+class ForecastActor:
+    user_id: str
+    tenant_id: UUID
+    role: str | None = None
+    is_super_admin: bool = False
+    permissions: frozenset[str] = frozenset()
 
 
-def _resolve_tenant_id(
-    x_tenant_id: str | None,
-    authorization: str | None = None,
-    body_tenant_id: UUID | None = None,
-) -> UUID:
-    if x_tenant_id:
-        try:
-            return UUID(x_tenant_id)
-        except ValueError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid X-Tenant-Id UUID header",
-            ) from exc
-    jwt_tid = _extract_tenant_from_jwt(authorization)
-    if jwt_tid is not None:
-        return jwt_tid
-    if body_tenant_id is not None:
-        return body_tenant_id
-    raise HTTPException(
-        status_code=status.HTTP_400_BAD_REQUEST,
-        detail="Missing or invalid tenant_id (provide X-Tenant-Id header, Bearer token, or tenant_id in request)",
+def _unauthorized() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or missing access token",
+        headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+def get_forecast_actor(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> ForecastActor:
+    if not settings.jwt_secret:
+        logger.error("Forecast authentication rejected (503): JWT_SECRET is not configured")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication is not configured",
+        )
+    if credentials is None:
+        raise _unauthorized()
+
+    try:
+        payload = jwt.decode(
+            credentials.credentials,
+            settings.jwt_secret,
+            algorithms=["HS256"],
+            options={"require": ["exp", "sub"]},
+        )
+    except jwt.PyJWTError:
+        raise _unauthorized() from None
+
+    # Refresh tokens carry jti and must never be accepted as access tokens.
+    if "jti" in payload:
+        raise _unauthorized()
+
+    user_id = payload.get("sub")
+    raw_tenant_id = payload.get("tenantId") or payload.get("tenant_id")
+    if not isinstance(user_id, str) or not user_id:
+        raise _unauthorized()
+    if not isinstance(raw_tenant_id, str) or not raw_tenant_id:
+        raise _unauthorized()
+    try:
+        tenant_uuid = UUID(raw_tenant_id)
+    except ValueError:
+        raise _unauthorized() from None
+
+    role = payload.get("role") if isinstance(payload.get("role"), str) else None
+    is_super_admin = payload.get("isSuperAdmin") is True
+    raw_permissions = payload.get("permissions")
+    has_permissions_claim = isinstance(raw_permissions, list)
+    permissions = (
+        frozenset(p for p in raw_permissions if isinstance(p, str))
+        if has_permissions_claim
+        else frozenset()
+    )
+    return ForecastActor(
+        user_id=user_id,
+        tenant_id=tenant_uuid,
+        role=role,
+        is_super_admin=is_super_admin,
+        permissions=permissions,
+    )
+
+
+def require_forecast_permission(permission: str):
+    def _dependency(actor: ForecastActor = Depends(get_forecast_actor)) -> ForecastActor:
+        if actor.is_super_admin or actor.role in {"OWNER", "SUPER_ADMIN"}:
+            return actor
+        if "*" in actor.permissions or permission in actor.permissions:
+            return actor
+        if not actor.permissions and actor.role == "ADMIN":
+            return actor
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="FORECAST_PERMISSION_REQUIRED",
+        )
+
+    return _dependency
 
 
 async def _load_observations_from_db(
@@ -95,7 +143,7 @@ async def _load_observations_from_db(
                 warehouse_id=warehouse_id,
                 product_id=product_id,
             )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("Could not query demand observations from DB: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -124,7 +172,7 @@ async def _persist_run_if_configured(
                 tenant_id=tenant_id,
                 latency_ms=latency_ms,
             )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("Could not persist forecast run: %s", exc)
 
 
@@ -136,24 +184,28 @@ async def _persist_run_if_configured(
 )
 async def create_forecast_run(
     request: ForecastRunRequest,
-    x_tenant_id: Annotated[str | None, Header(alias="X-Tenant-Id")] = None,
-    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
+    actor: ForecastActor = Depends(require_forecast_permission("forecast:run")),
 ) -> ForecastRunOut:
-    tenant_uuid = _resolve_tenant_id(x_tenant_id, authorization, request.tenant_id)
+    tenant_uuid = actor.tenant_id
+    scoped_request = request.model_copy(update={"tenant_id": tenant_uuid})
     start_ts = time.perf_counter()
 
     db_observations: list[DemandObservationIn] | None = None
-    if request.observations is None:
+    if scoped_request.observations is None:
         db_observations = await _load_observations_from_db(
-            tenant_uuid, request.warehouse_id, request.product_id
+            tenant_uuid, scoped_request.warehouse_id, scoped_request.product_id
         )
 
-    result = forecast_service.compute_forecast(request, db_observations=db_observations)
+    result = await asyncio.to_thread(
+        forecast_service.compute_forecast,
+        scoped_request,
+        db_observations=db_observations,
+    )
     elapsed_ms = int((time.perf_counter() - start_ts) * 1000)
 
     if result.status == "SUCCEEDED":
         await _persist_run_if_configured(
-            request, result, tenant_id=tenant_uuid, latency_ms=elapsed_ms
+            scoped_request, result, tenant_id=tenant_uuid, latency_ms=elapsed_ms
         )
 
     return result
@@ -166,10 +218,9 @@ async def create_forecast_run(
 )
 async def get_forecast_run(
     run_id: UUID,
-    x_tenant_id: Annotated[str | None, Header(alias="X-Tenant-Id")] = None,
-    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
+    actor: ForecastActor = Depends(require_forecast_permission("forecast:read")),
 ) -> ForecastRunOut:
-    tenant_uuid = _resolve_tenant_id(x_tenant_id, authorization)
+    tenant_uuid = actor.tenant_id
 
     if not settings.database_url:
         raise HTTPException(
@@ -206,10 +257,9 @@ async def get_forecast_results(
     warehouse_name: str = "",
     sku_code: str = "",
     product_name: str = "",
-    x_tenant_id: Annotated[str | None, Header(alias="X-Tenant-Id")] = None,
-    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
+    actor: ForecastActor = Depends(require_forecast_permission("forecast:read")),
 ) -> ForecastRunOut:
-    tenant_uuid = _resolve_tenant_id(x_tenant_id, authorization)
+    tenant_uuid = actor.tenant_id
     req = ForecastRunRequest(
         tenant_id=tenant_uuid,
         warehouse_id=warehouse_id,
@@ -224,7 +274,11 @@ async def get_forecast_results(
     db_observations = await _load_observations_from_db(
         tenant_uuid, warehouse_id, product_id
     )
-    result = forecast_service.compute_forecast(req, db_observations=db_observations)
+    result = await asyncio.to_thread(
+        forecast_service.compute_forecast,
+        req,
+        db_observations=db_observations,
+    )
     elapsed_ms = int((time.perf_counter() - start_ts) * 1000)
 
     if result.status == "SUCCEEDED":
@@ -243,10 +297,9 @@ async def get_forecast_metrics(
     warehouse_id: UUID,
     product_id: UUID,
     horizon_days: Annotated[int, Query(ge=1, le=30)] = 7,
-    x_tenant_id: Annotated[str | None, Header(alias="X-Tenant-Id")] = None,
-    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
+    actor: ForecastActor = Depends(require_forecast_permission("forecast:read")),
 ) -> ForecastMetricsComparisonOut:
-    tenant_uuid = _resolve_tenant_id(x_tenant_id, authorization)
+    tenant_uuid = actor.tenant_id
     req = ForecastRunRequest(
         tenant_id=tenant_uuid,
         warehouse_id=warehouse_id,
@@ -256,7 +309,11 @@ async def get_forecast_metrics(
     db_observations = await _load_observations_from_db(
         tenant_uuid, warehouse_id, product_id
     )
-    run_out = forecast_service.compute_forecast(req, db_observations=db_observations)
+    run_out = await asyncio.to_thread(
+        forecast_service.compute_forecast,
+        req,
+        db_observations=db_observations,
+    )
     return forecast_service.build_metrics_comparison(run_out)
 
 
@@ -268,10 +325,9 @@ async def get_forecast_metrics(
 async def get_stockout_risks(
     warehouse_id: UUID,
     horizon_days: Annotated[int, Query(ge=1, le=30)] = 7,
-    x_tenant_id: Annotated[str | None, Header(alias="X-Tenant-Id")] = None,
-    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
+    actor: ForecastActor = Depends(require_forecast_permission("forecast:read")),
 ) -> StockoutRisksResponseOut:
-    tenant_uuid = _resolve_tenant_id(x_tenant_id, authorization)
+    tenant_uuid = actor.tenant_id
     if not settings.database_url:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -288,14 +344,15 @@ async def get_stockout_risks(
                 tenant_id=tenant_uuid,
                 warehouse_id=warehouse_id,
             )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("Could not query warehouse demand series from DB: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Failed to load warehouse demand series from database",
         ) from exc
 
-    return forecast_service.evaluate_stockout_risks(
+    return await asyncio.to_thread(
+        forecast_service.evaluate_stockout_risks,
         warehouse_id=warehouse_id,
         horizon_days=horizon_days,
         db_series_by_product=db_series_by_product,

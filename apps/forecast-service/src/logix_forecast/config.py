@@ -14,6 +14,8 @@ class ForecastSettings(BaseSettings):
     port: int = 8002
     environment: str = "development"
     database_url: str | None = None
+    jwt_secret: str | None = None
+    frontend_url: str = "http://localhost:3009"
     log_level: str = "INFO"
 
     model_config = SettingsConfigDict(
