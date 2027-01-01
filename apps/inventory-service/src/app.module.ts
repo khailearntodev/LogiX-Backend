@@ -30,6 +30,7 @@ import { PrismaService } from './database/prisma.service.js';
         .merge(kafkaConfigSchema)
         .merge(outboxConfigSchema)
         .extend({
+          JWT_SECRET: z.string().min(32),
           INTERNAL_SERVICE_JWT_SECRET: z.string().min(32),
           ORDER_SERVICE_URL: z.string().url(),
           RESERVATION_RECONCILE_AGE_MS: z.coerce.number().int().positive(),

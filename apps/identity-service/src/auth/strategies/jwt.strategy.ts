@@ -22,10 +22,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         },
       ]),
       ignoreExpiration: false,
-      secretOrKey:
-        configService.get<string>('JWT_SECRET') ||
-        process.env.JWT_SECRET ||
-        'this_is_not_my_secret_i_only_use_env_variable',
+      secretOrKey: configService.getOrThrow<string>('JWT_SECRET'),
     });
   }
 

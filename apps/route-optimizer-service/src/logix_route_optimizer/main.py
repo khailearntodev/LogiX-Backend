@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import os
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -47,8 +49,6 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         app_session_factory = None
 
 
-from fastapi.middleware.cors import CORSMiddleware
-
 app = FastAPI(
     title="LogiX Route Optimizer Service",
     description="Route Optimization Service for LogiX B2B Logistics Platform",
@@ -56,15 +56,23 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_allowed_origins = list(
+    dict.fromkeys(
+        origin
+        for origin in [
+            os.getenv("FRONTEND_URL", "http://localhost:3009").rstrip("/"),
+            "http://localhost:3009",
+            "http://127.0.0.1:3009",
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+        ]
+        if origin
+    )
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3009",
-        "http://127.0.0.1:3009",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "*",
-    ],
+    allow_origins=_allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -99,4 +107,4 @@ async def readiness() -> dict[str, str]:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=f"Database is not ready: {exc}",
-        )
+        ) from exc

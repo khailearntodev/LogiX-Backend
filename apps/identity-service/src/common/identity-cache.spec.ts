@@ -48,6 +48,7 @@ describe('Identity Service Distributed Cache Integration (@logix/cache)', () => 
       OUTBOX_RETRY_BASE_MS: 1000,
       OUTBOX_RETRY_MAX_MS: 60000,
       OUTBOX_TRANSACTION_TIMEOUT_MS: 5000,
+      JWT_SECRET: 'j'.repeat(32),
       INTERNAL_SERVICE_JWT_SECRET: 'a'.repeat(32),
       FRONTEND_URL: 'http://localhost:3009',
     };
@@ -268,13 +269,13 @@ describe('Identity Service Distributed Cache Integration (@logix/cache)', () => 
 
       // resolveTenantId never caches missing tenant, then caches active tenant
       await expect(
-        service.resolveTenantId({ id: USER_1, email: 'a@b.c', tenantId: TENANT_A }),
+        service.resolveTenantId({ id: USER_1, email: 'a@b.c', tenantId: TENANT_A, displayName: 'Test', status: 'ACTIVE' }),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(
-        await service.resolveTenantId({ id: USER_1, email: 'a@b.c', tenantId: TENANT_A }),
+        await service.resolveTenantId({ id: USER_1, email: 'a@b.c', tenantId: TENANT_A, displayName: 'Test', status: 'ACTIVE' }),
       ).toBe(TENANT_A);
       expect(
-        await service.resolveTenantId({ id: USER_1, email: 'a@b.c', tenantId: TENANT_A }),
+        await service.resolveTenantId({ id: USER_1, email: 'a@b.c', tenantId: TENANT_A, displayName: 'Test', status: 'ACTIVE' }),
       ).toBe(TENANT_A);
       expect(prisma.tenant.findFirst).toHaveBeenCalledTimes(2);
     });
