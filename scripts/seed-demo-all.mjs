@@ -2437,7 +2437,7 @@ async function seedAgentConversationsAndSchedules(tenantId, superAdmin, demoUser
         {
           role: 'ASSISTANT',
           content:
-            'Hệ thống tự động kích hoạt **MA-7 Fallback** (hạ độ tin cậy xuống ~50%) để đảm bảo dự báo an toàn trong 2 trường hợp:\n1. **`SP-TV-55IN`**: chỉ có 10 ngày lịch sử giao dịch (`< 14 ngày` tối thiểu cho Prophet).\n2. **`SP-GAY-A4`**: chuỗi 30 ngày có tỷ lệ ngày bằng 0 vượt 85% (`EXTREME_ZERO_SPARSITY`).',
+            'Hệ thống tự động kích hoạt **MA-7 Fallback** (hạ độ tin cậy xuống ~50%) để đảm bảo dự báo an toàn trong 2 trường hợp:\n1. **`SP-TV-55IN`**: chỉ có 10 ngày lịch sử giao dịch (`< 14 ngày` tối thiểu cho Prophet).\n2. **`SP-GAY-A4`**: chuỗi 180 ngày có tỷ lệ ngày bằng 0 vượt 85% (`EXTREME_ZERO_SPARSITY`).',
           offsetSec: -120,
         },
       ],
@@ -2588,6 +2588,473 @@ async function seedAgentConversationsAndSchedules(tenantId, superAdmin, demoUser
               inputSanitized: { lowStockOnly: true },
               outputSanitized: { lowStockCount: 1 },
               latencyMs: 175,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: detUuid(`agent-conv:${tenantId}:conv-borderline-14d-plan`),
+      threadId: detUuid(`agent-conv:${tenantId}:conv-borderline-14d-plan`),
+      userId: superAdmin.id,
+      status: 'ACTIVE',
+      title: 'So sánh nhu cầu 7 ngày và 14 ngày cho SP-BL-40K tại KHO-HN-01',
+      contextSummary:
+        'Đối chiếu tồn kho khả dụng của SP-BL-40K với dự báo 7 ngày (đủ hàng) và 14 ngày (thiếu hàng) để lên kế hoạch nhập sớm.',
+      lastMessageAt: vietnamDateUtc(nowMs, -3, 10, 20),
+      createdAt: vietnamDateUtc(nowMs, -3, 10, 12),
+      messages: [
+        {
+          role: 'USER',
+          content:
+            'So sánh giúp tôi nhu cầu dự báo 7 ngày và 14 ngày của bột trét tường SP-BL-40K tại KHO-HN-01.',
+          offsetSec: -360,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            'Kết quả dự báo **Meta Prophet (180 ngày lịch sử)** cho **`SP-BL-40K`** tại **KHO-HN-01**:\n- **Tồn kho khả dụng:** 207 bao.\n- **Khung 7 ngày:** dự kiến ~168 bao → **An toàn (không thiếu hụt)**.\n- **Khung 14 ngày:** dự kiến ~332 bao → **Thiếu khoảng 125 bao**, nên đặt bổ sung trước giữa tuần sau.',
+          offsetSec: -300,
+        },
+        {
+          role: 'USER',
+          content: 'Nên theo dõi thêm mã nào cùng nhóm borderline không?',
+          offsetSec: -120,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            'Cùng nhóm **an toàn ở 7 ngày nhưng thiếu ở 14 ngày** còn có **`SP-DH-18L`** (Dầu nhớt Castrol 18L). Bạn có thể mở `/forecast` và chuyển đổi giữa mốc **7 ngày ↔ 14 ngày** để kiểm tra trực quan.',
+          offsetSec: -60,
+        },
+      ],
+      executions: [
+        {
+          id: detUuid(`agent-exec:${tenantId}:conv-borderline-14d-plan:1`),
+          agentType: 'copilot',
+          status: 'SUCCEEDED',
+          provider: 'google_genai',
+          model: 'gemini-2.5-flash',
+          inputSummary: 'So sánh dự báo 7N và 14N cho SP-BL-40K tại KHO-HN-01',
+          outputSummary: 'SP-BL-40K đủ hàng ở 7 ngày nhưng thiếu ~125 bao ở 14 ngày.',
+          latencyMs: 2140,
+          offsetSec: -360,
+          modelCall: {
+            modelProfile: 'default',
+            gatewayBackend: 'gemini',
+            inputTokens: 1540,
+            outputTokens: 390,
+            costAmount: 0.000431,
+            latencyMs: 1710,
+          },
+          toolCalls: [
+            {
+              sequence: 1,
+              toolName: 'get_sku_demand_forecast',
+              toolVersion: 'v1',
+              requiredPermission: 'forecast:read',
+              riskLevel: 'READ',
+              targetService: 'forecast-service',
+              inputSanitized: { warehouseCode: 'KHO-HN-01', sku: 'SP-BL-40K', horizonDays: 14 },
+              outputSanitized: { model: 'Meta Prophet', shortfall7d: 0, shortfall14d: 124.8 },
+              latencyMs: 425,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: detUuid(`agent-conv:${tenantId}:conv-hcm-warehouse-balance`),
+      threadId: detUuid(`agent-conv:${tenantId}:conv-hcm-warehouse-balance`),
+      userId: superAdmin.id,
+      status: 'ACTIVE',
+      title: 'Đối chiếu tồn kho gạo ST25 giữa Kho Hà Nội và Kho TP.HCM',
+      contextSummary:
+        'So sánh tồn kho khả dụng SP-GAO-25K giữa hai kho trung chuyển chính KHO-HN-01 và KHO-HCM-01.',
+      lastMessageAt: vietnamDateUtc(nowMs, -5, 15, 45),
+      createdAt: vietnamDateUtc(nowMs, -5, 15, 35),
+      messages: [
+        {
+          role: 'USER',
+          content:
+            'Đối chiếu giúp tôi lượng tồn khả dụng của gạo ST25 (SP-GAO-25K) giữa Kho Hà Nội và Kho TP.HCM.',
+          offsetSec: -360,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            'Đối chiếu tồn kho **`SP-GAO-25K`** tại 2 kho chính:\n- **KHO-HN-01**: tồn khả dụng ở mức thấp so với nhu cầu dự báo tuần tới, cần ưu tiên bổ sung sớm.\n- **KHO-HCM-01**: lượng tồn hiện tương đương khoảng 40% nhu cầu 7 ngày, cũng thuộc diện cảnh báo **CRITICAL**.\n\nKhuyến nghị gom kế hoạch nhập chung từ nhà cung cấp để tối ưu chi phí vận chuyển.',
+          offsetSec: -280,
+        },
+      ],
+      executions: [
+        {
+          id: detUuid(`agent-exec:${tenantId}:conv-hcm-warehouse-balance:1`),
+          agentType: 'copilot',
+          status: 'SUCCEEDED',
+          provider: 'google_genai',
+          model: 'gemini-2.5-flash',
+          inputSummary: 'So sánh tồn kho SP-GAO-25K giữa KHO-HN-01 và KHO-HCM-01',
+          outputSummary: 'Cả hai kho đều ở mức CRITICAL so với nhu cầu 7 ngày.',
+          latencyMs: 1760,
+          offsetSec: -360,
+          modelCall: {
+            modelProfile: 'default',
+            gatewayBackend: 'gemini',
+            inputTokens: 1290,
+            outputTokens: 320,
+            costAmount: 0.000359,
+            latencyMs: 1490,
+          },
+          toolCalls: [
+            {
+              sequence: 1,
+              toolName: 'list_inventory_balances',
+              toolVersion: 'v1',
+              requiredPermission: 'inventory:stock:read',
+              riskLevel: 'READ',
+              targetService: 'inventory-service',
+              inputSanitized: { sku: 'SP-GAO-25K', warehouseCodes: ['KHO-HN-01', 'KHO-HCM-01'] },
+              outputSanitized: { matchedWarehouses: 2 },
+              latencyMs: 188,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: detUuid(`agent-conv:${tenantId}:conv-older-10d-fleet-capacity`),
+      threadId: detUuid(`agent-conv:${tenantId}:conv-older-10d-fleet-capacity`),
+      userId: superAdmin.id,
+      status: 'ACTIVE',
+      title: 'Kiểm tra tải trọng đội xe miền Bắc trước đợt gom chuyến',
+      contextSummary:
+        'Rà soát tải trọng tối đa theo khối lượng (kg) và thể tích (m³) của đội xe khu vực Hà Nội.',
+      lastMessageAt: vietnamDateUtc(nowMs, -10, 9, 30),
+      createdAt: vietnamDateUtc(nowMs, -10, 9, 20),
+      messages: [
+        {
+          role: 'USER',
+          content:
+            'Liệt kê giúp tôi tải trọng của các xe đang hoạt động ở khu vực Hà Nội để chuẩn bị gom chuyến.',
+          offsetSec: -300,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            'Danh sách đội xe khu vực Hà Nội (`ACTIVE`):\n- **`XE-HN-01`** (`29C-886.12`): 2.500 kg / 12,5 m³\n- **`XE-HN-02`** (`29H-512.88`): 5.000 kg / 24,0 m³\n- **`XE-HN-03`** (`29C-774.25`): 3.000 kg / 15,0 m³\n\nNếu tổng tải các điểm giao vượt quá xe đang chọn, bộ tối ưu sẽ tự cảnh báo **quá tải (`INFEASIBLE`)** để bạn đổi sang xe lớn hơn.',
+          offsetSec: -210,
+        },
+      ],
+      executions: [
+        {
+          id: detUuid(`agent-exec:${tenantId}:conv-older-10d-fleet-capacity:1`),
+          agentType: 'copilot',
+          status: 'SUCCEEDED',
+          provider: 'google_genai',
+          model: 'gemini-2.5-flash',
+          inputSummary: 'Tra cứu tải trọng đội xe miền Bắc',
+          outputSummary: 'Trả thông số kg/m³ của XE-HN-01, XE-HN-02 và XE-HN-03.',
+          latencyMs: 1320,
+          offsetSec: -300,
+          modelCall: {
+            modelProfile: 'default',
+            gatewayBackend: 'gemini',
+            inputTokens: 1020,
+            outputTokens: 270,
+            costAmount: 0.000288,
+            latencyMs: 1180,
+          },
+          toolCalls: [
+            {
+              sequence: 1,
+              toolName: 'list_vehicles',
+              toolVersion: 'v1',
+              requiredPermission: 'transport:vehicle:read',
+              riskLevel: 'READ',
+              targetService: 'master-data-service',
+              inputSanitized: { status: 'ACTIVE', region: 'HN' },
+              outputSanitized: { count: 3 },
+              latencyMs: 112,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: detUuid(`agent-conv:${tenantId}:conv-older-15d-supplier-replenish`),
+      threadId: detUuid(`agent-conv:${tenantId}:conv-older-15d-supplier-replenish`),
+      userId: superAdmin.id,
+      status: 'ACTIVE',
+      title: 'Lập kế hoạch nhập bổ sung nhóm hàng bán chạy tháng trước',
+      contextSummary:
+        'Quét rủi ro thiếu hàng toàn kho và sắp xếp thứ tự ưu tiên đặt hàng nhóm SKU SEVERE từ NCC-001.',
+      lastMessageAt: vietnamDateUtc(nowMs, -15, 14, 15),
+      createdAt: vietnamDateUtc(nowMs, -15, 14, 5),
+      messages: [
+        {
+          role: 'USER',
+          content:
+            'Quét giúp tôi các mặt hàng có nguy cơ thiếu hụt nghiêm trọng nhất tại KHO-HN-01 trong 7 ngày tới.',
+          offsetSec: -420,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            'Ba mặt hàng có mức thiếu hụt dự báo lớn nhất tại **KHO-HN-01**:\n1. **`SP-XM-50K`** (Xi măng PCB40 Hà Tiên 50kg) — nhóm **SEVERE**\n2. **`SP-BIA-24L`** (Bia Tiger Crystal 24 lon) — nhóm **SEVERE**\n3. **`SP-PP-25K`** (Hạt nhựa nguyên sinh PP 25kg) — nhóm **SEVERE**',
+          offsetSec: -360,
+        },
+        {
+          role: 'USER',
+          content: 'Nếu ưu tiên nhập trước trong hôm nay thì nên xếp thứ tự ra sao?',
+          offsetSec: -200,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            'Nên ưu tiên theo mức hụt dự báo từ cao xuống thấp:\n- **Ưu tiên 1:** `SP-XM-50K` (mức tiêu thụ nền cao nhất)\n- **Ưu tiên 2:** `SP-BIA-24L` (biến động mạnh dịp cuối tuần)\n- **Ưu tiên 3:** `SP-PP-25K` (duy trì nguồn cung nguyên liệu B2B)\n\nLiên hệ **NCC-001** để chốt lịch giao theo từng đợt, tránh dồn tải bãi nhập kho.',
+          offsetSec: -140,
+        },
+      ],
+      executions: [
+        {
+          id: detUuid(`agent-exec:${tenantId}:conv-older-15d-supplier-replenish:1`),
+          agentType: 'copilot',
+          status: 'SUCCEEDED',
+          provider: 'google_genai',
+          model: 'gemini-2.5-flash',
+          inputSummary: 'Quét rủi ro thiếu hàng 7 ngày tại KHO-HN-01',
+          outputSummary: 'Xác định 3 SKU nhóm SEVERE ưu tiên: SP-XM-50K, SP-BIA-24L, SP-PP-25K.',
+          latencyMs: 2410,
+          offsetSec: -420,
+          modelCall: {
+            modelProfile: 'default',
+            gatewayBackend: 'gemini',
+            inputTokens: 1680,
+            outputTokens: 350,
+            costAmount: 0.000438,
+            latencyMs: 1860,
+          },
+          toolCalls: [
+            {
+              sequence: 1,
+              toolName: 'check_stockout_risk',
+              toolVersion: 'v1',
+              requiredPermission: 'forecast:read',
+              riskLevel: 'READ',
+              targetService: 'forecast-service',
+              inputSanitized: { warehouseCode: 'KHO-HN-01', horizonDays: 7 },
+              outputSanitized: { highRiskCount: 13 },
+              latencyMs: 520,
+            },
+          ],
+        },
+        {
+          id: detUuid(`agent-exec:${tenantId}:conv-older-15d-supplier-replenish:2`),
+          agentType: 'copilot',
+          status: 'SUCCEEDED',
+          provider: 'google_genai',
+          model: 'gemini-2.5-flash',
+          inputSummary: 'Xếp thứ tự ưu tiên đặt hàng nhóm SEVERE từ NCC-001',
+          outputSummary: 'Đề xuất thứ tự ưu tiên SP-XM-50K -> SP-BIA-24L -> SP-PP-25K.',
+          latencyMs: 1640,
+          offsetSec: -200,
+          modelCall: {
+            modelProfile: 'default',
+            gatewayBackend: 'gemini',
+            inputTokens: 1920,
+            outputTokens: 365,
+            costAmount: 0.000486,
+            latencyMs: 1410,
+          },
+          toolCalls: [
+            {
+              sequence: 1,
+              toolName: 'list_inventory_balances',
+              toolVersion: 'v1',
+              requiredPermission: 'inventory:stock:read',
+              riskLevel: 'READ',
+              targetService: 'inventory-service',
+              inputSanitized: { warehouseCode: 'KHO-HN-01' },
+              outputSanitized: { count: 18 },
+              latencyMs: 155,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: detUuid(`agent-conv:${tenantId}:conv-older-22d-driver-kpi`),
+      threadId: detUuid(`agent-conv:${tenantId}:conv-older-22d-driver-kpi`),
+      userId: adminUser.id,
+      status: 'ACTIVE',
+      title: 'Tổng kết tỷ lệ giao hàng đúng hẹn của đội tài xế TX-001 đến TX-003',
+      contextSummary:
+        'Báo cáo nhanh hiệu suất giao hàng của ba tài xế nòng cốt TX-001, TX-002 và TX-003.',
+      lastMessageAt: vietnamDateUtc(nowMs, -22, 16, 40),
+      createdAt: vietnamDateUtc(nowMs, -22, 16, 30),
+      messages: [
+        {
+          role: 'USER',
+          content:
+            'Tóm tắt nhanh tình hình hoàn thành chuyến của đội tài xế TX-001, TX-002 và TX-003.',
+          offsetSec: -300,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            'Tổng hợp các chuyến gần nhất của đội tài xế:\n- **`TX-001`**: hoàn tất tốt chuyến `TRP-DEMO-0001` (3/3 điểm `DELIVERED`), đang chạy `TRP-DEMO-0002`.\n- **`TX-002` & `TX-003`**: đang phụ trách các chuyến nội thành ổn định, tỷ lệ giao đúng hẹn đạt **>92%**.',
+          offsetSec: -220,
+        },
+      ],
+      executions: [
+        {
+          id: detUuid(`agent-exec:${tenantId}:conv-older-22d-driver-kpi:1`),
+          agentType: 'copilot',
+          status: 'SUCCEEDED',
+          provider: 'google_genai',
+          model: 'gemini-2.5-flash',
+          inputSummary: 'Tổng kết hiệu suất đội tài xế TX-001 đến TX-003',
+          outputSummary: 'Đội tài xế duy trì tỷ lệ giao đúng hẹn >92%.',
+          latencyMs: 1480,
+          offsetSec: -300,
+          modelCall: {
+            modelProfile: 'default',
+            gatewayBackend: 'gemini',
+            inputTokens: 1210,
+            outputTokens: 280,
+            costAmount: 0.000325,
+            latencyMs: 1290,
+          },
+          toolCalls: [
+            {
+              sequence: 1,
+              toolName: 'list_trips',
+              toolVersion: 'v1',
+              requiredPermission: 'transport:trip:read',
+              riskLevel: 'READ',
+              targetService: 'transport-service',
+              inputSanitized: { driverCodes: ['TX-001', 'TX-002', 'TX-003'] },
+              outputSanitized: { count: 5 },
+              latencyMs: 148,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: detUuid(`agent-conv:${tenantId}:conv-older-31d-shipment-pool-audit`),
+      threadId: detUuid(`agent-conv:${tenantId}:conv-older-31d-shipment-pool-audit`),
+      userId: staffUser.id,
+      status: 'ARCHIVED',
+      title: 'Rà soát danh sách lô hàng READY_TO_SHIP tồn đọng cuối tháng',
+      contextSummary:
+        'Kiểm tra các lô hàng đã đóng gói sẵn sàng gom chuyến cuối tháng tại KHO-HN-01.',
+      lastMessageAt: vietnamDateUtc(nowMs, -31, 11, 10),
+      createdAt: vietnamDateUtc(nowMs, -31, 11, 0),
+      messages: [
+        {
+          role: 'USER',
+          content:
+            'Kiểm tra giúp tôi còn lô hàng READY_TO_SHIP nào chưa được gán chuyến giao không?',
+          offsetSec: -240,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            'Trong **Shipment Pool** hiện ghi nhận các lô hàng ở trạng thái `READY_TO_SHIP` đã sẵn sàng đóng gói tại **KHO-HN-01**. Bạn có thể vào `/shipments` để xem khối lượng/thể tích từng lô và gom vào chuyến mới.',
+          offsetSec: -180,
+        },
+      ],
+      executions: [
+        {
+          id: detUuid(`agent-exec:${tenantId}:conv-older-31d-shipment-pool-audit:1`),
+          agentType: 'copilot',
+          status: 'SUCCEEDED',
+          provider: 'google_genai',
+          model: 'gemini-2.5-flash',
+          inputSummary: 'Rà soát các lô hàng READY_TO_SHIP chưa gán chuyến',
+          outputSummary: 'Trả danh sách lô READY_TO_SHIP trong Shipment Pool.',
+          latencyMs: 1260,
+          offsetSec: -240,
+          modelCall: {
+            modelProfile: 'default',
+            gatewayBackend: 'gemini',
+            inputTokens: 960,
+            outputTokens: 215,
+            costAmount: 0.000254,
+            latencyMs: 1090,
+          },
+          toolCalls: [
+            {
+              sequence: 1,
+              toolName: 'list_shipments',
+              toolVersion: 'v1',
+              requiredPermission: 'fulfillment:shipment:read',
+              riskLevel: 'READ',
+              targetService: 'fulfillment-service',
+              inputSanitized: { status: 'READY_TO_SHIP' },
+              outputSanitized: { count: 2 },
+              latencyMs: 132,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: detUuid(`agent-conv:${tenantId}:conv-older-42d-q3-warehouse-overview`),
+      threadId: detUuid(`agent-conv:${tenantId}:conv-older-42d-q3-warehouse-overview`),
+      userId: superAdmin.id,
+      status: 'ARCHIVED',
+      title: 'Khảo sát phân bổ khách hàng B2B và tuyến giao nội thành Hà Nội',
+      contextSummary:
+        'Rà soát nhóm khách hàng B2B chính khu vực Hà Nội phục vụ quy hoạch tuyến giao từ KHO-HN-01.',
+      lastMessageAt: vietnamDateUtc(nowMs, -42, 8, 50),
+      createdAt: vietnamDateUtc(nowMs, -42, 8, 40),
+      messages: [
+        {
+          role: 'USER',
+          content:
+            'Liệt kê các khách hàng B2B lớn ở Hà Nội và khu vực giao hàng chính từ KHO-HN-01.',
+          offsetSec: -240,
+        },
+        {
+          role: 'ASSISTANT',
+          content:
+            'Ba khách hàng B2B trọng điểm tại Hà Nội (xuất từ **KHO-HN-01 — Long Biên**):\n- **`KH-HN-001`**: Siêu thị WinMart Cầu Giấy (241 Xuân Thủy)\n- **`KH-HN-002`**: Công ty TNHH Phân phối Đông Đô (18 Tam Trinh, Hoàng Mai)\n- **`KH-HN-003`**: Siêu thị GO! Thăng Long (222 Trần Duy Hưng, Cầu Giấy)\n\nCác điểm này đều nằm trên trục nội đô nên rất thuận tiện ghép chung một chuyến tối ưu tuyến.',
+          offsetSec: -180,
+        },
+      ],
+      executions: [
+        {
+          id: detUuid(`agent-exec:${tenantId}:conv-older-42d-q3-warehouse-overview:1`),
+          agentType: 'copilot',
+          status: 'SUCCEEDED',
+          provider: 'google_genai',
+          model: 'gemini-2.5-flash',
+          inputSummary: 'Khảo sát khách hàng B2B khu vực Hà Nội',
+          outputSummary: 'Tổng hợp 3 khách hàng trọng điểm KH-HN-001, KH-HN-002, KH-HN-003.',
+          latencyMs: 1180,
+          offsetSec: -240,
+          modelCall: {
+            modelProfile: 'default',
+            gatewayBackend: 'gemini',
+            inputTokens: 910,
+            outputTokens: 245,
+            costAmount: 0.000257,
+            latencyMs: 1020,
+          },
+          toolCalls: [
+            {
+              sequence: 1,
+              toolName: 'list_customers',
+              toolVersion: 'v1',
+              requiredPermission: 'master-data:customer:read',
+              riskLevel: 'READ',
+              targetService: 'master-data-service',
+              inputSanitized: { province: 'Hà Nội' },
+              outputSanitized: { count: 3 },
+              latencyMs: 98,
             },
           ],
         },
