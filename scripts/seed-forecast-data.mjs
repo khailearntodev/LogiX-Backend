@@ -95,21 +95,18 @@ const STANDARD_WAREHOUSES = [
 ];
 
 /**
- * Ordered 16 Meta Prophet SKUs grouped from highest demand tier to lowest:
- * - 6 SEVERE shortfall SKUs (slots 0..35)
- * - 7 CRITICAL / LOW_HN_ELSE_CRITICAL shortfall SKUs (slots 36..77)
- * - 2 BORDERLINE SKUs (slots 78..89)
- * - 1 HEALTHY SKU (slots 90..95)
+ * Ordered 16 Meta Prophet SKUs preserved for deterministic 1-to-1 Kaggle series slot
+ * assignment (slots 0..95). Stock risk tiers are controlled separately by `SKU_PROFILES`.
  */
 const PROPHET_SKU_ORDER = [
-  // 6 SEVERE
+  // Slots 0..35
   'SP-XM-50K',
   'SP-BIA-24L',
   'SP-NUOC-24C',
   'SP-PP-25K',
   'SP-MY-30G',
   'SP-CF-24H',
-  // 7 CRITICAL
+  // Slots 36..77
   'SP-SN-18L',
   'SP-GAO-25K',
   'SP-NN-24L',
@@ -117,51 +114,56 @@ const PROPHET_SKU_ORDER = [
   'SP-DUONG-50K',
   'SP-GIAT-10K',
   'SP-ST-24H',
-  // 2 BORDERLINE
+  // Slots 78..89
   'SP-BL-40K',
   'SP-DH-18L',
-  // 1 HEALTHY
+  // Slots 90..95
   'SP-SN-05L',
 ];
 
 /**
- * Risk & fallback profiles across all 18 Master Data SKUs:
- * - SEVERE: 180d real Kaggle Store Item Demand, ~22% of 7d demand -> RED shortfall at 7d & 14d
- * - CRITICAL: 180d real Kaggle Store Item Demand, ~40% of 7d demand -> RED shortfall at 7d & 14d
- * - LOW_HN_ELSE_CRITICAL: keeps low-stock alert active at KHO-HN-01 (18), CRITICAL elsewhere
- * - BORDERLINE: 180d real Kaggle Store Item Demand -> safe at 7d, RED shortfall at 14d
- * - HEALTHY: 180d real Kaggle Store Item Demand -> comfortable buffer at both 7d & 14d
- * - FALLBACK_SHORT: SP-TV-55IN (10d real Kaggle slice < 14, CRITICAL) -> triggers MA-7 fallback
- * - FALLBACK_SPARSE: SP-GAY-A4 (180d real Walmart M5 SPARSE_EXTREME, >85% zeros) -> triggers MA-7 fallback
+ * Balanced risk & fallback profiles across all 18 Master Data SKUs:
+ * - 2 SEVERE: 180d real Kaggle Store Item Demand, ~22% of 7d demand -> RED shortfall at 7d & 14d
+ * - 3 CRITICAL / LOW_HN_ELSE_CRITICAL: 180d real Kaggle, ~40% of 7d demand (SP-ST-24H=18 at KHO-HN-01) -> RED at 7d & 14d
+ * - 3 BORDERLINE: 180d real Kaggle -> safe at 7d, RED shortfall at 14d
+ * - 8 HEALTHY: 180d real Kaggle -> safe green on /inventory, 7d, 14d, and LOW AI stockout risk
+ * - 2 MA-7 Fallback:
+ *   - SP-TV-55IN (10d real Kaggle slice < 14, CRITICAL) -> INSUFFICIENT_HISTORY_LT_14_DAYS
+ *   - SP-GAY-A4 (180d real Walmart M5 SPARSE_EXTREME, >85% zeros, SPARSE_SAFE) -> EXTREME_ZERO_SPARSITY without false low-stock alert
+ *
+ * Result per warehouse:
+ * - /inventory low-stock: 6/18 (12/18 healthy)
+ * - 7d shortfall: 6/18 (12/18 safe)
+ * - 14d shortfall: 9/18 (9/18 safe)
  */
 const SKU_PROFILES = {
-  // 6 SEVERE shortfall SKUs (180 days, Meta Prophet)
+  // 2 SEVERE shortfall SKUs (180 days, Meta Prophet)
   'SP-XM-50K': { mode: 'PROPHET', stockMode: 'SEVERE' },
-  'SP-BIA-24L': { mode: 'PROPHET', stockMode: 'SEVERE' },
-  'SP-NUOC-24C': { mode: 'PROPHET', stockMode: 'SEVERE' },
   'SP-PP-25K': { mode: 'PROPHET', stockMode: 'SEVERE' },
-  'SP-MY-30G': { mode: 'PROPHET', stockMode: 'SEVERE' },
-  'SP-CF-24H': { mode: 'PROPHET', stockMode: 'SEVERE' },
 
-  // 7 CRITICAL shortfall SKUs (180 days, Meta Prophet)
+  // 3 CRITICAL shortfall SKUs (180 days, Meta Prophet)
   'SP-SN-18L': { mode: 'PROPHET', stockMode: 'CRITICAL' },
   'SP-GAO-25K': { mode: 'PROPHET', stockMode: 'CRITICAL' },
-  'SP-NN-24L': { mode: 'PROPHET', stockMode: 'CRITICAL' },
-  'SP-DAU-20L': { mode: 'PROPHET', stockMode: 'CRITICAL' },
-  'SP-DUONG-50K': { mode: 'PROPHET', stockMode: 'CRITICAL' },
-  'SP-GIAT-10K': { mode: 'PROPHET', stockMode: 'CRITICAL' },
   'SP-ST-24H': { mode: 'PROPHET', stockMode: 'LOW_HN_ELSE_CRITICAL' },
 
-  // 2 BORDERLINE SKUs (Safe at 7d -> RED shortfall at 14d, 180 days, Meta Prophet)
-  'SP-BL-40K': { mode: 'PROPHET', stockMode: 'BORDERLINE' },
+  // 3 BORDERLINE SKUs (Safe at 7d -> RED shortfall at 14d, 180 days, Meta Prophet)
   'SP-DH-18L': { mode: 'PROPHET', stockMode: 'BORDERLINE' },
+  'SP-BL-40K': { mode: 'PROPHET', stockMode: 'BORDERLINE' },
+  'SP-BIA-24L': { mode: 'PROPHET', stockMode: 'BORDERLINE' },
 
-  // 1 HEALTHY SKU (Safe green at both 7d & 14d, 180 days, Meta Prophet)
+  // 8 HEALTHY SKUs (Safe green on /inventory, 7d, 14d, 180 days, Meta Prophet)
   'SP-SN-05L': { mode: 'PROPHET', stockMode: 'HEALTHY' },
+  'SP-NUOC-24C': { mode: 'PROPHET', stockMode: 'HEALTHY' },
+  'SP-MY-30G': { mode: 'PROPHET', stockMode: 'HEALTHY' },
+  'SP-CF-24H': { mode: 'PROPHET', stockMode: 'HEALTHY' },
+  'SP-NN-24L': { mode: 'PROPHET', stockMode: 'HEALTHY' },
+  'SP-DAU-20L': { mode: 'PROPHET', stockMode: 'HEALTHY' },
+  'SP-DUONG-50K': { mode: 'PROPHET', stockMode: 'HEALTHY' },
+  'SP-GIAT-10K': { mode: 'PROPHET', stockMode: 'HEALTHY' },
 
   // 2 MA-7 Fallback SKUs
   'SP-TV-55IN': { mode: 'FALLBACK_SHORT', days: 10, stockMode: 'CRITICAL' },
-  'SP-GAY-A4': { mode: 'FALLBACK_SPARSE', stockMode: 'BORDERLINE' },
+  'SP-GAY-A4': { mode: 'FALLBACK_SPARSE', stockMode: 'SPARSE_SAFE' },
 
   // Legacy demo SKU codes (if present)
   'DEMO-NHUA': { mode: 'PROPHET', stockMode: 'SEVERE' },
@@ -307,6 +309,10 @@ export function computeTargetStock(profile, recentAvgDaily, warehouseCode, wIdx,
       const onHand = Math.max(10, Math.round(est7d * 1.35));
       const threshold = Math.max(40, Math.round(est7d * 0.40));
       return { onHand, threshold };
+    }
+    case 'SPARSE_SAFE': {
+      // Avoid false low-stock alert on /inventory for SPARSE_EXTREME fallback SKU
+      return { onHand: 10, threshold: 5 };
     }
     case 'HEALTHY':
     default: {
